@@ -15,18 +15,19 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v188',
-  releaseDate: '27/11/2026',
+  version: 'v189',
+  releaseDate: '30/11/2026',
   targetRoles: ['admin'],
-  title: 'อัปเดตระบบเป็น v188 (เปลี่ยน Favicon โลโก้บนแท็บเบราว์เซอร์)',
-  summary: 'เปลี่ยนไอคอนบนแท็บเบราว์เซอร์ (Favicon) จากโลโก้ Google Apps Script เป็นโลโก้ระบบใหม่',
+  title: 'อัปเดตระบบเป็น v189 (เพิ่มรหัสอุปกรณ์ TLM-LT-002, TLM-LT-003, TLM-LT-004)',
+  summary: 'เพิ่มรายการรหัสอุปกรณ์ประเภท LIFT (TLM-LT-002, TLM-LT-003, TLM-LT-004) เข้าสู่ฐานข้อมูลอุปกรณ์ในช่องใบแจ้งซ่อม',
   highlights: [
-    'เปลี่ยน Favicon แท็บเบราว์เซอร์ผ่าน HtmlOutput.setFaviconUrl() โดยโฮสต์ไฟล์ PNG 64×64 ถาวรไว้บน GitHub repo (assets/favicon.png)'
+    'เพิ่มรหัสอุปกรณ์ TLM-LT-002, TLM-LT-003 และ TLM-LT-004 (LIFT / NO-MOTORIZE) ในช่องค้นหารหัสอุปกรณ์ใบแจ้งซ่อมและระบบตรวจสอบ GSE MASTER',
+    'รองรับการไม่ซ้ำซ้อนอัตโนมัติหากมีการเพิ่มรหัสเดียวกันในชีต GSE MASTER ภายหลัง'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v188',
-  publicSummary: 'ปรับปรุงไอคอนแสดงผลบนแท็บเบราว์เซอร์ของเว็บแอป',
+  publicTitle: 'อัปเดตระบบเป็น v189',
+  publicSummary: 'เพิ่มรายการรหัสอุปกรณ์ LIFT (TLM-LT-002, TLM-LT-003, TLM-LT-004) ในช่องใบแจ้งซ่อม',
   publicHighlights: [
-    'เปลี่ยนไอคอน (Favicon) บนแท็บเบราว์เซอร์ให้จดจำง่ายขึ้น'
+    'สามารถค้นหาและเลือกแจ้งซ่อมอุปกรณ์ TLM-LT-002, TLM-LT-003, TLM-LT-004 (LIFT) ได้แล้ว'
   ]
 };
 
@@ -2049,6 +2050,17 @@ function formatDateDMY(val) {
 }
 
 /**
+ * รายการรหัสอุปกรณ์เพิ่มเติม (Supplemental GSE Master Equipments)
+ * ใช้เติมรหัสอุปกรณ์ให้ช่องใบแจ้งซ่อม/PM รองรับรหัสที่ยังไม่มีในชีต GSE MASTER ภายนอก
+ * หากชีต GSE MASTER มีรหัสเดียวกันแล้ว ระบบจะยึดแถวจากชีต GSE MASTER เป็นหลักโดยอัตโนมัติ (ไม่ซ้ำซ้อน)
+ */
+const EXTRA_MASTER_EQUIPMENTS = [
+  { gseNo: 'TLM-LT-002', description: 'LIFT', serialNo: 'TLM-LT-002', emroStatus: 'ACTIVE', isInactive: false },
+  { gseNo: 'TLM-LT-003', description: 'LIFT', serialNo: 'TLM-LT-003', emroStatus: 'ACTIVE', isInactive: false },
+  { gseNo: 'TLM-LT-004', description: 'LIFT', serialNo: 'TLM-LT-004', emroStatus: 'ACTIVE', isInactive: false }
+];
+
+/**
  * getEquipmentList - ดึงรายการอุปกรณ์จาก GSE Master Sheet พร้อมสถานะ Emro Status แบบ Real-time
  * @param {boolean} [forceRefresh=false] - บังคับอ่านสดจากชีตโดยไม่ใช้แคช
  * @returns {Array} รายการ [{gseNo, description, emroStatus, isInactive}]
@@ -2057,7 +2069,7 @@ function getEquipmentList(forceRefresh) {
   try {
     const cache = CacheService.getScriptCache();
     if (!forceRefresh) {
-      const cached = cache.get('GSE_EQUIPMENT_MASTER_CACHE');
+      const cached = cache.get('GSE_EQUIPMENT_MASTER_CACHE_V2');
       if (cached) {
         try {
           return JSON.parse(cached);
@@ -2083,52 +2095,71 @@ function getEquipmentList(forceRefresh) {
     }
 
     const data = targetSheet.getDataRange().getValues();
-    if (data.length <= 1) return [];
-
-    const headers = data[0];
-    // หา column index ของ GSE NO., DESCRIPTION, GSE S/N และ EMRO STATUS
-    let gseNoIdx = -1, descIdx = -1, emroStatusIdx = -1, serialNoIdx = -1;
-    for (let c = 0; c < headers.length; c++) {
-      const h = headers[c].toString().trim().toUpperCase();
-      if (h === 'GSE NO.' || h === 'GSE NO' || h === 'GSENO') gseNoIdx = c;
-      if (h === 'DESCRIPTION') descIdx = c;
-      if (h === 'GSE S/N' || h === 'S/N' || h === 'SERIAL NO' || h === 'SERIAL NO.' || h === 'SERIAL') serialNoIdx = c;
-      if (h.indexOf('EMRO') !== -1 && h.indexOf('STATUS') !== -1) {
-        emroStatusIdx = c;
-      } else if (emroStatusIdx === -1 && (h === 'EMRO STATUS' || h === 'EMRO_STATUS' || h === 'STATUS' || h === 'EQUIPMENT STATUS')) {
-        emroStatusIdx = c;
-      }
-    }
-    // fallback: ใช้ column แรกและสองถ้าไม่เจอ header และ column 3 สำหรับ S/N
-    if (gseNoIdx === -1) gseNoIdx = 0;
-    if (descIdx === -1) descIdx = 1;
-    if (serialNoIdx === -1 && headers.length > 3) serialNoIdx = 3;
-
     const list = [];
-    for (let r = 1; r < data.length; r++) {
-      const gseNo = (data[r][gseNoIdx] || '').toString().trim();
-      const desc = (data[r][descIdx] || '').toString().trim();
-      const serialNo = (serialNoIdx !== -1 ? (data[r][serialNoIdx] || '') : '').toString().trim();
-      let emroStatus = '';
-      if (emroStatusIdx !== -1) {
-        emroStatus = (data[r][emroStatusIdx] || '').toString().trim();
-      }
+    const seenNorm = {};
 
-      if (gseNo) {
-        // ตรวจสอบ Inactive: อ่านสดจากช่อง Emro Status ในชีตเป็นหลัก
-        let isInactive = false;
-        if (emroStatus) {
-          isInactive = emroStatus.toUpperCase().indexOf('INACTIVE') !== -1;
-        } else {
-          isInactive = isEquipmentInactiveFallback(gseNo);
+    if (data.length > 1) {
+      const headers = data[0];
+      // หา column index ของ GSE NO., DESCRIPTION, GSE S/N และ EMRO STATUS
+      let gseNoIdx = -1, descIdx = -1, emroStatusIdx = -1, serialNoIdx = -1;
+      for (let c = 0; c < headers.length; c++) {
+        const h = headers[c].toString().trim().toUpperCase();
+        if (h === 'GSE NO.' || h === 'GSE NO' || h === 'GSENO') gseNoIdx = c;
+        if (h === 'DESCRIPTION') descIdx = c;
+        if (h === 'GSE S/N' || h === 'S/N' || h === 'SERIAL NO' || h === 'SERIAL NO.' || h === 'SERIAL') serialNoIdx = c;
+        if (h.indexOf('EMRO') !== -1 && h.indexOf('STATUS') !== -1) {
+          emroStatusIdx = c;
+        } else if (emroStatusIdx === -1 && (h === 'EMRO STATUS' || h === 'EMRO_STATUS' || h === 'STATUS' || h === 'EQUIPMENT STATUS')) {
+          emroStatusIdx = c;
+        }
+      }
+      // fallback: ใช้ column แรกและสองถ้าไม่เจอ header และ column 3 สำหรับ S/N
+      if (gseNoIdx === -1) gseNoIdx = 0;
+      if (descIdx === -1) descIdx = 1;
+      if (serialNoIdx === -1 && headers.length > 3) serialNoIdx = 3;
+
+      for (let r = 1; r < data.length; r++) {
+        const gseNo = (data[r][gseNoIdx] || '').toString().trim();
+        const desc = (data[r][descIdx] || '').toString().trim();
+        const serialNo = (serialNoIdx !== -1 ? (data[r][serialNoIdx] || '') : '').toString().trim();
+        let emroStatus = '';
+        if (emroStatusIdx !== -1) {
+          emroStatus = (data[r][emroStatusIdx] || '').toString().trim();
         }
 
+        if (gseNo) {
+          // ตรวจสอบ Inactive: อ่านสดจากช่อง Emro Status ในชีตเป็นหลัก
+          let isInactive = false;
+          if (emroStatus) {
+            isInactive = emroStatus.toUpperCase().indexOf('INACTIVE') !== -1;
+          } else {
+            isInactive = isEquipmentInactiveFallback(gseNo);
+          }
+
+          seenNorm[gseNo.toUpperCase().replace(/[^A-Z0-9]/g, '')] = true;
+          list.push({
+            gseNo: gseNo,
+            description: desc,
+            serialNo: serialNo,
+            emroStatus: emroStatus,
+            isInactive: isInactive
+          });
+        }
+      }
+    }
+
+    // ผนวก Supplemental Equipments ที่ยังไม่มีในชีต GSE MASTER
+    for (let eIdx = 0; eIdx < EXTRA_MASTER_EQUIPMENTS.length; eIdx++) {
+      const extra = EXTRA_MASTER_EQUIPMENTS[eIdx];
+      const extraNorm = (extra.gseNo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (extraNorm && !seenNorm[extraNorm]) {
+        seenNorm[extraNorm] = true;
         list.push({
-          gseNo: gseNo,
-          description: desc,
-          serialNo: serialNo,
-          emroStatus: emroStatus,
-          isInactive: isInactive
+          gseNo: extra.gseNo,
+          description: extra.description,
+          serialNo: extra.serialNo,
+          emroStatus: extra.emroStatus,
+          isInactive: isEquipmentInactiveFallback(extra.gseNo) || !!extra.isInactive
         });
       }
     }
@@ -2137,7 +2168,7 @@ function getEquipmentList(forceRefresh) {
     try {
       const jsonStr = JSON.stringify(list);
       if (jsonStr.length < 95000) {
-        cache.put('GSE_EQUIPMENT_MASTER_CACHE', jsonStr, 60);
+        cache.put('GSE_EQUIPMENT_MASTER_CACHE_V2', jsonStr, 60);
       }
     } catch(cErr) {}
 
@@ -7835,12 +7866,13 @@ function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
       'PS-TOW': 'PS (Towable) — บันไดผู้โดยสารแบบลากจูง',
       'TB': 'TB — Aircraft Towbar (คานลากจูงเครื่องบิน)',
       'ES': 'ES — Engineering Step (บันไดช่าง)',
+      'LT': 'LT — Lift (แท่นยก / ลิฟท์)',
       'N2': 'N2 — Nitrogen / Wheel Cart (รถเข็นไนโตรเจน/ล้อ)',
       'BC': 'BC — Baggage Cart (รถเข็น/สาลี่สัมภาระ)'
     };
 
     const MOTORIZED_PS_CODES = ['TLM-PS-072', 'TLM-PS-073'];
-    const TOWABLE_PREFIXES = ['BC', 'TB', 'ES', 'N2'];
+    const TOWABLE_PREFIXES = ['BC', 'TB', 'ES', 'N2', 'LT'];
 
     const formatCellDate = function(val) {
       if (!val) return '';

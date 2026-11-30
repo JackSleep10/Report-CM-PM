@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @206 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v188`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @206 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v188`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @207 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v189`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @207 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v189`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -150,10 +150,27 @@ git push -u origin main
 13. **แก้หน้าต่าง PM ค้างตอน Supervisor ส่งงานกลับให้ช่างแก้ไข (`v186`)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`804/804`), Real Headless Chrome z-index (`#toast 10200 > #loadingOverlay 10100 > #appPromptModal 10051 > #appConfirmModal 10050 > #pmTaskCardModal 9998`), Server VM Test (`findWoRowByUUID` + `rejectPmTaskCard` แยก `flush()` W/O), Client VM Test (`handlePmRejectTaskCard` null-safety + cache sync), Print Guard (`git diff` ส่วนพิมพ์ = `0`) และ Deploy `@204` แล้ว — **ยังไม่ได้ให้ผู้ใช้ทดสอบปุ่ม "ส่งกลับแก้ไข" ของ PM ในเบราว์เซอร์จริงหลัง `Ctrl+F5`**
 14. **เพิ่มป้ายเล็ก "สแกนแล้ว" ในคอลัมน์สถานะ CM/PM เฉพาะ Admin (`v187`)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`807/807`), Node VM Unit Test (`renderAdminScanDocBadge` 4 เคส), Print Guard (`git diff` = `0`) และ Deploy `@205` แล้ว — **ยังไม่ได้ให้ผู้ใช้ทดสอบในเบราว์เซอร์จริงหลัง `Ctrl+F5` (เปิดบัญชี Admin vs non-Admin เทียบการแสดงผลบนตาราง CM & PM)**
 15. **เปลี่ยน Favicon บนแท็บเบราว์เซอร์ (`v188`)**: แปลงภาพต้นฉบับเป็น `assets/favicon.png` (64×64 PNG), ตั้ง `.setFaviconUrl(...)` ใน `Code.gs`, Deploy `@206` ทั้ง 2 ตัว และตรวจสอบผลจากฝั่ง HTTP/Shell แล้ว — **รอผู้ใช้ยืนยันการแสดงผลไอคอนบนแท็บเบราว์เซอร์จริงหลัง `Ctrl+F5` หรือเปิดแท็บใหม่ (เบราว์เซอร์มักแคช Favicon ไว้)**
+16. **เพิ่มรหัสอุปกรณ์ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`LIFT`) (`v189`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (รวมกรณีไม่ซ้ำซ้อนเมื่อมีอยู่ในชีต GSE MASTER), Deploy `@207` ทั้ง 2 ตัว และตรวจ `?action=debug_version` แล้ว — **รอผู้ใช้กด `Ctrl+F5` และทดสอบพิมพ์ค้นหา `TLM-LT` ในช่องใบแจ้งซ่อมจริง (รวมถึงยืนยันว่าในชีต GSE MASTER ต้นทางไม่ได้ตั้งสถานะ `INACTIVE` ทับ)**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-11-30 10:52 — เพิ่มรหัสอุปกรณ์ TLM-LT-002, TLM-LT-003, TLM-LT-004 (LIFT) ในช่องใบแจ้งซ่อม (`v189`) — Deploy @207 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - เพิ่มรหัสอุปกรณ์ `TLM-LT-004`, `TLM-LT-003`, `TLM-LT-002` (`Description: LIFT`, `GSE S/N` ตรงรหัส, `TYPE/SERIES/MODEL: N/A`, `Engine: NO-MOTORIZE`) เข้าไปในช่องรหัสอุปกรณ์ของใบแจ้งซ่อม
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - เพิ่ม `EXTRA_MASTER_EQUIPMENTS` สำหรับ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`description: 'LIFT'`, `serialNo` ตรงรหัส, `emroStatus: 'ACTIVE'`, `isInactive: false`) และผสานเข้าใน `getEquipmentList(forceRefresh)` แบบไม่ซ้ำซ้อน (หากชีต GSE MASTER ภายนอกมีรหัสเดียวกันอยู่แล้วหรือเพิ่มทีหลัง ระบบจะยึดข้อมูลสดจากชีตเป็นหลัก)
+     - อัปเดตคีย์แคชเป็น `'GSE_EQUIPMENT_MASTER_CACHE_V2'` เพื่อให้ข้อมูลใหม่มีผลทันทีหลัง Deploy
+     - เพิ่มกลุ่ม `'LT': 'LT — Lift (แท่นยก / ลิฟท์)'` ใน `GROUP_LABEL_MAP` และเพิ่ม `'LT'` ใน `TOWABLE_PREFIXES` (กลุ่ม `NO-MOTORIZE`)
+     - อัปเดต `APP_VERSION_INFO` เป็น `v189` (`30/11/2026`)
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html) & [`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):**
+     - เพิ่ม `'LT': 'LIFT'` ใน `GSE_PREFIX_NAME_MAP` และอัปเดต `CLIENT_APP_VERSION` / `#whatsNewVersionPill` fallback เป็น `v189`
+- **ผลการตรวจสอบ:**
+  - `vm.Script` ผ่าน 0 errors (`Code.gs`, `ServerFunctions.gs`, `JavaScript.html`), `Stylesheet.html` & `PmEmbeddedTemplates.html` `git diff` = 0 บรรทัด
+  - Node VM Unit Test ผ่าน 3 เคส (ผนวก 3 รหัสเมื่อชีตยังไม่มี, ไม่ซ้ำซ้อนและยึดสถานะจากชีตเมื่อมีอยู่แล้ว, และ `getGseEquipmentType('TLM-LT-002', 'LIFT')` คืน `'LIFT (LT)'`)
+  - Deploy `@207` ทับทั้ง 2 Deployment สำเร็จ (`v189`)
 
 ### 2026-11-27 06:50 — เปลี่ยนไอคอนแท็บเบราว์เซอร์ (Favicon) เป็นโลโก้ใหม่ (`v188`) — Deploy @206 (หลัก & รอง)
 - **คำขอผู้ใช้:**
