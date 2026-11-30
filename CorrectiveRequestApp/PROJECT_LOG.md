@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @207 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v189`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @207 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v189`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @208 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v190`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @208 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v190`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -151,10 +151,29 @@ git push -u origin main
 14. **เพิ่มป้ายเล็ก "สแกนแล้ว" ในคอลัมน์สถานะ CM/PM เฉพาะ Admin (`v187`)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`807/807`), Node VM Unit Test (`renderAdminScanDocBadge` 4 เคส), Print Guard (`git diff` = `0`) และ Deploy `@205` แล้ว — **ยังไม่ได้ให้ผู้ใช้ทดสอบในเบราว์เซอร์จริงหลัง `Ctrl+F5` (เปิดบัญชี Admin vs non-Admin เทียบการแสดงผลบนตาราง CM & PM)**
 15. **เปลี่ยน Favicon บนแท็บเบราว์เซอร์ (`v188`)**: แปลงภาพต้นฉบับเป็น `assets/favicon.png` (64×64 PNG), ตั้ง `.setFaviconUrl(...)` ใน `Code.gs`, Deploy `@206` ทั้ง 2 ตัว และตรวจสอบผลจากฝั่ง HTTP/Shell แล้ว — **รอผู้ใช้ยืนยันการแสดงผลไอคอนบนแท็บเบราว์เซอร์จริงหลัง `Ctrl+F5` หรือเปิดแท็บใหม่ (เบราว์เซอร์มักแคช Favicon ไว้)**
 16. **เพิ่มรหัสอุปกรณ์ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`LIFT`) (`v189`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (รวมกรณีไม่ซ้ำซ้อนเมื่อมีอยู่ในชีต GSE MASTER), Deploy `@207` ทั้ง 2 ตัว และตรวจ `?action=debug_version` แล้ว — **รอผู้ใช้กด `Ctrl+F5` และทดสอบพิมพ์ค้นหา `TLM-LT` ในช่องใบแจ้งซ่อมจริง (รวมถึงยืนยันว่าในชีต GSE MASTER ต้นทางไม่ได้ตั้งสถานะ `INACTIVE` ทับ)**
+17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-11-30 15:07 — แยกใบ PM ออกจากหน้าสถานะอุปกรณ์ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`) — Deploy @208 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - พบใบ PM โผล่ในตาราง "รายการที่เสร็จสิ้น" ของหน้าสถานะอุปกรณ์ GSE โดยช่องรายละเอียดแสดง JSON ดิบ (`{"gseNumber":"TLM-BC-285",...}`) ให้แก้ตามแบบที่ 1 (กรอง PM ออกจากหน้าสถานะ GSE)
+  - เพิ่มคอลัมน์ **วันที่เสร็จ** ในหน้าแผนบำรุงรักษา (PM) ระหว่างคอลัมน์ **กำหนดการ** และ **ผู้ปฏิบัติงาน**
+- **รายละเอียดการแก้ไข:**
+  1. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - กรอง `!isPmRequest(r)` ใน `renderGseCharts()` และ `renderGseDashboard()` ให้หน้าสถานะอุปกรณ์ GSE คำนวณ KPI/กราฟ และแสดงผลเฉพาะใบแจ้งซ่อม CM เท่านั้น (ไม่นับใบ PM ปนเป็นรถเสีย และไม่แสดง JSON ของ PM)
+     - เพิ่มฟังก์ชัน `getPmCompleteDateDisplay(r)` ดึงวันที่เสร็จจาก `r.CompleteDate` / `r.TechnicianDate` (หรือ fallback `PmChecklistData.completeDate`) แปลงเป็น `DD/MM/YYYY`
+     - แทรก `<td data-label="วันที่เสร็จ">` พร้อมป้าย `.badge-completed-date` (หรือ `-` หากยังไม่เสร็จ) ใน `renderPmTable()` ระหว่าง `วันที่ตามแผน` และ `ช่างผู้ปฏิบัติงาน` พร้อมอัปเดต `colspan` เป็น `12` (`11` สำหรับ non-Admin ตอนกดโหลดเพิ่ม) และอัปเดต `CLIENT_APP_VERSION` fallback เป็น `v190`
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):**
+     - เพิ่ม `<th>วันที่เสร็จ</th>` ระหว่าง `<th>กำหนดการ</th>` และ `<th>ผู้ปฏิบัติงาน</th>` ใน `.pm-table`, อัปเดต empty state `colspan="12"` และ `#whatsNewVersionPill` fallback เป็น `v190`
+  3. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - อัปเดต `APP_VERSION_INFO` เป็น `v190` (`30/11/2026`)
+- **ผลการตรวจสอบ:**
+  - `vm.Script` ผ่าน 0 errors (`Code.gs`, `ServerFunctions.gs`, `JavaScript.html`), `Stylesheet.html` & `PmEmbeddedTemplates.html` `git diff` = 0 บรรทัด
+  - Node VM Unit Test ผ่านครบ (GSE Status isolation 2 CM vs 2 PM, PM table 12 คอลัมน์, fallback `PmChecklistData.completeDate`, และ `colspan` admin/non-admin/empty)
+  - Deploy `@208` ทับทั้ง 2 Deployment สำเร็จ (`v190`)
 
 ### 2026-11-30 10:52 — เพิ่มรหัสอุปกรณ์ TLM-LT-002, TLM-LT-003, TLM-LT-004 (LIFT) ในช่องใบแจ้งซ่อม (`v189`) — Deploy @207 (หลัก & รอง)
 - **คำขอผู้ใช้:**

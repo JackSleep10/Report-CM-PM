@@ -3,7 +3,7 @@ let currentUser = null;
 let allRequests = [];
 let deleteTarget = null;
 let currentDashboardTab = 'requests'; // 'requests', 'pm', or 'gse_status'
-const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v189';
+const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v190';
 let latestServerVersionInfo = null;
 let appUpdateDismissedUntil = 0;
 let appUpdateDismissedVersion = '';
@@ -1553,6 +1553,7 @@ function renderGseCharts() {
   });
  }
  const activeDefectiveRequests = (allRequests || []).filter(function(r) {
+  if (isPmRequest(r)) return false;
   const st = (r.Status || 'รอดำเนินการ').toString().trim();
   return st !== 'เสร็จสิ้น' && st !== 'เสร็จสิ้น (Return to Service)';
  });
@@ -1774,11 +1775,12 @@ function handleGseSearch() {
 }
 function renderGseDashboard() {
  if (!allRequests) return;
- let totalDefective = allRequests.length;
+ const gseCmRequests = allRequests.filter(function(r) { return !isPmRequest(r); });
+ let totalDefective = gseCmRequests.length;
  let inProgress = 0;
  let pendingOrReview = 0;
  let completed = 0;
- allRequests.forEach(function(r) {
+ gseCmRequests.forEach(function(r) {
   const st = (r.Status || 'รอดำเนินการ').toString().trim();
   if (st === 'กำลังซ่อม') {
    inProgress++;
@@ -1797,7 +1799,7 @@ function renderGseDashboard() {
  const compEl = document.getElementById('gseCompletedCount');
  if (compEl) compEl.textContent = completed;
  renderGseCharts();
- let filtered = allRequests.filter(function(r) {
+ let filtered = gseCmRequests.filter(function(r) {
   const st = (r.Status || 'รอดำเนินการ').toString().trim();
   const isCompleted = st === 'เสร็จสิ้น' || st === 'เสร็จสิ้น (Return to Service)';
   if (currentGseStatusFilter) {
@@ -4834,6 +4836,18 @@ function openPmRowMoreMenu(btn, index, uuid, reqId, event) {
  }
  openRowMoreMenu(btn, items);
 }
+function getPmCompleteDateDisplay(r) {
+ if (!r) return '';
+ let raw = (r.CompleteDate || r.TechnicianDate || '').toString().trim();
+ if (!raw && r.PmChecklistData) {
+  try {
+   const parsed = typeof r.PmChecklistData === 'string' ? JSON.parse(r.PmChecklistData) : r.PmChecklistData;
+   if (parsed && parsed.completeDate) raw = String(parsed.completeDate).trim();
+  } catch (e) {}
+ }
+ if (!raw) return '';
+ return (typeof formatDateDMY === 'function' ? formatDateDMY(raw) : raw) || raw;
+}
 function renderPmTable(pmRequests, hasActiveFilter) {
  const tbody = document.getElementById('pmTableBody');
  if (!tbody) return;
@@ -4865,7 +4879,7 @@ function renderPmTable(pmRequests, hasActiveFilter) {
  }
  if (clearBtn) clearBtn.style.display = hasActiveFilter ? 'inline-flex' : 'none';
  if (!pmList || pmList.length === 0) {
-  tbody.innerHTML = '<tr class="tr-empty"><td colspan="11" class="empty-message">' +
+  tbody.innerHTML = '<tr class="tr-empty"><td colspan="12" class="empty-message">' +
    '<i class="fas fa-' + (hasActiveFilter ? 'filter' : 'calendar-check') + '"></i>' +
    '<p>' + (hasActiveFilter ? 'ไม่พบแผน PM ตามเงื่อนไขที่เลือก' : 'ไม่มีข้อมูลแผนบำรุงรักษา (PM)') + '</p>' +
    (hasActiveFilter ? '<button type="button" class="btn btn-sm btn-secondary u-mt-8" onclick="clearPmFilters()"><i class="fas fa-times"></i> ล้างตัวกรองทั้งหมด</button>' : '') +
@@ -4915,6 +4929,11 @@ function renderPmTable(pmRequests, hasActiveFilter) {
   html += '<td data-label="ชื่ออุปกรณ์">' + escapeHtml(r.EquipmentName || '') + '</td>';
   html += '<td data-label="ระดับ Check"><span class="pm-tc-badge">' + escapeHtml(checkLevelText) + '</span></td>';
   html += '<td data-label="วันที่ตามแผน">' + escapeHtml(targetDateText) + '</td>';
+  const completeDateText = getPmCompleteDateDisplay(r);
+  const completeDateHtml = completeDateText
+   ? '<span class="badge-completed-date">' + escapeHtml(completeDateText) + '</span>'
+   : '<span style="color:#64748B;">-</span>';
+  html += '<td data-label="วันที่เสร็จ">' + completeDateHtml + '</td>';
   html += '<td data-label="ช่างผู้ปฏิบัติงาน">' + escapeHtml(techName) + '</td>';
   const pmScanBadgeHtml = renderAdminScanDocBadge(r, isAdmin);
   html += '<td data-label="สถานะ"><div class="status-cell-stack"><span class="status-badge ' + badgeClass + '">' + escapeHtml(reqStatus) + '</span>' + pmScanBadgeHtml + '</div></td>';
@@ -4944,7 +4963,7 @@ function renderPmTable(pmRequests, hasActiveFilter) {
  });
  if (pmList.length > visiblePm.length) {
   const remainingPm = pmList.length - visiblePm.length;
-  html += '<tr class="tr-load-more"><td colspan="' + (isAdmin ? 11 : 10) + '" style="text-align:center; padding:14px; background:#F8FAFC;">' +
+  html += '<tr class="tr-load-more"><td colspan="' + (isAdmin ? 12 : 11) + '" style="text-align:center; padding:14px; background:#F8FAFC;">' +
    '<div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; align-items:center;">' +
    '<button type="button" class="btn btn-sm btn-secondary" onclick="loadMorePmRows()"><i class="fas fa-chevron-down"></i> แสดงเพิ่มเติม (+' + Math.min(TABLE_PAGE_STEP, remainingPm) + ' แผน — เหลือ ' + remainingPm + ')</button>' +
    '<button type="button" class="btn btn-sm btn-outline" style="color:#334155; border-color:#CBD5E1; background:#FFFFFF;" onclick="showAllPmRows()">แสดงทั้งหมด (' + pmList.length + ')</button>' +
