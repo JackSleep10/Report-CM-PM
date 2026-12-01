@@ -3,7 +3,7 @@ let currentUser = null;
 let allRequests = [];
 let deleteTarget = null;
 let currentDashboardTab = 'requests'; // 'requests', 'pm', or 'gse_status'
-const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v190';
+const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v191';
 let latestServerVersionInfo = null;
 let appUpdateDismissedUntil = 0;
 let appUpdateDismissedVersion = '';
@@ -703,6 +703,9 @@ function handleLogout() {
  if (pmMondayBanner) pmMondayBanner.style.display = 'none';
  const tabPm = document.getElementById('tabNavPm');
  if (tabPm) tabPm.style.display = 'none';
+ const tabKpi = document.getElementById('tabNavKpi');
+ if (tabKpi) tabKpi.style.display = 'none';
+ if (typeof resetKpiStateOnLogout === 'function') resetKpiStateOnLogout();
  showPage('loginPage');
 }
 function showDashboard() {
@@ -734,12 +737,15 @@ function showDashboard() {
  const isAdmin = userRoleNorm === 'admin';
  const canAccessPm = isAdmin || userRoleNorm === 'technician' || userRoleNorm === 'supervisor' || userRoleNorm === 'manager';
  const canViewPmSummary = isAdmin || userRoleNorm === 'supervisor' || userRoleNorm === 'manager';
+ const canAccessKpi = isAdmin || userRoleNorm === 'supervisor';
  const activeNav = document.getElementById('navActiveUsersBadge');
  if (activeNav) activeNav.style.display = isAdmin ? 'inline-flex' : 'none';
  const adminMenuWrap = document.getElementById('adminToolsMenuWrap');
  if (adminMenuWrap) adminMenuWrap.style.display = isAdmin ? 'inline-block' : 'none';
  const tabPm = document.getElementById('tabNavPm');
  if (tabPm) tabPm.style.display = canAccessPm ? 'inline-flex' : 'none';
+ const tabKpi = document.getElementById('tabNavKpi');
+ if (tabKpi) tabKpi.style.display = canAccessKpi ? 'inline-flex' : 'none';
  const btnCreatePm = document.getElementById('btnCreatePmToolbar');
  if (btnCreatePm) btnCreatePm.style.display = isAdmin ? 'inline-flex' : 'none';
  const btnImportPm = document.getElementById('btnImportPmToolbar');
@@ -762,6 +768,9 @@ function showDashboard() {
  startHeartbeat();
  showPage('dashboardPage');
  if (!canAccessPm && currentDashboardTab === 'pm') {
+  currentDashboardTab = 'requests';
+ }
+ if (!canAccessKpi && currentDashboardTab === 'kpi') {
   currentDashboardTab = 'requests';
  }
  switchDashboardTab(currentDashboardTab || 'requests');
@@ -913,6 +922,9 @@ function handleManualRefresh() {
  } catch(e) {}
  loadDashboardData(true);
  loadEquipmentMaster(null, true);
+ if (currentDashboardTab === 'kpi' && typeof loadMonthlyKpiData === 'function' && !(_kpiState && _kpiState.dirty)) {
+  loadMonthlyKpiData(true);
+ }
  showToast('กำลังซิงค์ข้อมูลล่าสุดจากเซิร์ฟเวอร์...', 'info');
 }
 function isPmRequest(r) {
@@ -1430,20 +1442,44 @@ function filterTable() {
 let currentGseStatusFilter = '';
 let currentGseSearchTerm = '';
 function switchDashboardTab(tab) {
+ if (currentDashboardTab === 'kpi' && tab !== 'kpi' && typeof _kpiState !== 'undefined' && _kpiState.dirty) {
+  if (!confirm('คุณมีการคัดกรอง KPI ที่ยังไม่ได้กดบันทึก ต้องการออกจากหน้านี้โดยไม่บันทึกหรือไม่?')) {
+   return;
+  }
+  setKpiDirty(false);
+ }
  currentDashboardTab = tab;
  const tabReq = document.getElementById('tabNavRequests');
  const tabPm = document.getElementById('tabNavPm');
  const tabGse = document.getElementById('tabNavGseStatus');
+ const tabKpi = document.getElementById('tabNavKpi');
  const viewReq = document.getElementById('viewRequests');
  const viewPm = document.getElementById('viewPm');
  const viewGse = document.getElementById('viewGseStatus');
+ const viewKpi = document.getElementById('viewKpi');
  if (tabReq) tabReq.classList.remove('active');
  if (tabPm) tabPm.classList.remove('active');
  if (tabGse) tabGse.classList.remove('active');
+ if (tabKpi) tabKpi.classList.remove('active');
  if (viewReq) viewReq.style.display = 'none';
  if (viewPm) viewPm.style.display = 'none';
  if (viewGse) viewGse.style.display = 'none';
- if (tab === 'gse_status') {
+ if (viewKpi) viewKpi.style.display = 'none';
+ if (tab === 'kpi') {
+  const roleNorm = currentUser ? (currentUser.role || 'user').toLowerCase() : 'user';
+  const canAccessKpi = roleNorm === 'admin' || roleNorm === 'supervisor';
+  if (!canAccessKpi) {
+   currentDashboardTab = 'requests';
+   if (tabReq) tabReq.classList.add('active');
+   if (viewReq) viewReq.style.display = 'block';
+   showToast('เมนูสรุป KPI สงวนสิทธิ์เฉพาะ Supervisor และ Admin เท่านั้น', 'warning');
+   filterTable();
+   return;
+  }
+  if (tabKpi) tabKpi.classList.add('active');
+  if (viewKpi) viewKpi.style.display = 'block';
+  if (typeof openKpiTabView === 'function') openKpiTabView();
+ } else if (tab === 'gse_status') {
   if (tabGse) tabGse.classList.add('active');
   if (viewGse) viewGse.style.display = 'block';
   renderGseDashboard();
@@ -1451,6 +1487,7 @@ function switchDashboardTab(tab) {
   const roleNorm = currentUser ? (currentUser.role || 'user').toLowerCase() : 'user';
   const canAccessPm = roleNorm === 'admin' || roleNorm === 'technician' || roleNorm === 'supervisor' || roleNorm === 'manager';
   if (!canAccessPm) {
+   currentDashboardTab = 'requests';
    if (tabReq) tabReq.classList.add('active');
    if (viewReq) viewReq.style.display = 'block';
    showToast('เมนูแผน PM สงวนสิทธิ์เฉพาะเจ้าหน้าที่ฝ่ายซ่อมบำรุง (Admin / ช่าง / Supervisor / Manager)', 'warning');
@@ -10266,6 +10303,10 @@ function checkServerAppVersion(serverInfo) {
   banner.style.display = 'none';
   return;
  }
+ if (serverInfo.silentBannerForNonTargets && !isUserInVersionTargetRoles(serverInfo)) {
+  banner.style.display = 'none';
+  return;
+ }
  if (appUpdateDismissedVersion === serverVer && Date.now() < appUpdateDismissedUntil) {
   return;
  }
@@ -10327,6 +10368,11 @@ function checkAndShowWhatsNewOnLogin() {
  if (latestServerVersionInfo && latestServerVersionInfo.version && latestServerVersionInfo.version !== CLIENT_APP_VERSION) {
   return;
  }
+ const rawInfo = window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || {};
+ if (rawInfo.silentWhatsNew || (rawInfo.silentBannerForNonTargets && !isUserInVersionTargetRoles(rawInfo))) {
+  try { localStorage.setItem('seen_app_version', CLIENT_APP_VERSION); } catch (e) {}
+  return;
+ }
  openWhatsNewModal(false);
 }
 function openWhatsNewModal(isManualClick) {
@@ -10364,5 +10410,694 @@ function closeWhatsNewModal() {
  try {
   localStorage.setItem('seen_app_version', CLIENT_APP_VERSION);
  } catch (e) {}
+}
+
+// ============================================================
+// MONTHLY KPI DASHBOARD (CM & PM) — เฉพาะ Supervisor & Admin
+// ============================================================
+const _kpiState = {
+ initialized: false,
+ loading: false,
+ month: null,
+ year: null,
+ loadedMonthKey: '',
+ report: null,
+ confirmedComebacks: {},
+ comebackNotes: {},
+ manualComebacks: [],
+ pmExcludedKeys: {},
+ pmExcludeNotes: {},
+ dirty: false,
+ filterMode: 'all'
+};
+
+function resetKpiStateOnLogout() {
+ _kpiState.initialized = false;
+ _kpiState.loading = false;
+ _kpiState.loadedMonthKey = '';
+ _kpiState.report = null;
+ _kpiState.confirmedComebacks = {};
+ _kpiState.comebackNotes = {};
+ _kpiState.manualComebacks = [];
+ _kpiState.pmExcludedKeys = {};
+ _kpiState.pmExcludeNotes = {};
+ _kpiState.filterMode = 'all';
+ setKpiDirty(false);
+}
+
+function setKpiDirty(isDirty) {
+ _kpiState.dirty = !!isDirty;
+ const saveBar = document.getElementById('kpiSaveBar');
+ const badge = document.getElementById('kpiUnsavedBadge');
+ const btn = document.getElementById('btnSaveKpiDecisions');
+ if (saveBar) saveBar.classList.toggle('is-dirty', _kpiState.dirty);
+ if (badge) badge.style.display = _kpiState.dirty ? 'inline-flex' : 'none';
+ if (btn) btn.classList.toggle('btn-kpi-save-dirty', _kpiState.dirty);
+}
+
+function initKpiSelectors() {
+ const mEl = document.getElementById('kpiMonthSelect');
+ const yEl = document.getElementById('kpiYearSelect');
+ const now = new Date();
+ const defM = now.getMonth() + 1;
+ const defY = now.getFullYear();
+ if (mEl && !_kpiState.initialized) mEl.value = String(defM);
+ if (yEl && !_kpiState.initialized) {
+  if (!Array.from(yEl.options).some(function(o) { return o.value === String(defY); })) {
+   const opt = document.createElement('option');
+   opt.value = String(defY);
+   opt.textContent = String(defY);
+   yEl.appendChild(opt);
+  }
+  yEl.value = String(defY);
+ }
+ _kpiState.month = mEl ? parseInt(mEl.value, 10) : defM;
+ _kpiState.year = yEl ? parseInt(yEl.value, 10) : defY;
+ _kpiState.initialized = true;
+}
+
+function openKpiTabView() {
+ if (!_kpiState.initialized) initKpiSelectors();
+ const curKey = _kpiState.year + '-' + String(_kpiState.month).padStart(2, '0');
+ if (!_kpiState.report || _kpiState.loadedMonthKey !== curKey) {
+  loadMonthlyKpiData(false);
+ } else {
+  renderKpiReport();
+ }
+}
+
+function onKpiMonthYearChange(isForceReload) {
+ const mEl = document.getElementById('kpiMonthSelect');
+ const yEl = document.getElementById('kpiYearSelect');
+ const nextM = mEl ? parseInt(mEl.value, 10) : _kpiState.month;
+ const nextY = yEl ? parseInt(yEl.value, 10) : _kpiState.year;
+ if (_kpiState.dirty) {
+  const msg = isForceReload
+   ? 'คุณมีการคัดกรอง KPI ที่ยังไม่ได้บันทึก ต้องการโหลดข้อมูลใหม่ทับหรือไม่?'
+   : 'คุณมีการคัดกรอง KPI ของเดือนเดิมที่ยังไม่ได้บันทึก ต้องการเปลี่ยนเดือนโดยไม่บันทึกหรือไม่?';
+  if (!confirm(msg)) {
+   if (mEl && _kpiState.month) mEl.value = String(_kpiState.month);
+   if (yEl && _kpiState.year) yEl.value = String(_kpiState.year);
+   return;
+  }
+ }
+ _kpiState.month = nextM;
+ _kpiState.year = nextY;
+ loadMonthlyKpiData(!!isForceReload);
+}
+
+function loadMonthlyKpiData(forceExplicit) {
+ if (!currentUser || !currentUser.employeeId) return;
+ if (!_kpiState.initialized) initKpiSelectors();
+ const mEl = document.getElementById('kpiMonthSelect');
+ const yEl = document.getElementById('kpiYearSelect');
+ const targetM = forceExplicit ? _kpiState.month : (_kpiState.report ? _kpiState.month : null);
+ const targetY = forceExplicit ? _kpiState.year : (_kpiState.report ? _kpiState.year : null);
+
+ const loadBox = document.getElementById('kpiLoadingBox');
+ const emptyBox = document.getElementById('kpiEmptyState');
+ const contentWrap = document.getElementById('kpiContentWrap');
+ const warnBox = document.getElementById('kpiWarningBanner');
+ if (loadBox) loadBox.style.display = 'block';
+ if (emptyBox) emptyBox.style.display = 'none';
+ if (contentWrap) contentWrap.style.display = 'none';
+ if (warnBox) warnBox.style.display = 'none';
+ _kpiState.loading = true;
+
+ google.script.run
+  .withSuccessHandler(function(res) {
+   _kpiState.loading = false;
+   if (loadBox) loadBox.style.display = 'none';
+   if (!res || !res.success) {
+    if (emptyBox) emptyBox.style.display = 'block';
+    const et = document.getElementById('kpiEmptyTitle');
+    const ed = document.getElementById('kpiEmptyDesc');
+    if (et) et.textContent = 'ไม่สามารถโหลดข้อมูล KPI ได้';
+    if (ed) ed.textContent = (res && res.message) ? res.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+    showToast((res && res.message) ? res.message : 'โหลดข้อมูล KPI ไม่สำเร็จ', 'error');
+    return;
+   }
+
+   _kpiState.month = res.month;
+   _kpiState.year = res.year;
+   _kpiState.loadedMonthKey = res.monthKey;
+   if (mEl) mEl.value = String(res.month);
+   if (yEl) {
+    if (!Array.from(yEl.options).some(function(o) { return o.value === String(res.year); })) {
+     const opt = document.createElement('option');
+     opt.value = String(res.year);
+     opt.textContent = String(res.year);
+     yEl.appendChild(opt);
+    }
+    yEl.value = String(res.year);
+   }
+
+   _kpiState.report = res;
+   _kpiState.confirmedComebacks = {};
+   _kpiState.comebackNotes = {};
+   _kpiState.manualComebacks = [];
+   _kpiState.pmExcludedKeys = {};
+   _kpiState.pmExcludeNotes = {};
+
+   const dec = res.savedDecisions || {};
+   if (Array.isArray(dec.confirmedComebacks)) {
+    dec.confirmedComebacks.forEach(function(k) { _kpiState.confirmedComebacks[k] = true; });
+   }
+   if (dec.comebackNotes && typeof dec.comebackNotes === 'object') {
+    _kpiState.comebackNotes = Object.assign({}, dec.comebackNotes);
+   }
+   if (Array.isArray(dec.manualComebacks)) {
+    _kpiState.manualComebacks = dec.manualComebacks.slice();
+   }
+   if (Array.isArray(dec.pmExcludedKeys)) {
+    dec.pmExcludedKeys.forEach(function(k) { _kpiState.pmExcludedKeys[k] = true; });
+   }
+   if (dec.pmExcludeNotes && typeof dec.pmExcludeNotes === 'object') {
+    _kpiState.pmExcludeNotes = Object.assign({}, dec.pmExcludeNotes);
+   }
+
+   setKpiDirty(false);
+   renderKpiReport();
+  })
+  .withFailureHandler(function(err) {
+   _kpiState.loading = false;
+   if (loadBox) loadBox.style.display = 'none';
+   if (emptyBox) emptyBox.style.display = 'block';
+   const et = document.getElementById('kpiEmptyTitle');
+   const ed = document.getElementById('kpiEmptyDesc');
+   if (et) et.textContent = 'เกิดข้อผิดพลาดในการโหลดข้อมูล KPI';
+   if (ed) ed.textContent = (err && err.message) ? err.message : 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ';
+   showToast('เกิดข้อผิดพลาดในการโหลดข้อมูล KPI', 'error');
+  })
+  .getMonthlyKpiReport(targetM, targetY, currentUser.employeeId);
+}
+
+function renderKpiReport() {
+ const res = _kpiState.report;
+ if (!res) return;
+ const emptyBox = document.getElementById('kpiEmptyState');
+ const contentWrap = document.getElementById('kpiContentWrap');
+ const warnBox = document.getElementById('kpiWarningBanner');
+ const sheetLink = document.getElementById('kpiWoSheetLink');
+ const savedInfo = document.getElementById('kpiLastSavedInfo');
+
+ if (sheetLink) {
+  if (res.tabFound && res.sheetUrl) {
+   sheetLink.href = res.sheetUrl;
+   sheetLink.style.display = 'inline-flex';
+  } else {
+   sheetLink.style.display = 'none';
+  }
+ }
+
+ if (!res.tabFound) {
+  if (contentWrap) contentWrap.style.display = 'none';
+  if (emptyBox) emptyBox.style.display = 'block';
+  const et = document.getElementById('kpiEmptyTitle');
+  const ed = document.getElementById('kpiEmptyDesc');
+  if (et) et.textContent = 'ไม่พบแท็บ "' + (res.tabName || '') + '" ในชีตบันทึกการเปิด W/O';
+  if (ed) {
+   const avail = (res.availableMonths || []).slice(0, 6).map(function(x) { return x.tabName; }).join(', ');
+   ed.textContent = avail ? ('แท็บเดือนที่มีข้อมูลในชีต: ' + avail) : 'ยังไม่มีแท็บเดือนในชีตบันทึกการเปิด W/O';
+  }
+  if (savedInfo) savedInfo.textContent = 'ไม่มีข้อมูลของเดือนนี้';
+  return;
+ }
+
+ if (emptyBox) emptyBox.style.display = 'none';
+ if (contentWrap) contentWrap.style.display = 'block';
+
+ const dec = res.savedDecisions || {};
+ if (savedInfo) {
+  if (dec.hasSaved && dec.updatedBy) {
+   savedInfo.textContent = 'บันทึกล่าสุดโดย: ' + dec.updatedBy + (dec.updatedAt ? (' เมื่อ ' + dec.updatedAt) : '');
+  } else {
+   savedInfo.textContent = 'ยังไม่มีการบันทึกผลคัดกรองของเดือน ' + (res.monthTh || '') + ' ' + (res.year || '') + ' (ดึงข้อมูลเมื่อ ' + (res.generatedAt || '-') + ')';
+  }
+ }
+
+ // แจ้งเตือนเลข W/O ซ้ำในชีต (ถ้ามี)
+ if (warnBox) {
+  const dups = res.duplicateWos || [];
+  if (dups.length > 0) {
+   const dupText = dups.slice(0, 6).map(function(d) {
+    return escapeHtml(d.type + ' W/O ' + d.woNo + ' (' + d.eqCode + ' × ' + d.count + ' แถว)');
+   }).join(', ');
+   warnBox.innerHTML = '<i class="fas fa-exclamation-triangle"></i> <strong>แจ้งเตือน:</strong> พบเลข W/O ซ้ำในแท็บ "' + escapeHtml(res.tabName || '') + '" จำนวน ' + dups.length + ' รายการ: ' + dupText + (dups.length > 6 ? ' ...' : '');
+   warnBox.style.display = 'block';
+  } else {
+   warnBox.style.display = 'none';
+  }
+ }
+
+ const tabMetaEl = document.getElementById('kpiTabMetaText');
+ if (tabMetaEl) {
+  tabMetaEl.textContent = 'แท็บชีต: ' + (res.tabName || '') + ' • อัปเดตเมื่อ ' + (res.generatedAt || '-');
+ }
+
+ // ตารางสรุป W/O STATUS (TOTAL CM & PM)
+ const cm = res.cmStats || { closed: 0, complete: 0, open: 0, us: 0, total: 0, cancelled: 0 };
+ const pm = res.pmStats || { closed: 0, complete: 0, open: 0, us: 0, total: 0, cancelled: 0 };
+ const totalBody = document.getElementById('kpiWoTotalTableBody');
+ if (totalBody) {
+  totalBody.innerHTML =
+   '<tr><td><strong>CM (Corrective)</strong></td>' +
+   '<td style="text-align:center;">' + cm.closed + '</td>' +
+   '<td style="text-align:center;">' + cm.complete + '</td>' +
+   '<td style="text-align:center;">' + cm.open + '</td>' +
+   '<td style="text-align:center;">' + cm.us + '</td>' +
+   '<td style="text-align:center;"><strong>' + cm.total + '</strong></td></tr>' +
+   '<tr><td><strong>PM (Preventive)</strong></td>' +
+   '<td style="text-align:center;">' + pm.closed + '</td>' +
+   '<td style="text-align:center;">' + pm.complete + '</td>' +
+   '<td style="text-align:center;">' + pm.open + '</td>' +
+   '<td style="text-align:center;">' + pm.us + '</td>' +
+   '<td style="text-align:center;"><strong>' + pm.total + '</strong></td></tr>';
+ }
+ const cancelNote = document.getElementById('kpiCancelledNote');
+ if (cancelNote) {
+  const cSum = (cm.cancelled || 0) + (pm.cancelled || 0);
+  if (cSum > 0) {
+   cancelNote.textContent = '* ไม่นับรวมรายการที่ยกเลิก (CANCEL): CM ' + (cm.cancelled || 0) + ' รายการ, PM ' + (pm.cancelled || 0) + ' รายการ';
+   cancelNote.style.display = 'block';
+  } else {
+   cancelNote.style.display = 'none';
+  }
+ }
+
+ renderKpiComebackList();
+ renderKpiManualComebackList();
+ renderKpiPmGroupsAndUnfinished();
+ recalculateKpiDisplayLive();
+}
+
+function getDefaultComebackNote(cand) {
+ if (!cand) return '';
+ return cand.currSymptom || cand.prevSymptom || '';
+}
+
+function renderKpiComebackList() {
+ const res = _kpiState.report;
+ const container = document.getElementById('kpiComebackList');
+ if (!container || !res) return;
+ const candidates = res.comebackCandidates || [];
+ const filtered = _kpiState.filterMode === 'checked'
+  ? candidates.filter(function(c) { return !!_kpiState.confirmedComebacks[c.candidateKey]; })
+  : candidates;
+
+ if (filtered.length === 0) {
+  container.innerHTML = '<div style="padding:16px; text-align:center; color:#64748B; background:#F8FAFC; border-radius:10px; border:1px dashed #CBD5E1;">' +
+   (_kpiState.filterMode === 'checked'
+    ? 'ยังไม่มีรายการ Comeback ที่ติ๊กเลือกไว้'
+    : 'ไม่พบคู่ใบงาน CM ของรถคันเดียวกันที่เปิดซ้ำภายใน 7 วันในเดือนนี้') +
+   '</div>';
+  return;
+ }
+
+ // จัดกลุ่มตามรหัสอุปกรณ์ (EQ NO.)
+ const groupOrder = [];
+ const groups = {};
+ filtered.forEach(function(c) {
+  if (!groups[c.eqCode]) {
+   groups[c.eqCode] = [];
+   groupOrder.push(c.eqCode);
+  }
+  groups[c.eqCode].push(c);
+ });
+
+ let html = '';
+ groupOrder.forEach(function(eq) {
+  const list = groups[eq];
+  const confirmedInGroup = list.filter(function(c) { return !!_kpiState.confirmedComebacks[c.candidateKey]; }).length;
+  html += '<div class="kpi-comeback-group' + (confirmedInGroup > 0 ? ' has-confirmed' : '') + '">';
+  html += '<div class="kpi-comeback-group-hdr">';
+  html += '<div><strong><i class="fas fa-truck"></i> ' + escapeHtml(eq) + '</strong> <span style="color:#64748B;">(' + list.length + ' คู่ที่เข้าข่าย)</span></div>';
+  html += '<span style="font-size:0.78rem; font-weight:700; color:' + (confirmedInGroup > 0 ? '#DC2626' : '#64748B') + ';">' +
+   (confirmedInGroup > 0 ? ('นับเป็น Comeback ' + confirmedInGroup + ' เคส') : 'ยังไม่เลือกนับ') + '</span>';
+  html += '</div>';
+
+  list.forEach(function(c) {
+   const isChecked = !!_kpiState.confirmedComebacks[c.candidateKey];
+   const keyAttr = escapeAttr(c.candidateKey);
+   const noteVal = _kpiState.comebackNotes[c.candidateKey] !== undefined
+    ? _kpiState.comebackNotes[c.candidateKey]
+    : getDefaultComebackNote(c);
+   const dayLabel = c.daysDiff < 0
+    ? ('วันปิดเหลื่อม ' + Math.abs(c.daysDiff) + ' วัน')
+    : (c.daysDiff === 0 ? 'วันเดียวกัน (0 วัน)' : ('ห่าง ' + c.daysDiff + ' วัน'));
+
+   html += '<div class="kpi-comeback-row">';
+   html += '<div class="kpi-comeback-check"><input type="checkbox" ' + (isChecked ? 'checked ' : '') +
+    'data-key="' + keyAttr + '" ' +
+    'aria-label="นับเป็น Comeback ' + escapeAttr(eq + ' ' + c.currWo) + '" ' +
+    'onchange="toggleKpiComeback(this.getAttribute(\'data-key\'), this.checked)"></div>';
+   html += '<div class="kpi-comeback-body">';
+   html += '<div class="kpi-cb-pair">' +
+    '<span><strong>ใบเดิม:</strong> W/O ' + escapeHtml(c.prevWo || '-') + ' (' + escapeHtml(c.prevSymptom || '-') + ')</span>' +
+    '<span>[' + (c.comparedByOpenDate ? ('เปิด ' + escapeHtml(c.prevOpenDate || '-')) : ('ปิด ' + escapeHtml(c.prevCloseDate || '-'))) + ']</span>' +
+    (c.fromPrevMonth ? '<span class="kpi-badge-prev-month">จากเดือนก่อน</span>' : '') +
+    (c.comparedByOpenDate ? '<span class="kpi-badge-open-ref">เทียบจากวันเปิด (ไม่มีวันปิด)</span>' : '') +
+    '<span><i class="fas fa-arrow-right"></i></span>' +
+    '<span><strong>ใบซ้ำ:</strong> W/O ' + escapeHtml(c.currWo || '-') + ' (' + escapeHtml(c.currSymptom || '-') + ')</span>' +
+    '<span>[เปิด ' + escapeHtml(c.currOpenDate || '-') + ']</span>' +
+    '<span class="kpi-badge-days">' + escapeHtml(dayLabel) + '</span>' +
+    '</div>';
+   html += '<div class="kpi-cb-note-wrap">' +
+    '<input type="text" class="kpi-cb-note-input" data-key="' + keyAttr + '" placeholder="หมายเหตุอาการสำหรับสรุป..." value="' + escapeAttr(noteVal) + '" ' +
+    'oninput="updateKpiComebackNote(this.getAttribute(\'data-key\'), this.value)">' +
+    '</div>';
+   html += '</div></div>';
+  });
+  html += '</div>';
+ });
+ container.innerHTML = html;
+}
+
+function renderKpiManualComebackList() {
+ const el = document.getElementById('kpiManualComebackList');
+ if (!el) return;
+ const list = _kpiState.manualComebacks || [];
+ if (list.length === 0) {
+  el.innerHTML = '';
+  return;
+ }
+ el.innerHTML = list.map(function(item, idx) {
+  return '<div class="kpi-manual-item">' +
+   '<div><strong>[เพิ่มเอง] ' + escapeHtml(item.eqCode || '-') + '</strong>' +
+   (item.woNo ? (' • W/O ' + escapeHtml(item.woNo)) : '') +
+   ' — ' + escapeHtml(item.note || '-') + '</div>' +
+   '<button type="button" class="btn btn-xs btn-danger" onclick="removeManualKpiComeback(' + idx + ')"><i class="fas fa-times"></i> ลบ</button>' +
+   '</div>';
+ }).join('');
+}
+
+function renderKpiPmGroupsAndUnfinished() {
+ const res = _kpiState.report;
+ if (!res) return;
+ const grid = document.getElementById('kpiPmGroupsGrid');
+ if (grid) {
+  const groups = res.pmGroups || [];
+  grid.innerHTML = groups.map(function(g) {
+   return '<div class="kpi-pm-group-card">' +
+    '<div class="kpi-pm-group-title">' + escapeHtml(g.label) + '</div>' +
+    '<div class="kpi-pm-group-nums">ทั้งหมด: <strong>' + g.total + '</strong> | เสร็จ: <strong style="color:#15803D;">' + g.done + '</strong>' +
+    (g.open > 0 ? (' | ค้าง: <strong style="color:#DC2626;">' + g.open + '</strong>') : '') +
+    (g.us > 0 ? (' | U/S: <strong style="color:#B45309;">' + g.us + '</strong>') : '') +
+    '</div></div>';
+  }).join('');
+ }
+
+ const tbody = document.getElementById('kpiPmUnfinishedBody');
+ if (!tbody) return;
+ const items = res.pmUnfinishedItems || [];
+ if (items.length === 0) {
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:#15803D;"><i class="fas fa-check-circle"></i> อุปกรณ์ตามแผน PM ทำครบ 100% (ไม่มีรายการ OPEN หรือ U/S)</td></tr>';
+  return;
+ }
+ tbody.innerHTML = items.map(function(item, idx) {
+  const isUs = item.status === 'U/S';
+  const isExcluded = isUs || !!_kpiState.pmExcludedKeys[item.itemKey];
+  const keyAttr = escapeAttr(item.itemKey);
+  const noteVal = _kpiState.pmExcludeNotes[item.itemKey] !== undefined
+   ? _kpiState.pmExcludeNotes[item.itemKey]
+   : (item.remark || (isUs ? 'รถเสีย (U/S) ยกเว้นอัตโนมัติ' : ''));
+  const badgeHtml = isUs
+   ? '<span class="status-badge status-pending" style="background:#FEF3C7; color:#92400E;">U/S</span>'
+   : '<span class="status-badge status-pending" style="background:#FEE2E2; color:#991B1B;">OPEN</span>';
+
+  return '<tr>' +
+   '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+   '<td><strong>' + escapeHtml(item.eqCode) + '</strong></td>' +
+   '<td>' + escapeHtml(item.woNo || '-') + '</td>' +
+   '<td>' + escapeHtml(item.schedule || 'PM') + '</td>' +
+   '<td style="text-align:center;">' + badgeHtml + '</td>' +
+   '<td>' + escapeHtml(item.openDate || '-') + '</td>' +
+   '<td style="text-align:center;">' +
+   '<input type="checkbox" data-key="' + keyAttr + '" ' + (isExcluded ? 'checked ' : '') + (isUs ? 'disabled ' : '') +
+   'style="width:18px; height:18px; cursor:' + (isUs ? 'not-allowed' : 'pointer') + '; accent-color:#0F766E;" ' +
+   'onchange="toggleKpiPmExclude(this.getAttribute(\'data-key\'), this.checked)">' +
+   '</td>' +
+   '<td><input type="text" class="kpi-cb-note-input" data-key="' + keyAttr + '" style="max-width:240px;" ' +
+   (isUs ? 'readonly ' : '') +
+   'placeholder="ระบุเหตุผล..." value="' + escapeAttr(noteVal) + '" ' +
+   'oninput="updateKpiPmExcludeNote(this.getAttribute(\'data-key\'), this.value)"></td>' +
+   '</tr>';
+ }).join('');
+}
+
+function recalculateKpiDisplayLive() {
+ const res = _kpiState.report;
+ if (!res || !res.tabFound) return;
+
+ const cm = res.cmStats || { closed: 0, complete: 0, open: 0, us: 0, total: 0 };
+ const pm = res.pmStats || { closed: 0, complete: 0, open: 0, us: 0, total: 0 };
+
+ // CM KPI: (Total CM - Comebacks) * 100 / Total CM
+ const validKeysMap = {};
+ (res.comebackCandidates || []).forEach(function(c) { validKeysMap[c.candidateKey] = c; });
+ const checkedKeys = Object.keys(_kpiState.confirmedComebacks).filter(function(k) { return !!_kpiState.confirmedComebacks[k] && !!validKeysMap[k]; });
+ const comebackCount = checkedKeys.length + (_kpiState.manualComebacks || []).length;
+ const cmTotal = cm.total || 0;
+ const cmDone = (cm.closed || 0) + (cm.complete || 0);
+ const cmKpiPct = cmTotal > 0 ? ((cmTotal - comebackCount) * 100 / cmTotal) : 100;
+ const cmPass = cmKpiPct >= 80;
+
+ const cmPctEl = document.getElementById('kpiCmPercent');
+ const cmBadgeEl = document.getElementById('kpiCmStatusBadge');
+ const cmFormulaEl = document.getElementById('kpiCmFormula');
+ const cmBarEl = document.getElementById('kpiCmProgressBar');
+ const cmChipsEl = document.getElementById('kpiCmChips');
+
+ if (cmPctEl) {
+  cmPctEl.textContent = cmKpiPct.toFixed(2) + '%';
+  cmPctEl.className = 'kpi-big-pct ' + (cmPass ? 'pass' : 'fail');
+ }
+ if (cmBadgeEl) {
+  cmBadgeEl.textContent = cmPass ? 'ผ่านเกณฑ์ (≥ 80%)' : 'ต่ำกว่าเกณฑ์ (< 80%)';
+  cmBadgeEl.className = 'kpi-target-badge ' + (cmPass ? 'pass' : 'fail');
+ }
+ if (cmFormulaEl) {
+  cmFormulaEl.textContent = cmTotal > 0
+   ? ('(' + cmTotal + ' - ' + comebackCount + ') × 100 ÷ ' + cmTotal + ' = ' + cmKpiPct.toFixed(2) + '%')
+   : 'ไม่มีข้อมูลงาน CM ในเดือนนี้';
+ }
+ if (cmBarEl) {
+  cmBarEl.style.width = Math.max(0, Math.min(100, cmKpiPct)).toFixed(2) + '%';
+  cmBarEl.className = 'kpi-progress-fill' + (cmPass ? '' : ' fail');
+ }
+ if (cmChipsEl) {
+  cmChipsEl.innerHTML =
+   '<span class="kpi-chip">ทั้งหมด: <strong>' + cmTotal + '</strong></span>' +
+   '<span class="kpi-chip">ปิด/เสร็จ: <strong>' + cmDone + '</strong></span>' +
+   '<span class="kpi-chip">OPEN: <strong>' + (cm.open || 0) + '</strong></span>' +
+   '<span class="kpi-chip">Comeback: <strong style="color:#DC2626;">' + comebackCount + '</strong></span>';
+ }
+
+ // PM KPI: (Total PM - Delayed PM) * 100 / Total PM (U/S ไม่นับล่าช้าอัตโนมัติ)
+ const pmUnfinished = res.pmUnfinishedItems || [];
+ let pmDelayedCount = 0;
+ let pmExemptCount = 0;
+ pmUnfinished.forEach(function(item) {
+  if (item.status === 'U/S' || _kpiState.pmExcludedKeys[item.itemKey]) {
+   pmExemptCount++;
+  } else if (item.status === 'OPEN') {
+   pmDelayedCount++;
+  }
+ });
+ const pmTotal = pm.total || 0;
+ const pmDone = (pm.closed || 0) + (pm.complete || 0);
+ const pmKpiPct = pmTotal > 0 ? ((pmTotal - pmDelayedCount) * 100 / pmTotal) : 100;
+ const pmPass = pmKpiPct >= 80;
+
+ const pmPctEl = document.getElementById('kpiPmPercent');
+ const pmBadgeEl = document.getElementById('kpiPmStatusBadge');
+ const pmFormulaEl = document.getElementById('kpiPmFormula');
+ const pmBarEl = document.getElementById('kpiPmProgressBar');
+ const pmChipsEl = document.getElementById('kpiPmChips');
+
+ if (pmPctEl) {
+  pmPctEl.textContent = pmKpiPct.toFixed(2) + '%';
+  pmPctEl.className = 'kpi-big-pct ' + (pmPass ? 'pass' : 'fail');
+ }
+ if (pmBadgeEl) {
+  pmBadgeEl.textContent = pmPass ? 'ผ่านเกณฑ์ (≥ 80%)' : 'ต่ำกว่าเกณฑ์ (< 80%)';
+  pmBadgeEl.className = 'kpi-target-badge ' + (pmPass ? 'pass' : 'fail');
+ }
+ if (pmFormulaEl) {
+  pmFormulaEl.textContent = pmTotal > 0
+   ? ('(' + pmTotal + ' - ' + pmDelayedCount + ') × 100 ÷ ' + pmTotal + ' = ' + pmKpiPct.toFixed(2) + '%')
+   : 'ไม่มีข้อมูลแผน PM ในเดือนนี้';
+ }
+ if (pmBarEl) {
+  pmBarEl.style.width = Math.max(0, Math.min(100, pmKpiPct)).toFixed(2) + '%';
+  pmBarEl.className = 'kpi-progress-fill' + (pmPass ? '' : ' fail');
+ }
+ if (pmChipsEl) {
+  pmChipsEl.innerHTML =
+   '<span class="kpi-chip">ตามแผน: <strong>' + pmTotal + '</strong></span>' +
+   '<span class="kpi-chip">ทำแล้ว: <strong>' + pmDone + '</strong></span>' +
+   '<span class="kpi-chip">ค้าง/ล่าช้า: <strong style="color:#DC2626;">' + pmDelayedCount + '</strong></span>' +
+   '<span class="kpi-chip">U/S / ยกเว้น: <strong>' + pmExemptCount + '</strong></span>';
+ }
+
+ // อัปเดตตัวนับปุ่มกรอง & สรุปหมายเหตุ Comeback
+ const cbCountEl = document.getElementById('kpiCbCheckedCount');
+ if (cbCountEl) cbCountEl.textContent = String(checkedKeys.length);
+ const remCountEl = document.getElementById('kpiRemarkCount');
+ if (remCountEl) remCountEl.textContent = String(comebackCount);
+ const remPreview = document.getElementById('kpiCmRemarkPreview');
+ if (remPreview) {
+  const lines = [];
+  checkedKeys.forEach(function(k) {
+   const c = validKeysMap[k];
+   const note = (_kpiState.comebackNotes[k] !== undefined ? _kpiState.comebackNotes[k] : getDefaultComebackNote(c)) || '-';
+   lines.push('<strong>' + escapeHtml(c.eqCode) + '</strong> : ' + escapeHtml(note) + (c.currWo ? (' (W/O ' + escapeHtml(c.currWo) + ')') : ''));
+  });
+  (_kpiState.manualComebacks || []).forEach(function(m) {
+   lines.push('<strong>' + escapeHtml(m.eqCode) + '</strong> : ' + escapeHtml(m.note || '-') + (m.woNo ? (' (W/O ' + escapeHtml(m.woNo) + ')') : ''));
+  });
+  remPreview.innerHTML = lines.length > 0
+   ? lines.map(function(ln, idx) { return '<div>' + (idx + 1) + '. ' + ln + '</div>'; }).join('')
+   : '<span style="color:#64748B;">ยังไม่มีรายการ Comeback ที่ยืนยัน</span>';
+ }
+}
+
+function toggleKpiComeback(candidateKey, checked) {
+ if (!candidateKey) return;
+ if (checked) {
+  _kpiState.confirmedComebacks[candidateKey] = true;
+ } else {
+  delete _kpiState.confirmedComebacks[candidateKey];
+ }
+ setKpiDirty(true);
+ renderKpiComebackList();
+ recalculateKpiDisplayLive();
+}
+
+function updateKpiComebackNote(candidateKey, val) {
+ if (!candidateKey) return;
+ _kpiState.comebackNotes[candidateKey] = val;
+ setKpiDirty(true);
+ recalculateKpiDisplayLive();
+}
+
+function setKpiComebackFilter(mode) {
+ _kpiState.filterMode = mode === 'checked' ? 'checked' : 'all';
+ const btnAll = document.getElementById('btnKpiCbFilterAll');
+ const btnChk = document.getElementById('btnKpiCbFilterChecked');
+ if (btnAll) btnAll.className = 'btn btn-xs ' + (_kpiState.filterMode === 'all' ? 'btn-primary' : 'btn-outline');
+ if (btnChk) btnChk.className = 'btn btn-xs ' + (_kpiState.filterMode === 'checked' ? 'btn-primary' : 'btn-outline');
+ renderKpiComebackList();
+}
+
+function openManualComebackForm() {
+ const box = document.getElementById('kpiManualAddBox');
+ const sel = document.getElementById('kpiManualEqSelect');
+ const noteEl = document.getElementById('kpiManualNoteInput');
+ if (!box || !sel || !_kpiState.report) return;
+ const items = _kpiState.report.cmAllItems || [];
+ sel.innerHTML = '<option value="">-- เลือกรายการใบงาน CM --</option>' + items.map(function(it, i) {
+  return '<option value="' + i + '">' + escapeHtml(it.eqCode + ' | W/O ' + (it.woNo || '-') + ' | ' + (it.symptom || '-')) + '</option>';
+ }).join('');
+ if (noteEl) noteEl.value = '';
+ box.style.display = 'block';
+}
+
+function closeManualComebackForm() {
+ const box = document.getElementById('kpiManualAddBox');
+ if (box) box.style.display = 'none';
+}
+
+function addManualKpiComeback() {
+ const sel = document.getElementById('kpiManualEqSelect');
+ const noteEl = document.getElementById('kpiManualNoteInput');
+ if (!sel || !_kpiState.report) return;
+ const idx = parseInt(sel.value, 10);
+ const items = _kpiState.report.cmAllItems || [];
+ if (isNaN(idx) || !items[idx]) {
+  showToast('กรุณาเลือกรายการใบงาน CM', 'warning');
+  return;
+ }
+ const picked = items[idx];
+ const note = (noteEl && noteEl.value ? noteEl.value.trim() : '') || picked.symptom || '-';
+ _kpiState.manualComebacks.push({
+  key: picked.key,
+  eqCode: picked.eqCode,
+  woNo: picked.woNo,
+  note: note
+ });
+ setKpiDirty(true);
+ closeManualComebackForm();
+ renderKpiManualComebackList();
+ recalculateKpiDisplayLive();
+}
+
+function removeManualKpiComeback(idx) {
+ if (!Array.isArray(_kpiState.manualComebacks) || idx < 0 || idx >= _kpiState.manualComebacks.length) return;
+ _kpiState.manualComebacks.splice(idx, 1);
+ setKpiDirty(true);
+ renderKpiManualComebackList();
+ recalculateKpiDisplayLive();
+}
+
+function toggleKpiPmExclude(itemKey, checked) {
+ if (!itemKey) return;
+ if (checked) {
+  _kpiState.pmExcludedKeys[itemKey] = true;
+ } else {
+  delete _kpiState.pmExcludedKeys[itemKey];
+ }
+ setKpiDirty(true);
+ recalculateKpiDisplayLive();
+}
+
+function updateKpiPmExcludeNote(itemKey, val) {
+ if (!itemKey) return;
+ _kpiState.pmExcludeNotes[itemKey] = val;
+ setKpiDirty(true);
+}
+
+function saveKpiDecisionsToServer() {
+ if (!currentUser || !currentUser.employeeId || !_kpiState.report || !_kpiState.report.tabFound) return;
+ const btn = document.getElementById('btnSaveKpiDecisions');
+ if (btn) btn.disabled = true;
+ showLoading('กำลังบันทึกผลคัดกรอง KPI...');
+
+ const payload = {
+  confirmedComebacks: Object.keys(_kpiState.confirmedComebacks).filter(function(k) { return !!_kpiState.confirmedComebacks[k]; }),
+  comebackNotes: _kpiState.comebackNotes || {},
+  manualComebacks: _kpiState.manualComebacks || [],
+  pmExcludedKeys: Object.keys(_kpiState.pmExcludedKeys).filter(function(k) { return !!_kpiState.pmExcludedKeys[k]; }),
+  pmExcludeNotes: _kpiState.pmExcludeNotes || {}
+ };
+
+ google.script.run
+  .withSuccessHandler(function(res) {
+   hideLoading();
+   if (btn) btn.disabled = false;
+   if (res && res.success) {
+    setKpiDirty(false);
+    if (_kpiState.report) {
+     _kpiState.report.savedDecisions = Object.assign({}, payload, {
+      hasSaved: true,
+      updatedBy: res.updatedBy || '',
+      updatedAt: res.updatedAt || ''
+     });
+    }
+    const savedInfo = document.getElementById('kpiLastSavedInfo');
+    if (savedInfo) {
+     savedInfo.textContent = 'บันทึกล่าสุดโดย: ' + (res.updatedBy || '') + (res.updatedAt ? (' เมื่อ ' + res.updatedAt) : '');
+    }
+    showToast('บันทึกผลคัดกรอง KPI เรียบร้อยแล้ว', 'success');
+   } else {
+    showToast((res && res.message) ? res.message : 'บันทึกผลคัดกรองไม่สำเร็จ', 'error');
+   }
+  })
+  .withFailureHandler(function(err) {
+   hideLoading();
+   if (btn) btn.disabled = false;
+   showToast('เกิดข้อผิดพลาดในการบันทึก: ' + (err && err.message ? err.message : 'ไม่ทราบสาเหตุ'), 'error');
+  })
+  .saveMonthlyKpiDecisions(_kpiState.month, _kpiState.year, payload, currentUser.employeeId);
 }
 </script>

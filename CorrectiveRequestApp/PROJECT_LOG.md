@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @208 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v190`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @208 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v190`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @210 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v191`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @210 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v191`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -152,10 +152,28 @@ git push -u origin main
 15. **เปลี่ยน Favicon บนแท็บเบราว์เซอร์ (`v188`)**: แปลงภาพต้นฉบับเป็น `assets/favicon.png` (64×64 PNG), ตั้ง `.setFaviconUrl(...)` ใน `Code.gs`, Deploy `@206` ทั้ง 2 ตัว และตรวจสอบผลจากฝั่ง HTTP/Shell แล้ว — **รอผู้ใช้ยืนยันการแสดงผลไอคอนบนแท็บเบราว์เซอร์จริงหลัง `Ctrl+F5` หรือเปิดแท็บใหม่ (เบราว์เซอร์มักแคช Favicon ไว้)**
 16. **เพิ่มรหัสอุปกรณ์ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`LIFT`) (`v189`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (รวมกรณีไม่ซ้ำซ้อนเมื่อมีอยู่ในชีต GSE MASTER), Deploy `@207` ทั้ง 2 ตัว และตรวจ `?action=debug_version` แล้ว — **รอผู้ใช้กด `Ctrl+F5` และทดสอบพิมพ์ค้นหา `TLM-LT` ในช่องใบแจ้งซ่อมจริง (รวมถึงยืนยันว่าในชีต GSE MASTER ต้นทางไม่ได้ตั้งสถานะ `INACTIVE` ทับ)**
 17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
+18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` — Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (RBAC, Smart Date Parser, Cross-month & `-1` day Comeback, Persistence, Live Recalculation, Silent Update), Deploy `@210` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองคัดกรอง Comeback และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 09:30 — เพิ่มหน้า Navbar "สรุป KPI" รายเดือน (CM & PM) เฉพาะ Supervisor & Admin (`v191` — Silent Rollout) — Deploy @210 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - สร้างแท็บเมนูบน Navbar (**สรุป KPI**) เห็นเฉพาะสิทธิ์ **Supervisor** และ **Admin** ดึงข้อมูลตรงจากชีต **บันทึกการเปิด W/O** รายเดือน (เลือกเดือน/ปีได้) เพื่อคำนวณ `% KPI CM` (รวมทุกสถานะ) และ `% KPI PM` (Target ≥ 80%) ตามมาตรฐานไฟล์ Excel 2026
+  - สแกนคู่ CM Comeback ≤7 วันให้อัตโนมัติ (รวมข้ามรอยต่อเดือน & รองรับวันปิดเหลื่อม/สลับ MM-DD) ให้ Sup/Admin คัดกรองและอัปเดต % สดทันที พร้อมปุ่มบันทึกผล (แบบ B มีแจ้งเตือนกันลืม) และ **ไม่แจ้งเตือน User ทั่วไปเรื่องอัปเดตนี้**
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - เพิ่ม `getKpiDecisionsSheet_()`, `parseWoDateInMonthContext_()`, `normalizeWoKpiStatus_()`, `findWoSheetForMonth_()`, `listAvailableWoMonths_()`, `readWoMonthKpiRows_()`, `getMonthlyKpiReport()`, `saveMonthlyKpiDecisions()` (ตรวจสิทธิ์เฉพาะ `ADMIN_IDS` / `SUPERVISOR_IDS` และบันทึกผลลงชีต `KPI_Decisions`)
+     - อัปเดต `APP_VERSION_INFO` เป็น `v191` พร้อม `silentWhatsNew: true` และ `silentBannerForNonTargets: true`
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):**
+     - เพิ่มแท็บ `#tabNavKpi` และหน้า `#viewKpi` (เลือกเดือน/ปี, การ์ด CM/PM พร้อมสมการและแถบ Target 80%, ตาราง `TOTAL CM & PM`, โซนคัดกรอง Comeback จัดกลุ่มตามรหัสอุปกรณ์ + เพิ่มเอง, สรุป PM 4 กลุ่มรอบตรวจ + รายการ `OPEN`/`U/S`) และเพิ่ม `.kpi-*` CSS + รองรับ 4 แท็บบนมือถือ `360px` (ไม่แตะ `@media print`)
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เพิ่มสิทธิ์ `canAccessKpi` (`admin` / `supervisor`), Lazy-load, `recalculateKpiDisplayLive()`, `saveKpiDecisionsToServer()`, เตือนก่อนเปลี่ยนเดือน/แท็บเมื่อยังไม่บันทึก และรองรับ `silentWhatsNew` / `silentBannerForNonTargets` ใน `checkServerAppVersion()` / `checkAndShowWhatsNewOnLogin()`
+- **ผลการตรวจสอบ:**
+  - `vm.Script` 0 errors, CSS braces balanced `887/887`, Print Guard `0` diff lines
+  - Node VM Unit Tests ผ่านครบ (RBAC 5 roles, Smart Date Parser, Cross-month & `-1` day Comeback, Duplicate W/O, `KPI_Decisions` Persistence, Live Recalculation `97.02% → 97.45%` / `98.46% → 100.00%`, Silent Update)
+  - Deploy `@210` ทับทั้ง 2 Deployment สำเร็จ (`v191`)
 
 ### 2026-11-30 15:07 — แยกใบ PM ออกจากหน้าสถานะอุปกรณ์ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`) — Deploy @208 (หลัก & รอง)
 - **คำขอผู้ใช้:**

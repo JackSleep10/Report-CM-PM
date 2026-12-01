@@ -15,19 +15,22 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v190',
-  releaseDate: '30/11/2026',
-  targetRoles: ['admin'],
-  title: 'อัปเดตระบบเป็น v190 (แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์วันที่เสร็จในตาราง PM)',
-  summary: 'กรองรายการ PM ออกจากหน้าสถานะอุปกรณ์ GSE (แก้ปัญหาแถว PM แสดง JSON ดิบและนับปนรถเสีย) พร้อมเพิ่มคอลัมน์ "วันที่เสร็จ" ในตารางแผน PM',
+  version: 'v191',
+  releaseDate: '01/12/2026',
+  targetRoles: ['admin', 'supervisor'],
+  silentWhatsNew: true,
+  silentBannerForNonTargets: true,
+  title: 'อัปเดตระบบเป็น v191 (เพิ่มหน้าสรุป KPI รายเดือน CM & PM สำหรับ Supervisor และ Admin)',
+  summary: 'เพิ่มแท็บ "สรุป KPI" บน Navbar (เฉพาะ Supervisor & Admin) ดึงข้อมูลจากชีตบันทึกการเปิด W/O รายเดือน พร้อมระบบสแกนและคัดกรอง CM Comeback ภายใน 7 วัน และสรุป PM เป็นเปอร์เซ็นต์สดทันที',
   highlights: [
-    'หน้าสถานะอุปกรณ์ GSE แสดงและคำนวณเฉพาะใบแจ้งซ่อม CM เท่านั้น (ไม่แสดง JSON ของใบ PM ปนในตารางรายการที่เสร็จสิ้น)',
-    'เพิ่มคอลัมน์ "วันที่เสร็จ" ในตารางแผนบำรุงรักษา (PM) ระหว่างคอลัมน์ "กำหนดการ" และ "ผู้ปฏิบัติงาน" แสดงรูปแบบ DD/MM/YYYY'
+    'เพิ่มแท็บ "สรุป KPI" บน Navbar แสดงเฉพาะบัญชี Supervisor และ Admin เลือกดูย้อนหลังได้ทุกเดือน/ปีที่มีในชีตบันทึกการเปิด W/O',
+    'คำนวณ KPI CM (รวมทุกสถานะ) พร้อมสแกนคู่ใบงานซ้ำใน 7 วัน (รวมข้ามรอยต่อ 7 วันท้ายเดือนก่อน) จัดกลุ่มตามรหัสอุปกรณ์ ให้ติ๊กคัดกรองและอัปเดต % สดทันที พร้อมปุ่มบันทึกผลร่วมกัน',
+    'คำนวณ KPI PM (ยกเว้นสถานะ U/S อัตโนมัติ + ติ๊กยกเว้นเพิ่มเติมได้) พร้อมสรุป 4 กลุ่มรอบตรวจและแจ้งเตือนเลข W/O ซ้ำในชีต'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v190',
-  publicSummary: 'ปรับปรุงความถูกต้องของหน้าสถานะอุปกรณ์ GSE ให้แสดงเฉพาะใบแจ้งซ่อม (CM)',
+  publicTitle: 'อัปเดตระบบเป็น v191',
+  publicSummary: 'ปรับปรุงประสิทธิภาพการทำงานของระบบ',
   publicHighlights: [
-    'แยกข้อมูลแผนบำรุงรักษา (PM) ออกจากกราฟและตารางในหน้าสถานะอุปกรณ์ GSE'
+    'ปรับปรุงความเสถียรของระบบโดยรวม'
   ]
 };
 
@@ -40,6 +43,8 @@ function getAppVersionInfo() {
     version: APP_VERSION_INFO.version,
     releaseDate: APP_VERSION_INFO.releaseDate,
     targetRoles: APP_VERSION_INFO.targetRoles ? APP_VERSION_INFO.targetRoles.slice() : [],
+    silentWhatsNew: !!APP_VERSION_INFO.silentWhatsNew,
+    silentBannerForNonTargets: !!APP_VERSION_INFO.silentBannerForNonTargets,
     title: APP_VERSION_INFO.title,
     summary: APP_VERSION_INFO.summary,
     highlights: APP_VERSION_INFO.highlights ? APP_VERSION_INFO.highlights.slice() : [],
@@ -7876,7 +7881,7 @@ function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
 
     const formatCellDate = function(val) {
       if (!val) return '';
-      if (val instanceof Date && !isNaN(val.getTime())) {
+      if ((val instanceof Date || Object.prototype.toString.call(val) === '[object Date]') && !isNaN(val.getTime())) {
         return Utilities.formatDate(val, 'Asia/Bangkok', 'dd/MM/yyyy');
       }
       const s = val.toString().trim();
@@ -8049,5 +8054,642 @@ function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
   } catch (err) {
     Logger.log('Error in getWoSheetMonthlyPmSummary: ' + err.message);
     return { success: false, message: 'เกิดข้อผิดพลาดในการดึงข้อมูล PM จากชีต W/O: ' + err.message };
+  }
+}
+
+// ============================================================
+// ระบบสรุป KPI ประจำเดือน (CM & PM) สำหรับ Supervisor และ Admin
+// ดึงข้อมูลจากชีต "บันทึกการเปิด W/O" (WO_SPREADSHEET_ID)
+// เก็บผลคัดกรองร่วมกันในชีต "KPI_Decisions" (SPREADSHEET_ID)
+// ============================================================
+
+/**
+ * getKpiDecisionsSheet_ - เปิดหรือสร้างชีต "KPI_Decisions" ใน Spreadsheet หลัก
+ */
+function getKpiDecisionsSheet_() {
+  const ss = getSpreadsheet();
+  let sheet = ss.getSheetByName('KPI_Decisions');
+  const expectedHeaders = [
+    'MonthKey',
+    'ConfirmedComebacksJSON',
+    'ComebackNotesJSON',
+    'ManualComebacksJSON',
+    'PmExcludedKeysJSON',
+    'PmExcludeNotesJSON',
+    'UpdatedBy',
+    'UpdatedAt'
+  ];
+  if (!sheet) {
+    sheet = ss.insertSheet('KPI_Decisions');
+    sheet.getRange(1, 1, 1, expectedHeaders.length).setValues([expectedHeaders]);
+    sheet.getRange(1, 1, 1, expectedHeaders.length)
+      .setFontWeight('bold')
+      .setBackground('#1E3A8A')
+      .setFontColor('#FFFFFF');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/**
+ * parseWoDateInMonthContext_ - แปลงวันที่จากชีต W/O โดยแก้สลับเดือน/วันด้วยบริบทของเดือนแท็บ
+ */
+function parseWoDateInMonthContext_(val, targetMonth, targetYear) {
+  if (val === null || val === undefined || val === '') {
+    return { dateObj: null, dmy: '' };
+  }
+  const makeDateIfValid = function(y, m, d) {
+    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== (m - 1) || dt.getDate() !== d) return null;
+    return dt;
+  };
+  const fmtDmy = function(dt) {
+    return String(dt.getDate()).padStart(2, '0') + '/' +
+           String(dt.getMonth() + 1).padStart(2, '0') + '/' +
+           dt.getFullYear();
+  };
+
+  if ((val instanceof Date || Object.prototype.toString.call(val) === '[object Date]') && !isNaN(val.getTime())) {
+    if (val.getFullYear() < 2000) return { dateObj: null, dmy: '' };
+    let dt = new Date(val.getFullYear(), val.getMonth(), val.getDate());
+    // แก้กรณี Google Sheets / Excel สลับ MM/DD ในแท็บเดือน (เช่น 10/1/2026 เป็น 10 ม.ค. แทน 1 ต.ค.)
+    if (targetMonth && (dt.getMonth() + 1) !== targetMonth && dt.getDate() === targetMonth && (dt.getMonth() + 1) <= 12) {
+      const swapped = makeDateIfValid(targetYear || dt.getFullYear(), targetMonth, dt.getMonth() + 1);
+      if (swapped) dt = swapped;
+    }
+    return { dateObj: dt, dmy: fmtDmy(dt) };
+  }
+
+  if (typeof val === 'number' && val > 40000 && val < 65000) {
+    const baseMs = Date.UTC(1899, 11, 30) + Math.floor(val) * 86400000;
+    const utcDt = new Date(baseMs);
+    let dt = makeDateIfValid(utcDt.getUTCFullYear(), utcDt.getUTCMonth() + 1, utcDt.getUTCDate());
+    if (dt && targetMonth && (dt.getMonth() + 1) !== targetMonth && dt.getDate() === targetMonth && (dt.getMonth() + 1) <= 12) {
+      const swapped = makeDateIfValid(targetYear || dt.getFullYear(), targetMonth, dt.getMonth() + 1);
+      if (swapped) dt = swapped;
+    }
+    return dt ? { dateObj: dt, dmy: fmtDmy(dt) } : { dateObj: null, dmy: String(val) };
+  }
+
+  const s = val.toString().trim();
+  if (!s || /^N\/?A$/i.test(s) || s === '-' || s.indexOf('1899') !== -1) {
+    return { dateObj: null, dmy: '' };
+  }
+
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (isoMatch) {
+    const dt = makeDateIfValid(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10), parseInt(isoMatch[3], 10));
+    return dt ? { dateObj: dt, dmy: fmtDmy(dt) } : { dateObj: null, dmy: s };
+  }
+
+  const slashMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+  if (slashMatch) {
+    const p1 = parseInt(slashMatch[1], 10);
+    const p2 = parseInt(slashMatch[2], 10);
+    let yr = parseInt(slashMatch[3], 10);
+    if (yr < 100) yr += 2000;
+    if (yr > 2400) yr -= 543;
+
+    let dt = null;
+    if (p1 > 12) {
+      dt = makeDateIfValid(yr, p2, p1);
+    } else if (p2 > 12) {
+      dt = makeDateIfValid(yr, p1, p2);
+    } else if (targetMonth && p1 === targetMonth && p2 !== targetMonth) {
+      dt = makeDateIfValid(yr, p1, p2);
+    } else if (targetMonth && p2 === targetMonth && p1 !== targetMonth) {
+      dt = makeDateIfValid(yr, p2, p1);
+    } else {
+      dt = makeDateIfValid(yr, p2, p1) || makeDateIfValid(yr, p1, p2);
+    }
+    return dt ? { dateObj: dt, dmy: fmtDmy(dt) } : { dateObj: null, dmy: s };
+  }
+
+  return { dateObj: null, dmy: s };
+}
+
+/**
+ * normalizeWoKpiStatus_ - แปลงสถานะ W/O เป็นกลุ่มมาตรฐาน (CLOSED, COMPLETE, OPEN, U/S, CANCEL)
+ */
+function normalizeWoKpiStatus_(rawStatus) {
+  const s = (rawStatus || '').toString().trim().toUpperCase();
+  if (!s) return 'OPEN';
+  if (s.indexOf('CANCEL') !== -1 || s.indexOf('ยกเลิก') !== -1) return 'CANCEL';
+  if (s === 'U/S' || s === 'US' || s === 'UNSERVICEABLE' || s.indexOf('U/S') !== -1) return 'U/S';
+  if (s === 'CLOSED' || s === 'CLOSE') return 'CLOSED';
+  if (s === 'COMPLETE' || s === 'COMPLETED') return 'COMPLETE';
+  return 'OPEN';
+}
+
+/**
+ * findWoSheetForMonth_ - ค้นหาแท็บชีตของเดือน/ปีที่ต้องการใน WO_SPREADSHEET_ID
+ */
+function findWoSheetForMonth_(ss, targetMonth, targetYear) {
+  const monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const monthEn = monthsEn[targetMonth - 1];
+  const targetDate = new Date(targetYear, targetMonth - 1, 1);
+  const primaryTabName = getWoSheetTabName(targetDate);
+  let sheet = ss.getSheetByName(primaryTabName);
+  if (!sheet && monthEn) {
+    const sheets = ss.getSheets();
+    const tabPattern = new RegExp('^หน้าเก็บข้อมูล\\s+' + monthEn + '\\b.*' + targetYear + '$', 'i');
+    for (let s = 0; s < sheets.length; s++) {
+      if (tabPattern.test(sheets[s].getName().trim())) {
+        sheet = sheets[s];
+        break;
+      }
+    }
+  }
+  return { sheet: sheet, primaryTabName: primaryTabName };
+}
+
+/**
+ * listAvailableWoMonths_ - รายชื่อแท็บเดือนที่มีอยู่ในไฟล์บันทึกการเปิด W/O (เรียงใหม่สุดก่อน)
+ */
+function listAvailableWoMonths_(ss) {
+  const monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const result = [];
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const name = sheets[i].getName().trim();
+    const m = name.match(/^หน้าเก็บข้อมูล\s+([A-Z]{3})\s+(\d{4})$/i);
+    if (m) {
+      const mIdx = monthsEn.indexOf(m[1].toUpperCase());
+      const yr = parseInt(m[2], 10);
+      if (mIdx !== -1 && !isNaN(yr)) {
+        result.push({ month: mIdx + 1, year: yr, tabName: name });
+      }
+    }
+  }
+  result.sort(function(a, b) {
+    if (b.year !== a.year) return b.year - a.year;
+    return b.month - a.month;
+  });
+  return result;
+}
+
+/**
+ * readWoMonthKpiRows_ - อ่านและจำแนกข้อมูล CM / PM จากแท็บเดือนในชีต W/O
+ */
+function readWoMonthKpiRows_(sheet, targetMonth, targetYear) {
+  const headerRow = findWoHeaderRow(sheet);
+  const values = sheet.getDataRange().getValues();
+  if (!values || values.length <= headerRow) {
+    return { cmRows: [], pmRows: [], cancelledCmCount: 0, cancelledPmCount: 0, duplicateWos: [] };
+  }
+
+  const hdrs = values[headerRow - 1] || [];
+  const findColIdx = function(candidates, fallbackIdx) {
+    for (let c = 0; c < hdrs.length; c++) {
+      const h = (hdrs[c] || '').toString().trim().toUpperCase();
+      if (candidates.indexOf(h) !== -1) return c;
+    }
+    return fallbackIdx;
+  };
+
+  const colEq = findColIdx(['EQ NO.', 'EQ NO', 'EQ.NO', 'EQUIPMENTS', 'GSE'], 0);
+  const colSymptom = findColIdx(['อาการ', 'SYMPTOM', 'DAMAGE', 'SCHEDULE'], 1);
+  const colPriority = findColIdx(['PRIORITY'], 2);
+  const colWo = findColIdx(['W/O', 'WO', 'W/O NO.', 'W/O NUMBER'], 3);
+  const colStatus = findColIdx(['สถานะ W/O', 'STATUS W/O', 'STATUS'], 4);
+  const colOpenDate = findColIdx(['วันที่เปิด', 'OPEN DATE'], 8);
+  const colCloseDate = findColIdx(['วันที่ปิด', 'CLOSE DATE', 'DATE : W/O  CLOSE', 'DATE : W/O CLOSE', 'วันที่เสร็จ'], 9);
+  const colRemark = findColIdx(['หมายเหตุ', 'REMARK', 'NOTE'], 13);
+
+  const cmRows = [];
+  const pmRows = [];
+  let cancelledCmCount = 0;
+  let cancelledPmCount = 0;
+  const woTracker = {};
+
+  for (let r = headerRow; r < values.length; r++) {
+    const row = values[r];
+    const eqCode = (row[colEq] || '').toString().trim().toUpperCase();
+    if (!eqCode) continue;
+
+    const symptom = (row[colSymptom] || '').toString().trim();
+    const priority = (row[colPriority] || '').toString().trim().toUpperCase();
+    const woNo = (row[colWo] != null) ? row[colWo].toString().trim() : '';
+    const status = normalizeWoKpiStatus_(row[colStatus]);
+    const isPm = (priority === 'PM') || /^PM\b/i.test(symptom);
+
+    if (status === 'CANCEL') {
+      if (isPm) cancelledPmCount++;
+      else cancelledCmCount++;
+      continue;
+    }
+
+    if (woNo && !/^N\/?A$/i.test(woNo) && woNo !== '-') {
+      const trackKey = (isPm ? 'PM' : 'CM') + '|' + woNo;
+      if (!woTracker[trackKey]) {
+        woTracker[trackKey] = { woNo: woNo, eqCode: eqCode, type: isPm ? 'PM' : 'CM', count: 0 };
+      }
+      woTracker[trackKey].count++;
+    }
+
+    const openParsed = parseWoDateInMonthContext_(row[colOpenDate], targetMonth, targetYear);
+    const closeParsed = parseWoDateInMonthContext_(row[colCloseDate], targetMonth, targetYear);
+    const remark = (row[colRemark] || '').toString().trim();
+
+    const item = {
+      rowNum: r + 1,
+      eqCode: eqCode,
+      symptom: symptom,
+      priority: priority || (isPm ? 'PM' : 'CM'),
+      woNo: woNo,
+      status: status,
+      openDateObj: openParsed.dateObj,
+      openDateStr: openParsed.dmy,
+      closeDateObj: closeParsed.dateObj,
+      closeDateStr: closeParsed.dmy,
+      remark: remark,
+      fromPrevMonth: false
+    };
+
+    if (isPm) pmRows.push(item);
+    else cmRows.push(item);
+  }
+
+  const duplicateWos = [];
+  Object.keys(woTracker).forEach(function(k) {
+    if (woTracker[k].count > 1) duplicateWos.push(woTracker[k]);
+  });
+
+  return {
+    cmRows: cmRows,
+    pmRows: pmRows,
+    cancelledCmCount: cancelledCmCount,
+    cancelledPmCount: cancelledPmCount,
+    duplicateWos: duplicateWos
+  };
+}
+
+/**
+ * getMonthlyKpiReport - ดึงรายงาน KPI CM และ PM รายเดือนจากชีต "บันทึกการเปิด W/O" (เฉพาะ Supervisor & Admin)
+ */
+function getMonthlyKpiReport(monthNum, yearNum, requesterEmpId) {
+  try {
+    ensureDynamicUserProfilesLoaded();
+    const empId = (requesterEmpId || '').toString().trim().toUpperCase();
+    const isAllowed = ADMIN_IDS.includes(empId) || SUPERVISOR_IDS.includes(empId);
+    if (!isAllowed) {
+      return {
+        success: false,
+        message: 'ปฏิเสธสิทธิ์: หน้าสรุป KPI สงวนสิทธิ์เฉพาะ Supervisor และ Admin เท่านั้น'
+      };
+    }
+
+    const ss = SpreadsheetApp.openById(WO_SPREADSHEET_ID);
+    const availableMonths = listAvailableWoMonths_(ss);
+
+    const now = new Date();
+    let targetMonth = parseInt(monthNum, 10);
+    let targetYear = parseInt(yearNum, 10);
+    const hasExplicitParams = !isNaN(targetMonth) && !isNaN(targetYear);
+    if (isNaN(targetMonth) || targetMonth < 1 || targetMonth > 12) targetMonth = now.getMonth() + 1;
+    if (isNaN(targetYear) || targetYear < 2020 || targetYear > 2100) targetYear = now.getFullYear();
+
+    let found = findWoSheetForMonth_(ss, targetMonth, targetYear);
+    // หากเปิดครั้งแรกโดยไม่ได้ระบุเดือนและเดือนปัจจุบันยังไม่มีแท็บ ให้เปิดแท็บล่าสุดที่มีอยู่แทน
+    if (!found.sheet && !hasExplicitParams && availableMonths.length > 0) {
+      targetMonth = availableMonths[0].month;
+      targetYear = availableMonths[0].year;
+      found = findWoSheetForMonth_(ss, targetMonth, targetYear);
+    }
+
+    const monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const monthsTh = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    const monthEn = monthsEn[targetMonth - 1];
+    const monthTh = monthsTh[targetMonth - 1];
+    const monthKey = targetYear + '-' + String(targetMonth).padStart(2, '0');
+    const generatedAt = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
+
+    if (!found.sheet) {
+      return {
+        success: true,
+        tabFound: false,
+        month: targetMonth,
+        year: targetYear,
+        monthKey: monthKey,
+        monthEn: monthEn,
+        monthTh: monthTh,
+        tabName: found.primaryTabName,
+        availableMonths: availableMonths,
+        generatedAt: generatedAt,
+        message: 'ไม่พบแท็บ "' + found.primaryTabName + '" ในไฟล์บันทึกการเปิด W/O'
+      };
+    }
+
+    const sheet = found.sheet;
+    const actualTabName = sheet.getName();
+    const sheetUrl = 'https://docs.google.com/spreadsheets/d/' + WO_SPREADSHEET_ID + '/edit#gid=' + sheet.getSheetId();
+    const parsedCurr = readWoMonthKpiRows_(sheet, targetMonth, targetYear);
+
+    // อ่าน 10 วันสุดท้ายของเดือนก่อนหน้า เพื่อตรวจ Comeback ที่ข้ามรอยต่อเดือนโดยไม่นับรวมใน Total CM เดือนนี้
+    let prevTailCmRows = [];
+    const prevMonth = targetMonth === 1 ? 12 : (targetMonth - 1);
+    const prevYear = targetMonth === 1 ? (targetYear - 1) : targetYear;
+    const prevFound = findWoSheetForMonth_(ss, prevMonth, prevYear);
+    if (prevFound.sheet) {
+      const prevParsed = readWoMonthKpiRows_(prevFound.sheet, prevMonth, prevYear);
+      const currMonthStartMs = new Date(targetYear, targetMonth - 1, 1).getTime();
+      const lookbackStartMs = currMonthStartMs - (10 * 86400000);
+      prevTailCmRows = prevParsed.cmRows.filter(function(item) {
+        const refDt = item.closeDateObj || item.openDateObj;
+        return refDt && refDt.getTime() >= lookbackStartMs && refDt.getTime() < currMonthStartMs + 86400000;
+      }).map(function(item) {
+        return {
+          rowNum: item.rowNum,
+          eqCode: item.eqCode,
+          symptom: item.symptom,
+          priority: item.priority,
+          woNo: item.woNo,
+          status: item.status,
+          openDateObj: item.openDateObj,
+          openDateStr: item.openDateStr,
+          closeDateObj: item.closeDateObj,
+          closeDateStr: item.closeDateStr,
+          remark: item.remark,
+          fromPrevMonth: true
+        };
+      });
+    }
+
+    // สรุปสถิติ CM (นับทุกสถานะที่ไม่ใช่ CANCEL)
+    const cmStats = { closed: 0, complete: 0, open: 0, us: 0, total: 0, cancelled: parsedCurr.cancelledCmCount };
+    const cmAllItems = [];
+    parsedCurr.cmRows.forEach(function(item) {
+      if (item.status === 'CLOSED') cmStats.closed++;
+      else if (item.status === 'COMPLETE') cmStats.complete++;
+      else if (item.status === 'U/S') cmStats.us++;
+      else cmStats.open++;
+      cmStats.total++;
+
+      cmAllItems.push({
+        key: item.eqCode + '|' + (item.woNo || ('R' + item.rowNum)),
+        eqCode: item.eqCode,
+        woNo: item.woNo,
+        openDate: item.openDateStr,
+        closeDate: item.closeDateStr,
+        symptom: item.symptom,
+        status: item.status
+      });
+    });
+
+    // สแกนหาคู่ใบงาน CM Comeback ภายใน 7 วัน (จัดกลุ่มตาม EQ NO.)
+    const byEqMap = {};
+    prevTailCmRows.concat(parsedCurr.cmRows).forEach(function(item) {
+      const eqNorm = (item.eqCode || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (!eqNorm) return;
+      if (!byEqMap[eqNorm]) byEqMap[eqNorm] = [];
+      byEqMap[eqNorm].push(item);
+    });
+
+    const comebackCandidates = [];
+    Object.keys(byEqMap).sort().forEach(function(eqNorm) {
+      const list = byEqMap[eqNorm];
+      if (list.length < 2) return;
+      list.sort(function(a, b) {
+        const ta = a.openDateObj ? a.openDateObj.getTime() : Number.MAX_SAFE_INTEGER;
+        const tb = b.openDateObj ? b.openDateObj.getTime() : Number.MAX_SAFE_INTEGER;
+        if (ta !== tb) return ta - tb;
+        if (a.fromPrevMonth !== b.fromPrevMonth) return a.fromPrevMonth ? -1 : 1;
+        return a.rowNum - b.rowNum;
+      });
+
+      for (let i = 1; i < list.length; i++) {
+        const curr = list[i];
+        if (curr.fromPrevMonth || !curr.openDateObj) continue;
+
+        // หาใบงานก่อนหน้าที่ใกล้ที่สุดในหน้าต่าง Comeback (-2..7 วันเทียบวันปิด, หรือ 0..7 วันเทียบวันเปิด)
+        let matchedPrev = null;
+        let matchedDiff = 0;
+        let matchedByOpen = false;
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = list[j];
+          const refDt = prev.closeDateObj || prev.openDateObj;
+          if (!refDt) continue;
+          const byOpen = !prev.closeDateObj;
+          const diffDays = Math.round((curr.openDateObj.getTime() - refDt.getTime()) / 86400000);
+          const inWindow = byOpen ? (diffDays >= 0 && diffDays <= 7) : (diffDays >= -2 && diffDays <= 7);
+          if (inWindow) {
+            matchedPrev = prev;
+            matchedDiff = diffDays;
+            matchedByOpen = byOpen;
+            break;
+          }
+        }
+
+        if (matchedPrev) {
+          const prevId = matchedPrev.woNo || ('R' + matchedPrev.rowNum);
+          const currId = curr.woNo || ('R' + curr.rowNum);
+          comebackCandidates.push({
+            candidateKey: curr.eqCode + '|' + prevId + '|' + currId,
+            eqCode: curr.eqCode,
+            prevWo: matchedPrev.woNo,
+            prevOpenDate: matchedPrev.openDateStr,
+            prevCloseDate: matchedPrev.closeDateStr,
+            prevSymptom: matchedPrev.symptom,
+            prevStatus: matchedPrev.status,
+            fromPrevMonth: !!matchedPrev.fromPrevMonth,
+            currWo: curr.woNo,
+            currOpenDate: curr.openDateStr,
+            currCloseDate: curr.closeDateStr,
+            currSymptom: curr.symptom,
+            currStatus: curr.status,
+            daysDiff: matchedDiff,
+            comparedByOpenDate: matchedByOpen
+          });
+        }
+      }
+    });
+
+    // สรุปสถิติ PM และแยก 4 กลุ่มรอบตรวจตามมาตรฐาน REMARK ในไฟล์ KPI PM
+    const pmStats = { closed: 0, complete: 0, open: 0, us: 0, total: 0, cancelled: parsedCurr.cancelledPmCount };
+    const pmGroupsMap = {
+      motorized: { key: 'motorized', label: '1. รอบ 250/500/750/1000 ชม. หรือทุก 3 เดือน (Motorized GSE)', total: 0, done: 0, open: 0, us: 0 },
+      tb: { key: 'tb', label: '2. รอบตรวจประจำเดือน — TOWBAR (TB)', total: 0, done: 0, open: 0, us: 0 },
+      ps: { key: 'ps', label: '3. รอบตรวจทุก 3 เดือน — PASSENGER STEP (PS)', total: 0, done: 0, open: 0, us: 0 },
+      bc: { key: 'bc', label: '4. รอบตรวจทุก 3 เดือน — BAGGAGE CART (BC)', total: 0, done: 0, open: 0, us: 0 }
+    };
+    const pmUnfinishedItems = [];
+
+    parsedCurr.pmRows.forEach(function(item) {
+      if (item.status === 'CLOSED') pmStats.closed++;
+      else if (item.status === 'COMPLETE') pmStats.complete++;
+      else if (item.status === 'U/S') pmStats.us++;
+      else pmStats.open++;
+      pmStats.total++;
+
+      const parts = item.eqCode.split('-');
+      const prefix = parts.length >= 2 ? parts[1] : '';
+      let grpKey = 'motorized';
+      if (prefix === 'TB') grpKey = 'tb';
+      else if (prefix === 'PS') grpKey = 'ps';
+      else if (prefix === 'BC') grpKey = 'bc';
+
+      const grp = pmGroupsMap[grpKey];
+      grp.total++;
+      if (item.status === 'CLOSED' || item.status === 'COMPLETE') {
+        grp.done++;
+      } else if (item.status === 'U/S') {
+        grp.us++;
+      } else {
+        grp.open++;
+      }
+
+      if (item.status === 'OPEN' || item.status === 'U/S') {
+        pmUnfinishedItems.push({
+          itemKey: item.eqCode + '|' + (item.woNo || ('R' + item.rowNum)),
+          eqCode: item.eqCode,
+          woNo: item.woNo,
+          schedule: item.symptom || 'PM',
+          status: item.status,
+          openDate: item.openDateStr,
+          remark: item.remark
+        });
+      }
+    });
+
+    pmUnfinishedItems.sort(function(a, b) {
+      if (a.status !== b.status) return a.status === 'OPEN' ? -1 : 1;
+      return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true });
+    });
+
+    // โหลดผลคัดกรองที่เคยบันทึกไว้ในชีต KPI_Decisions
+    const savedDecisions = {
+      hasSaved: false,
+      confirmedComebacks: [],
+      comebackNotes: {},
+      manualComebacks: [],
+      pmExcludedKeys: [],
+      pmExcludeNotes: {},
+      updatedBy: '',
+      updatedAt: ''
+    };
+    try {
+      const decSheet = getKpiDecisionsSheet_();
+      const decLastRow = decSheet.getLastRow();
+      if (decLastRow > 1) {
+        const decRows = decSheet.getRange(2, 1, decLastRow - 1, 8).getValues();
+        for (let d = 0; d < decRows.length; d++) {
+          if ((decRows[d][0] || '').toString().trim() === monthKey) {
+            savedDecisions.hasSaved = true;
+            try { savedDecisions.confirmedComebacks = JSON.parse(decRows[d][1] || '[]'); } catch (e1) {}
+            try { savedDecisions.comebackNotes = JSON.parse(decRows[d][2] || '{}'); } catch (e2) {}
+            try { savedDecisions.manualComebacks = JSON.parse(decRows[d][3] || '[]'); } catch (e3) {}
+            try { savedDecisions.pmExcludedKeys = JSON.parse(decRows[d][4] || '[]'); } catch (e4) {}
+            try { savedDecisions.pmExcludeNotes = JSON.parse(decRows[d][5] || '{}'); } catch (e5) {}
+            savedDecisions.updatedBy = (decRows[d][6] || '').toString();
+            savedDecisions.updatedAt = (decRows[d][7] || '').toString();
+            break;
+          }
+        }
+      }
+    } catch (decErr) {
+      Logger.log('Warning reading KPI_Decisions: ' + decErr.message);
+    }
+
+    return {
+      success: true,
+      tabFound: true,
+      month: targetMonth,
+      year: targetYear,
+      monthKey: monthKey,
+      monthEn: monthEn,
+      monthTh: monthTh,
+      tabName: actualTabName,
+      sheetUrl: sheetUrl,
+      availableMonths: availableMonths,
+      cmStats: cmStats,
+      pmStats: pmStats,
+      pmGroups: [pmGroupsMap.motorized, pmGroupsMap.tb, pmGroupsMap.ps, pmGroupsMap.bc],
+      pmUnfinishedItems: pmUnfinishedItems,
+      comebackCandidates: comebackCandidates,
+      cmAllItems: cmAllItems,
+      duplicateWos: parsedCurr.duplicateWos,
+      savedDecisions: savedDecisions,
+      generatedAt: generatedAt
+    };
+  } catch (err) {
+    Logger.log('Error in getMonthlyKpiReport: ' + err.message);
+    return { success: false, message: 'เกิดข้อผิดพลาดในการคำนวณ KPI จากชีต W/O: ' + err.message };
+  }
+}
+
+/**
+ * saveMonthlyKpiDecisions - บันทึกผลคัดกรอง CM Comeback และข้อยกเว้น PM ประจำเดือนลงชีต KPI_Decisions
+ */
+function saveMonthlyKpiDecisions(monthNum, yearNum, payload, requesterEmpId) {
+  ensureDynamicUserProfilesLoaded();
+  const empId = (requesterEmpId || '').toString().trim().toUpperCase();
+  const isAllowed = ADMIN_IDS.includes(empId) || SUPERVISOR_IDS.includes(empId);
+  if (!isAllowed) {
+    return {
+      success: false,
+      message: 'ปฏิเสธสิทธิ์: เฉพาะ Supervisor และ Admin เท่านั้นที่สามารถบันทึกผลคัดกรอง KPI ได้'
+    };
+  }
+
+  const targetMonth = parseInt(monthNum, 10);
+  const targetYear = parseInt(yearNum, 10);
+  if (isNaN(targetMonth) || targetMonth < 1 || targetMonth > 12 || isNaN(targetYear) || targetYear < 2020 || targetYear > 2100) {
+    return { success: false, message: 'เดือนหรือปีไม่ถูกต้อง' };
+  }
+
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+  } catch (e) {
+    return { success: false, message: 'ระบบกำลังมีการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง' };
+  }
+
+  try {
+    const monthKey = targetYear + '-' + String(targetMonth).padStart(2, '0');
+    const updaterName = ADMIN_PROFILES[empId] || SUPERVISOR_PROFILES[empId] || empId;
+    const updatedBy = updaterName + ' (' + empId + ')';
+    const updatedAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
+
+    const safePayload = payload || {};
+    const confirmedJson = JSON.stringify(Array.isArray(safePayload.confirmedComebacks) ? safePayload.confirmedComebacks : []);
+    const notesJson = JSON.stringify(safePayload.comebackNotes && typeof safePayload.comebackNotes === 'object' ? safePayload.comebackNotes : {});
+    const manualJson = JSON.stringify(Array.isArray(safePayload.manualComebacks) ? safePayload.manualComebacks : []);
+    const pmExcludedJson = JSON.stringify(Array.isArray(safePayload.pmExcludedKeys) ? safePayload.pmExcludedKeys : []);
+    const pmNotesJson = JSON.stringify(safePayload.pmExcludeNotes && typeof safePayload.pmExcludeNotes === 'object' ? safePayload.pmExcludeNotes : {});
+
+    const sheet = getKpiDecisionsSheet_();
+    const lastRow = sheet.getLastRow();
+    let targetRow = -1;
+    if (lastRow > 1) {
+      const keys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < keys.length; i++) {
+        if ((keys[i][0] || '').toString().trim() === monthKey) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+    if (targetRow === -1) {
+      targetRow = Math.max(2, lastRow + 1);
+    }
+
+    const rowVals = [monthKey, confirmedJson, notesJson, manualJson, pmExcludedJson, pmNotesJson, updatedBy, updatedAt];
+    for (let c = 0; c < rowVals.length; c++) {
+      setPlainTextCell(sheet, targetRow, c + 1, rowVals[c]);
+    }
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      monthKey: monthKey,
+      updatedBy: updatedBy,
+      updatedAt: updatedAt
+    };
+  } catch (err) {
+    Logger.log('Error in saveMonthlyKpiDecisions: ' + err.message);
+    return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกผลคัดกรอง KPI: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (le) {}
   }
 }
