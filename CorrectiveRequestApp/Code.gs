@@ -161,6 +161,22 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (e && e.parameter && e.parameter.action === 'fix_manager_approval') {
+    ensureDynamicUserProfilesLoaded();
+    const emp = (e.parameter.empId || '').toString().trim().toUpperCase();
+    if (!ADMIN_IDS.includes(emp)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Forbidden: Admin only' }, null, 2))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    const wos = (e.parameter.wos || '').toString().trim();
+    const mgrId = (e.parameter.managerId || 'TL130056').toString().trim().toUpperCase();
+    const dryParam = (e.parameter.dryRun !== undefined) ? e.parameter.dryRun.toString().trim().toLowerCase() : '1';
+    const dryRun = !(dryParam === '0' || dryParam === 'false');
+    const res = fixManagerApprovalByWo_(wos, mgrId, dryRun);
+    return ContentService.createTextOutput(JSON.stringify(res, null, 2))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (e && e.parameter && e.parameter.action === 'debug_version') {
     return ContentService.createTextOutput(JSON.stringify(getAppVersionInfo(), null, 2))
       .setMimeType(ContentService.MimeType.JSON);

@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @213 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v194`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @213 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v194`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @214 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v195`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @214 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v195`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -161,10 +161,21 @@ git push -u origin main
 17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
 18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` → ปรับ modal `v192` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (รวม `#appConfirmModal` ภาษาไทยแทน native `confirm()`), Deploy `@211` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดลองกดเปลี่ยนแท็บ/เปลี่ยนเดือนตอนยังไม่บันทึก และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
 19. **หน้าสรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` Silent Rollout)**: ตรวจ Syntax, CSS Brace, Node VM Tests, Deploy `@213` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเปิดสรุป PM รายสัปดาห์เทียบกับหน้าพิมพ์ A4 จริง และการส่งเข้า LINE**
+20. **แก้ไขชื่อ Manager ผู้อนุมัติใน W/O `2364502`, `2368826`, `2368442` และแนวทางป้องกัน (`v195` Silent Rollout)**: แก้ชื่อในชีต `Requests` เป็น `Mr. Non Vismitananda` (`TL130056`) ครบทั้ง 3 ใบแล้ว และ Deploy `@214` ทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` เปิดดูหน้า Print A4 ทั้ง 3 ใบ และเลือกวิธีป้องกันไม่ให้ Admin กดอนุมัติแทน Manager พลาดซ้ำ**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 15:58 — แก้ชื่อ Manager ผู้อนุมัติ W/O `2364502`, `2368826`, `2368442` เป็น `Mr. Non Vismitananda` (`TL130056`) (`v195` — Silent Rollout) — Deploy @214 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - Admin กดอนุมัติแทน Manager พลาดใน 3 ใบงาน (`2364502`, `2368826`, `2368442`) ให้แก้ชื่อผู้อนุมัติเป็น `TL130056 Mr. Non Vismitananda` และขอแนวทางป้องกันไม่ให้เกิดซ้ำ
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** เพิ่ม `fixManagerApprovalByWo_()` แก้เฉพาะคอลัมน์ `ManagerName`, `ManagerId`, `LastModified` ในชีต `Requests` โดยไม่กระทบวันที่/เวลาอนุมัติหรือช่องอื่น, ล้าง `clearDashboardCache()` และอัปเดต `APP_VERSION_INFO` เป็น `v195` (Silent Rollout)
+  2. **[`Code.gs`](file:///d:/Project%20report/CorrectiveRequestApp/Code.gs):** เพิ่ม `?action=fix_manager_approval` เฉพาะ Admin (มี `dryRun=1`)
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตเลขเวอร์ชัน fallback (`v195`), Deploy `@214` และบันทึก Change Log
+- **ผลการดำเนินการ:**
+  - `vm.Script` 0 errors, Unit test `fixManagerApprovalByWo_` ผ่าน, Deploy `@214` ทับทั้ง 2 ตัว และรันแก้ข้อมูลจริงในชีต `Requests` ครบ 3 แถว (แถว `238`, `504`, `512`) แล้ว (เปลี่ยนจาก `Mr.Kawee Khiewnon` → `Mr. Non Vismitananda`)
 
 ### 2026-12-01 14:30 — สรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` — Silent Rollout) — Deploy @213 (หลัก & รอง)
 - **คำขอผู้ใช้:**

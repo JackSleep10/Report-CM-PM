@@ -15,19 +15,17 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v194',
+  version: 'v195',
   releaseDate: '01/12/2026',
   targetRoles: ['admin', 'supervisor'],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v194 (สรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน)',
-  summary: 'เพิ่มการดึงงาน PM ค้างจากเดือนก่อนหน้าในหน้าสรุปรายสัปดาห์ PM พร้อมเชื่อมต่อข้อมูลข้อยกเว้นและ % KPI รายเดือนสำหรับ Admin และ Supervisor',
+  title: 'อัปเดตระบบเป็น v195 (เพิ่มเครื่องมือ Admin แก้ไขชื่อ Manager ผู้อนุมัติตามเลข W/O)',
+  summary: 'เพิ่มคำสั่งสำหรับ Admin เพื่อแก้ไขชื่อและรหัส Manager ผู้อนุมัติในใบแจ้งซ่อมตามเลข W/O กรณีกดอนุมัติแทนพลาด',
   highlights: [
-    'หน้าสรุปรายสัปดาห์ PM ดึงรายการค้าง (OPEN / U/S) จากเดือนก่อนหน้าแยกกล่องด้านบน พร้อมระบุเดือนและวันที่เปิด (เริ่มต้น 3 เดือน / เลือกดูทั้งหมดได้)',
-    'เชื่อมข้อมูลข้อยกเว้นจาก KPI_Decisions และแสดง % KPI PM รายเดือน (เฉพาะ Admin / Supervisor) โดยไม่นำยอดค้างเดือนก่อนมาปนในยอดหรือ KPI เดือนนี้',
-    'หน้าสรุป KPI รายเดือนเพิ่มแถบแจ้งเตือนงาน PM ค้างจากเดือนก่อน พร้อมปุ่มกระโดดไปดูหรือส่งสรุป LINE / พิมพ์ A4'
+    'เพิ่ม ?action=fix_manager_approval (เฉพาะ Admin พร้อม dryRun=1) สำหรับปรับชื่อ/รหัส Manager ในชีต Requests โดยไม่กระทบวันที่/เวลา'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v194',
+  publicTitle: 'อัปเดตระบบเป็น v195',
   publicSummary: 'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ',
   publicHighlights: [
     'ปรับปรุงความเสถียรของระบบโดยรวม'
@@ -9255,6 +9253,131 @@ function dedupeOpenWoDuplicatesInMonth_(monthNum, yearNum, dryRun) {
   } catch (err) {
     Logger.log('Error in dedupeOpenWoDuplicatesInMonth_: ' + err.message);
     return { success: false, dryRun: isDry, message: 'เกิดข้อผิดพลาดในการตรวจ/ลบแถวซ้ำ: ' + err.message };
+  } finally {
+    if (lock) {
+      try { lock.releaseLock(); } catch (le) {}
+    }
+  }
+}
+
+/**
+ * fixManagerApprovalByWo_ - แก้ไขชื่อและรหัส Manager ผู้อนุมัติในชีต Requests ตามเลข W/O (เฉพาะ Admin)
+ * อัปเดตเฉพาะคอลัมน์ ManagerName, ManagerId และ LastModified โดยไม่แตะวันที่/เวลาอนุมัติหรือช่องอื่น
+ */
+function fixManagerApprovalByWo_(woList, targetManagerId, dryRun) {
+  const isDry = (dryRun !== false);
+  const lock = isDry ? null : LockService.getScriptLock();
+  if (lock) {
+    try {
+      lock.waitLock(15000);
+    } catch (e) {
+      return { success: false, dryRun: isDry, message: 'ระบบกำลังมีการแก้ไขข้อมูล กรุณาลองใหม่อีกครั้ง' };
+    }
+  }
+
+  try {
+    ensureDynamicUserProfilesLoaded();
+    const mgrId = (targetManagerId || 'TL130056').toString().trim().toUpperCase();
+    const mgrName = MANAGER_PROFILES[mgrId] || '';
+    if (!mgrName) {
+      return { success: false, dryRun: isDry, message: 'ไม่พบข้อมูล Manager รหัส ' + mgrId };
+    }
+
+    const rawList = Array.isArray(woList) ? woList : (woList ? woList.toString().split(/[\s,;]+/) : []);
+    const cleanWos = [];
+    const targetWoSet = {};
+    for (let i = 0; i < rawList.length; i++) {
+      const cleaned = (rawList[i] != null ? rawList[i].toString() : '').trim().replace(/\D/g, '');
+      if (cleaned && !targetWoSet[cleaned]) {
+        targetWoSet[cleaned] = true;
+        cleanWos.push(cleaned);
+      }
+    }
+    if (cleanWos.length === 0) {
+      return { success: false, dryRun: isDry, message: 'กรุณาระบุเลข W/O อย่างน้อย 1 รายการ' };
+    }
+
+    const sheet = getRequestsSheet();
+    ensureRequestHeaders(sheet);
+    const allData = sheet.getDataRange().getValues();
+    if (!allData || allData.length <= 1) {
+      return {
+        success: true,
+        dryRun: isDry,
+        targetManagerId: mgrId,
+        targetManagerName: mgrName,
+        requestedWos: cleanWos,
+        matchedCount: 0,
+        updatedCount: 0,
+        matches: [],
+        notFoundWos: cleanWos
+      };
+    }
+
+    const headers = allData[0] || [];
+    const woIdx = headers.indexOf('WorkOrderNo');
+    const reqIdIdx = headers.indexOf('RequestID');
+    const eqIdx = headers.indexOf('EquipmentCode');
+    const statusIdx = headers.indexOf('Status');
+    const mgrNameIdx = headers.indexOf('ManagerName') >= 0 ? headers.indexOf('ManagerName') : 37;
+    const mgrIdIdx = headers.indexOf('ManagerId') >= 0 ? headers.indexOf('ManagerId') : 38;
+    const lastModIdx = headers.indexOf('LastModified') >= 0 ? headers.indexOf('LastModified') : 19;
+
+    const timestamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
+    const matches = [];
+    const foundWoSet = {};
+    let updatedCount = 0;
+
+    for (let i = 1; i < allData.length; i++) {
+      const row = allData[i];
+      const cellWo = (woIdx >= 0 && row[woIdx] != null) ? row[woIdx].toString().trim().replace(/\D/g, '') : '';
+      if (!cellWo || !targetWoSet[cellWo]) continue;
+
+      foundWoSet[cellWo] = true;
+      const rowNum = i + 1;
+      const oldMgrName = (row[mgrNameIdx] != null) ? row[mgrNameIdx].toString().trim() : '';
+      const oldMgrId = (row[mgrIdIdx] != null) ? row[mgrIdIdx].toString().trim() : '';
+
+      if (!isDry) {
+        setPlainTextCell(sheet, rowNum, mgrNameIdx + 1, mgrName);
+        setPlainTextCell(sheet, rowNum, mgrIdIdx + 1, mgrId);
+        sheet.getRange(rowNum, lastModIdx + 1).setValue(timestamp);
+        updatedCount++;
+      }
+
+      matches.push({
+        rowNum: rowNum,
+        requestId: reqIdIdx >= 0 ? (row[reqIdIdx] || '').toString().trim() : '',
+        workOrderNo: cellWo,
+        equipmentCode: eqIdx >= 0 ? (row[eqIdx] || '').toString().trim() : '',
+        status: statusIdx >= 0 ? (row[statusIdx] || '').toString().trim() : '',
+        oldManagerName: oldMgrName,
+        oldManagerId: oldMgrId,
+        newManagerName: mgrName,
+        newManagerId: mgrId
+      });
+    }
+
+    if (!isDry && updatedCount > 0) {
+      SpreadsheetApp.flush();
+      clearDashboardCache();
+    }
+
+    const notFoundWos = cleanWos.filter(function(w) { return !foundWoSet[w]; });
+    return {
+      success: true,
+      dryRun: isDry,
+      targetManagerId: mgrId,
+      targetManagerName: mgrName,
+      requestedWos: cleanWos,
+      matchedCount: matches.length,
+      updatedCount: updatedCount,
+      matches: matches,
+      notFoundWos: notFoundWos
+    };
+  } catch (err) {
+    Logger.log('Error in fixManagerApprovalByWo_: ' + err.message);
+    return { success: false, dryRun: isDry, message: 'เกิดข้อผิดพลาดในการแก้ไขชื่อ Manager: ' + err.message };
   } finally {
     if (lock) {
       try { lock.releaseLock(); } catch (le) {}
