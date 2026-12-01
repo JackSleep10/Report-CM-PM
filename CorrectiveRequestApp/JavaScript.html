@@ -3,7 +3,7 @@ let currentUser = null;
 let allRequests = [];
 let deleteTarget = null;
 let currentDashboardTab = 'requests'; // 'requests', 'pm', or 'gse_status'
-const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v191';
+const CLIENT_APP_VERSION = (window.CLIENT_APP_VERSION_INFO && window.CLIENT_APP_VERSION_INFO.version) || 'v192';
 let latestServerVersionInfo = null;
 let appUpdateDismissedUntil = 0;
 let appUpdateDismissedVersion = '';
@@ -549,9 +549,11 @@ function requestSafeReturnToDashboard(kind) {
  showDashboard();
 }
 let _appConfirmCallback = null;
+let _appConfirmCancelCallback = null;
 let _appPromptCallback = null;
-function openAppConfirmModal(title, message, onConfirm, isDanger) {
+function openAppConfirmModal(title, message, onConfirm, isDanger, onCancel, okLabel, cancelLabel) {
  _appConfirmCallback = onConfirm || null;
+ _appConfirmCancelCallback = onCancel || null;
  const modal = document.getElementById('appConfirmModal');
  if (!modal) {
   if (_appConfirmCallback) _appConfirmCallback();
@@ -561,6 +563,7 @@ function openAppConfirmModal(title, message, onConfirm, isDanger) {
  const msgEl = document.getElementById('appConfirmMessage');
  const iconEl = document.getElementById('appConfirmIcon');
  const okBtn = document.getElementById('appConfirmOkBtn');
+ const cancelBtn = document.getElementById('appConfirmCancelBtn');
  if (titleEl) titleEl.textContent = title || 'ยืนยันการทำรายการ';
  if (msgEl) msgEl.textContent = message || '';
  if (iconEl) {
@@ -569,17 +572,26 @@ function openAppConfirmModal(title, message, onConfirm, isDanger) {
  }
  if (okBtn) {
   okBtn.className = isDanger ? 'btn btn-danger' : 'btn btn-primary';
+  okBtn.innerHTML = '<i class="fas fa-check"></i> ' + escapeHtml(okLabel || 'ยืนยัน');
+ }
+ if (cancelBtn) {
+  cancelBtn.innerHTML = '<i class="fas fa-times"></i> ' + escapeHtml(cancelLabel || 'ยกเลิก');
  }
  modal.style.display = 'flex';
 }
-function closeAppConfirmModal() {
+function closeAppConfirmModal(wasConfirmed) {
  const modal = document.getElementById('appConfirmModal');
  if (modal) modal.style.display = 'none';
+ const cancelCb = _appConfirmCancelCallback;
  _appConfirmCallback = null;
+ _appConfirmCancelCallback = null;
+ if (!wasConfirmed && typeof cancelCb === 'function') {
+  cancelCb();
+ }
 }
 function executeAppConfirmAction() {
  const cb = _appConfirmCallback;
- closeAppConfirmModal();
+ closeAppConfirmModal(true);
  if (typeof cb === 'function') cb();
 }
 function openAppPromptModal(title, message, placeholder, onConfirm) {
@@ -1443,10 +1455,19 @@ let currentGseStatusFilter = '';
 let currentGseSearchTerm = '';
 function switchDashboardTab(tab) {
  if (currentDashboardTab === 'kpi' && tab !== 'kpi' && typeof _kpiState !== 'undefined' && _kpiState.dirty) {
-  if (!confirm('คุณมีการคัดกรอง KPI ที่ยังไม่ได้กดบันทึก ต้องการออกจากหน้านี้โดยไม่บันทึกหรือไม่?')) {
-   return;
-  }
-  setKpiDirty(false);
+  openAppConfirmModal(
+   'ยังไม่ได้บันทึกผลคัดกรอง KPI',
+   'คุณมีการคัดกรอง KPI ที่ยังไม่ได้กดบันทึก\nหากออกจากหน้านี้ตอนนี้ การปรับแก้ที่ยังไม่ได้บันทึกจะหายไป',
+   function() {
+    setKpiDirty(false);
+    switchDashboardTab(tab);
+   },
+   true,
+   null,
+   'ออกโดยไม่บันทึก',
+   'กลับไปบันทึกก่อน'
+  );
+  return;
  }
  currentDashboardTab = tab;
  const tabReq = document.getElementById('tabNavRequests');
@@ -10492,14 +10513,29 @@ function onKpiMonthYearChange(isForceReload) {
  const nextM = mEl ? parseInt(mEl.value, 10) : _kpiState.month;
  const nextY = yEl ? parseInt(yEl.value, 10) : _kpiState.year;
  if (_kpiState.dirty) {
+  const title = isForceReload ? 'ยืนยันโหลดข้อมูล KPI ใหม่' : 'ยังไม่ได้บันทึกผลคัดกรอง KPI';
   const msg = isForceReload
-   ? 'คุณมีการคัดกรอง KPI ที่ยังไม่ได้บันทึก ต้องการโหลดข้อมูลใหม่ทับหรือไม่?'
-   : 'คุณมีการคัดกรอง KPI ของเดือนเดิมที่ยังไม่ได้บันทึก ต้องการเปลี่ยนเดือนโดยไม่บันทึกหรือไม่?';
-  if (!confirm(msg)) {
-   if (mEl && _kpiState.month) mEl.value = String(_kpiState.month);
-   if (yEl && _kpiState.year) yEl.value = String(_kpiState.year);
-   return;
-  }
+   ? 'คุณมีการคัดกรอง KPI ที่ยังไม่ได้บันทึก\nหากโหลดข้อมูลใหม่ตอนนี้ การปรับแก้ที่ยังไม่ได้บันทึกจะหายไป'
+   : 'คุณมีการคัดกรอง KPI ของเดือนเดิมที่ยังไม่ได้บันทึก\nหากเปลี่ยนเดือนตอนนี้ การปรับแก้ที่ยังไม่ได้บันทึกจะหายไป';
+  const okText = isForceReload ? 'โหลดใหม่โดยไม่บันทึก' : 'เปลี่ยนเดือนโดยไม่บันทึก';
+  openAppConfirmModal(
+   title,
+   msg,
+   function() {
+    setKpiDirty(false);
+    _kpiState.month = nextM;
+    _kpiState.year = nextY;
+    loadMonthlyKpiData(!!isForceReload);
+   },
+   true,
+   function() {
+    if (mEl && _kpiState.month) mEl.value = String(_kpiState.month);
+    if (yEl && _kpiState.year) yEl.value = String(_kpiState.year);
+   },
+   okText,
+   'กลับไปบันทึกก่อน'
+  );
+  return;
  }
  _kpiState.month = nextM;
  _kpiState.year = nextY;

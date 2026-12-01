@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @210 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v191`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @210 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v191`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @211 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v192`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @211 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v192`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -152,11 +152,24 @@ git push -u origin main
 15. **เปลี่ยน Favicon บนแท็บเบราว์เซอร์ (`v188`)**: แปลงภาพต้นฉบับเป็น `assets/favicon.png` (64×64 PNG), ตั้ง `.setFaviconUrl(...)` ใน `Code.gs`, Deploy `@206` ทั้ง 2 ตัว และตรวจสอบผลจากฝั่ง HTTP/Shell แล้ว — **รอผู้ใช้ยืนยันการแสดงผลไอคอนบนแท็บเบราว์เซอร์จริงหลัง `Ctrl+F5` หรือเปิดแท็บใหม่ (เบราว์เซอร์มักแคช Favicon ไว้)**
 16. **เพิ่มรหัสอุปกรณ์ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`LIFT`) (`v189`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (รวมกรณีไม่ซ้ำซ้อนเมื่อมีอยู่ในชีต GSE MASTER), Deploy `@207` ทั้ง 2 ตัว และตรวจ `?action=debug_version` แล้ว — **รอผู้ใช้กด `Ctrl+F5` และทดสอบพิมพ์ค้นหา `TLM-LT` ในช่องใบแจ้งซ่อมจริง (รวมถึงยืนยันว่าในชีต GSE MASTER ต้นทางไม่ได้ตั้งสถานะ `INACTIVE` ทับ)**
 17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
-18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` — Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (RBAC, Smart Date Parser, Cross-month & `-1` day Comeback, Persistence, Live Recalculation, Silent Update), Deploy `@210` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองคัดกรอง Comeback และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
+18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` → ปรับ modal `v192` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (รวม `#appConfirmModal` ภาษาไทยแทน native `confirm()`), Deploy `@211` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดลองกดเปลี่ยนแท็บ/เปลี่ยนเดือนตอนยังไม่บันทึก และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 09:42 — เปลี่ยนหน้าต่างเตือน KPI ยังไม่บันทึกเป็น Custom Modal สวยงามแทน Browser Confirm (`v192` — Silent Rollout) — Deploy @211 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - หน้าต่างแจ้งเตือน native browser (`An embedded page at ... says`) ตอนสลับแท็บ/เปลี่ยนเดือนเมื่อยังไม่บันทึกผล KPI ดูไม่สวยงาม ให้เปลี่ยนเป็นแจ้งเตือนแบบอื่นที่สวยเข้ากับระบบ
+- **รายละเอียดการแก้ไข:**
+  1. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่ม `id="appConfirmCancelBtn"` ให้ปุ่มยกเลิกใน `#appConfirmModal` และอัปเดต `#whatsNewVersionPill` fallback (`v192`)
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - ขยาย `openAppConfirmModal(title, message, onConfirm, isDanger, onCancel, okLabel, cancelLabel)` และ `closeAppConfirmModal(wasConfirmed)` ให้รองรับ `onCancel` callback และข้อความปุ่มกำหนดเอง (backward-compatible กับจุดเรียกเดิมทุกจุด)
+     - เปลี่ยน `switchDashboardTab()` และ `onKpiMonthYearChange()` จาก `confirm(...)` เป็น `openAppConfirmModal(...)` พร้อมปุ่ม **`ออกโดยไม่บันทึก` / `เปลี่ยนเดือนโดยไม่บันทึก`** และ **`กลับไปบันทึกก่อน`** และอัปเดต `CLIENT_APP_VERSION` (`v192`)
+  3. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v192` (คง `silentWhatsNew: true` และ `silentBannerForNonTargets: true`)
+- **ผลการตรวจสอบ:**
+  - `vm.Script` 0 errors, `Stylesheet.html` & `PmEmbeddedTemplates.html` `0` diff lines, Styled KPI Unsaved Modal VM Test ผ่านครบ
+  - Deploy `@211` ทับทั้ง 2 Deployment สำเร็จ (`v192`)
 
 ### 2026-12-01 09:30 — เพิ่มหน้า Navbar "สรุป KPI" รายเดือน (CM & PM) เฉพาะ Supervisor & Admin (`v191` — Silent Rollout) — Deploy @210 (หลัก & รอง)
 - **คำขอผู้ใช้:**
