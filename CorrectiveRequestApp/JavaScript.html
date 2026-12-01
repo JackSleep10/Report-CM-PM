@@ -1161,7 +1161,7 @@ function getCmRowFlags(r) {
  const canEdit = isOwner || isAdmin;
  const canRepair = (isAdmin || isTech || isSup) && (reqStatus === 'กำลังซ่อม' || reqStatus === 'รอตรวจสอบ' || reqStatus === 'รอ Supervisor ตรวจสอบ');
  const canSupervisorApprove = (isAdmin || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
- const canManagerApprove = (isAdmin || isMgr) && reqStatus === 'รอ Manager อนุมัติ';
+ const canManagerApprove = isMgr && reqStatus === 'รอ Manager อนุมัติ';
  const canAcceptEquipment = reqStatus === 'รอผู้รับอุปกรณ์ลงนาม';
  const canViewEndorsement = reqStatus === 'รอ Supervisor ตรวจสอบ' || reqStatus === 'รอ Manager อนุมัติ' || reqStatus === 'รอผู้รับอุปกรณ์ลงนาม' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)' || Boolean(r.MaintenanceDetails);
  const canResetWorkOrder = (isAdmin || isTech || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
@@ -1922,7 +1922,7 @@ function renderGseDashboard() {
     const isMgr = userRole === 'manager';
     const canRepair = (isAdmin || isTech || isSup) && (st === 'กำลังซ่อม' || st === 'รอตรวจสอบ' || st === 'รอ Supervisor ตรวจสอบ');
     const canSupervisorApprove = (isAdmin || isSup) && st === 'รอ Supervisor ตรวจสอบ';
-    const canManagerApprove = (isAdmin || isMgr) && st === 'รอ Manager อนุมัติ';
+    const canManagerApprove = isMgr && st === 'รอ Manager อนุมัติ';
     const canAcceptEquipment = st === 'รอผู้รับอุปกรณ์ลงนาม';
     const canViewEndorsement = st === 'รอ Supervisor ตรวจสอบ' || st === 'รอ Manager อนุมัติ' || st === 'รอผู้รับอุปกรณ์ลงนาม' || (r.MaintenanceDetails);
     let statusBadge = '<span class="status-badge ' + statusClass + '">' + escapeHtml(st) + '</span>';
@@ -4170,7 +4170,7 @@ function showEndorsementModal(uuid) {
     document.getElementById('btnEndApproveText').textContent = 'ยืนยันผ่านการตรวจสอบ (ส่งต่อ Manager)';
     if (isAdmin) document.getElementById('btnEndCloseWo').style.display = 'inline-flex';
    }
-   else if ((isMgr || isAdmin) && st === 'รอ Manager อนุมัติ') {
+   else if (isMgr && st === 'รอ Manager อนุมัติ') {
     canShowBackdateBox = true;
     backdateRefDate = request.CompleteDate || request.TechnicianDate || request.SupervisorDate || '';
     backdateRefTime = request.CompleteTime || request.TechnicianTime || request.SupervisorTime || '';
@@ -4301,6 +4301,10 @@ function handleEndorsementRework() {
  const uuid = currentEndorsementRequest.UUID;
  const userRole = (currentUser.role || 'user').toLowerCase();
  const st = (currentEndorsementRequest.Status || '').toString().trim();
+ if (st === 'รอ Manager อนุมัติ' && userRole !== 'manager') {
+  showToast('ปฏิเสธสิทธิ์: การส่งกลับแก้ไขขั้น Manager สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น', 'error');
+  return;
+ }
  showLoading();
  const callback = function(result) {
   hideLoading();
@@ -4330,6 +4334,10 @@ function handleEndorsementApprove(skipConfirm) {
  const notes = document.getElementById('endNotes').value.trim();
  const userRole = (currentUser.role || 'user').toLowerCase();
  const st = (currentEndorsementRequest.Status || '').toString().trim();
+ if (st === 'รอ Manager อนุมัติ' && userRole !== 'manager') {
+  showToast('ปฏิเสธสิทธิ์: ขั้นตอนอนุมัติ (Manager) สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น', 'error');
+  return;
+ }
  const isSupStep = (st === 'รอ Supervisor ตรวจสอบ' || userRole === 'supervisor');
  const bd = readBackdateBox('endBackdateCheck', 'endBackdateDate', 'endBackdateTime', currentEndorsementRequest.InformDate || '', 'วันที่ลงนามย้อนหลัง');
  if (!bd.valid) {
@@ -4996,7 +5004,7 @@ function renderPmTable(pmRequests, hasActiveFilter) {
   const pmScanBadgeHtml = renderAdminScanDocBadge(r, isAdmin);
   html += '<td data-label="สถานะ"><div class="status-cell-stack"><span class="status-badge ' + badgeClass + '">' + escapeHtml(reqStatus) + '</span>' + pmScanBadgeHtml + '</div></td>';
   const canSupervisorApprove = (isAdmin || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
-  const canManagerApprove = (isAdmin || isMgr) && reqStatus === 'รอ Manager อนุมัติ';
+  const canManagerApprove = isMgr && reqStatus === 'รอ Manager อนุมัติ';
   const isDraftOrInProgress = reqStatus === 'รอดำเนินการ' || reqStatus === 'DRAFT' || reqStatus === 'PENDING' || reqStatus === 'กำลังซ่อม' || reqStatus === 'กำลังทำ PM';
   const uuidEsc = escapeAttr(rUuid);
   const reqIdEsc = escapeAttr(rReqId);
@@ -6828,7 +6836,7 @@ function configurePmActionButtons(req) {
   refTimeStr: req.CompleteTime || req.TechnicianTime || '',
   informDateStr: req.InformDate || req.TargetDate || ''
  });
- const canMgrAct = (isMgr || isAdmin) && reqStatus === 'รอ Manager อนุมัติ';
+ const canMgrAct = isMgr && reqStatus === 'รอ Manager อนุมัติ';
  if (btnMgr) btnMgr.style.display = canMgrAct ? 'inline-flex' : 'none';
  if (btnMgrReject) btnMgrReject.style.display = canMgrAct ? 'inline-flex' : 'none';
  setupBackdateBox({
@@ -7001,6 +7009,12 @@ function handlePmTechnicianSubmit(skipChecklistConfirm) {
 function handlePmRejectTaskCard(roleLabel) {
  if (!currentActivePmRequest) return;
  const reqRef = currentActivePmRequest;
+ const curRole = currentUser ? (currentUser.role || '').toString().trim().toLowerCase() : '';
+ const curStatus = (reqRef.Status || '').toString().trim();
+ if (curStatus === 'รอ Manager อนุมัติ' && curRole !== 'manager') {
+  showToast('ปฏิเสธสิทธิ์: การส่งกลับแก้ไข PM ขั้น Manager สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น', 'error');
+  return;
+ }
  openAppPromptModal(
   'ส่งกลับให้ช่างแก้ไข (Rework - ' + (roleLabel || 'ผู้ตรวจสอบ') + ')',
   'กรุณาระบุเหตุผลที่ส่งงาน PM (' + (reqRef.EquipmentCode || '') + ') กลับให้ช่างแก้ไข:',
@@ -7093,6 +7107,11 @@ function handlePmSupervisorApprove(skipConfirm) {
 }
 function handlePmManagerApprove(skipConfirm) {
  if (!currentActivePmRequest) return;
+ const curRole = currentUser ? (currentUser.role || '').toString().trim().toLowerCase() : '';
+ if (curRole !== 'manager') {
+  showToast('ปฏิเสธสิทธิ์: ขั้นตอนอนุมัติ PM (Manager) สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น (Admin ไม่สามารถกดอนุมัติแทนได้)', 'error');
+  return;
+ }
  const reqRef = currentActivePmRequest;
  const bd = readBackdateBox('pmMgrBackdateCheck', 'pmMgrBackdateDate', 'pmMgrBackdateTime', reqRef.InformDate || reqRef.TargetDate || '', 'วันที่ Manager อนุมัติย้อนหลัง');
  if (!bd.valid) {

@@ -15,17 +15,18 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v195',
+  version: 'v196',
   releaseDate: '01/12/2026',
   targetRoles: ['admin', 'supervisor'],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v195 (เพิ่มเครื่องมือ Admin แก้ไขชื่อ Manager ผู้อนุมัติตามเลข W/O)',
-  summary: 'เพิ่มคำสั่งสำหรับ Admin เพื่อแก้ไขชื่อและรหัส Manager ผู้อนุมัติในใบแจ้งซ่อมตามเลข W/O กรณีกดอนุมัติแทนพลาด',
+  title: 'อัปเดตระบบเป็น v196 (จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager)',
+  summary: 'จำกัดขั้นตอนอนุมัติและส่งกลับแก้ไขในระดับ Manager (ทั้งใบแจ้งซ่อม CM และแผน PM) ให้กดได้เฉพาะบัญชี Manager เท่านั้น ป้องกัน Admin กดอนุมัติแทนพลาด',
   highlights: [
-    'เพิ่ม ?action=fix_manager_approval (เฉพาะ Admin พร้อม dryRun=1) สำหรับปรับชื่อ/รหัส Manager ในชีต Requests โดยไม่กระทบวันที่/เวลา'
+    'ซ่อนปุ่ม "อนุมัติ (Manager)" และล็อกสิทธิ์ฝั่ง Server ทั้ง CM (managerApprove / managerReject) และ PM (approvePmManager / rejectPmTaskCard ขั้น Manager) ให้ทำได้เฉพาะบัญชี Manager เท่านั้น',
+    'Admin ยังดูรายละเอียดใบงานและกดปุ่ม "ปิด W/O ใน Sheet" ได้ตามปกติ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v195',
+  publicTitle: 'อัปเดตระบบเป็น v196',
   publicSummary: 'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ',
   publicHighlights: [
     'ปรับปรุงความเสถียรของระบบโดยรวม'
@@ -4420,15 +4421,15 @@ function managerApprove(uuid, managerEmpId, notes, optActionDate, optActionTime)
   }
 
   try {
+    ensureDynamicUserProfilesLoaded();
     if (!uuid) return { success: false, message: 'ไม่พบ UUID ของใบแจ้งซ่อม' };
     const empId = (managerEmpId || '').toString().trim().toUpperCase();
     const isMgr = MANAGER_IDS.includes(empId);
-    const isAdmin = ADMIN_IDS.includes(empId);
-    if (!isMgr && !isAdmin) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ในการอนุมัติงานซ่อม (เฉพาะ Manager หรือ Admin)' };
+    if (!isMgr) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: ขั้นตอนอนุมัติ (Manager) สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น (Admin ไม่สามารถกดอนุมัติแทนได้)' };
     }
 
-    const mgrName = MANAGER_PROFILES[empId] || ADMIN_PROFILES[empId] || empId;
+    const mgrName = MANAGER_PROFILES[empId] || empId;
     const sheet = getRequestsSheet();
     ensureRequestHeaders(sheet);
     const allData = sheet.getDataRange().getValues();
@@ -4498,16 +4499,16 @@ function managerReject(uuid, managerEmpId, reason) {
   }
 
   try {
+    ensureDynamicUserProfilesLoaded();
     if (!uuid) return { success: false, message: 'ไม่พบ UUID ของใบแจ้งซ่อม' };
     if (!reason || !reason.trim()) return { success: false, message: 'กรุณาระบุเหตุผลที่ส่งกลับให้แก้ไข' };
     const empId = (managerEmpId || '').toString().trim().toUpperCase();
     const isMgr = MANAGER_IDS.includes(empId);
-    const isAdmin = ADMIN_IDS.includes(empId);
-    if (!isMgr && !isAdmin) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ในการส่งกลับใบงาน (เฉพาะ Manager หรือ Admin)' };
+    if (!isMgr) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: การส่งกลับแก้ไขขั้น Manager สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น' };
     }
 
-    const mgrName = MANAGER_PROFILES[empId] || ADMIN_PROFILES[empId] || empId;
+    const mgrName = MANAGER_PROFILES[empId] || empId;
     const sheet = getRequestsSheet();
     ensureRequestHeaders(sheet);
     const allData = sheet.getDataRange().getValues();
@@ -6639,6 +6640,11 @@ function rejectPmTaskCard(uuid, reviewerEmpId, reason) {
       return { success: false, message: 'ไม่พบข้อมูลงาน PM' };
     }
 
+    const currentStatus = (allData[rowIndex - 1][13] || '').toString().trim();
+    if (currentStatus === 'รอ Manager อนุมัติ' && !isMgr) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: การส่งกลับแก้ไข PM ขั้น Manager สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น' };
+    }
+
     const now = new Date();
     const timestamp = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
     const fullReworkText = '[' + roleLabel + ': ' + reviewerName + '] ' + cleanReason;
@@ -6835,12 +6841,11 @@ function approvePmManager(uuid, managerEmpId, notes, optActionDate, optActionTim
     if (!uuid) return { success: false, message: 'ไม่พบรหัสงาน PM' };
     const empId = (managerEmpId || '').toString().trim().toUpperCase();
     const isMgr = MANAGER_IDS.includes(empId);
-    const isAdmin = ADMIN_IDS.includes(empId);
-    if (!isMgr && !isAdmin) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ในการอนุมัติงาน (เฉพาะ Manager หรือ Admin)' };
+    if (!isMgr) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: ขั้นตอนอนุมัติ PM (Manager) สงวนสิทธิ์เฉพาะบัญชี Manager เท่านั้น (Admin ไม่สามารถกดอนุมัติแทนได้)' };
     }
 
-    const mgrName = MANAGER_PROFILES[empId] || ADMIN_PROFILES[empId] || empId;
+    const mgrName = MANAGER_PROFILES[empId] || empId;
     const sheet = getRequestsSheet();
     ensureRequestHeaders(sheet);
     const allData = sheet.getDataRange().getValues();

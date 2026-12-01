@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @214 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v195`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @214 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v195`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @215 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v196`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @215 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v196`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -51,6 +51,7 @@
 - รายการ PM แสดง **เฉพาะหน้า PM** — ห้ามโผล่ในหน้าใบแจ้งซ่อม CM
 - ปุ่มใน PM ใช้สไตล์เดียวกับ CM แต่ต่างสีเล็กน้อย
 - สร้างใบ PM แล้วต้องขึ้นในตาราง **ทันที (real-time)** ไม่ต้องสลับหน้า
+- **สิทธิ์อนุมัติขั้น Manager (Option A — เข้มงวด):** ขั้นตอนอนุมัติและส่งกลับแก้ไขระดับ **Manager** (สถานะ `รอ Manager อนุมัติ` ทั้ง CM และ PM) กดได้ **เฉพาะบัญชี Manager ตัวจริง (`TL130056`) เท่านั้น** — ห้ามให้ Admin กดอนุมัติ/ส่งกลับแทน Manager (ทั้ง UI และ Server) เพื่อป้องกันชื่อ Admin ไปลงในช่อง `Manager, Full Name` แต่ Admin ยังดูรายละเอียดและกด `ปิด W/O ใน Sheet` ได้ตามปกติ
 
 ### 2.2 Mapping Form รถ Tractor
 - **CAMEL → `TR-CAM-804-TLM`**: TLM-TR-026, 027, 028, 029, 030, 031
@@ -161,11 +162,28 @@ git push -u origin main
 17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
 18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` → ปรับ modal `v192` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (รวม `#appConfirmModal` ภาษาไทยแทน native `confirm()`), Deploy `@211` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดลองกดเปลี่ยนแท็บ/เปลี่ยนเดือนตอนยังไม่บันทึก และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
 19. **หน้าสรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` Silent Rollout)**: ตรวจ Syntax, CSS Brace, Node VM Tests, Deploy `@213` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเปิดสรุป PM รายสัปดาห์เทียบกับหน้าพิมพ์ A4 จริง และการส่งเข้า LINE**
-20. **แก้ไขชื่อ Manager ผู้อนุมัติใน W/O `2364502`, `2368826`, `2368442` และแนวทางป้องกัน (`v195` Silent Rollout)**: แก้ชื่อในชีต `Requests` เป็น `Mr. Non Vismitananda` (`TL130056`) ครบทั้ง 3 ใบแล้ว และ Deploy `@214` ทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` เปิดดูหน้า Print A4 ทั้ง 3 ใบ และเลือกวิธีป้องกันไม่ให้ Admin กดอนุมัติแทน Manager พลาดซ้ำ**
+20. **แก้ไขชื่อ Manager ผู้อนุมัติใน W/O `2364502`, `2368826`, `2368442` (`v195`)**: แก้ชื่อในชีต `Requests` เป็น `Mr. Non Vismitananda` (`TL130056`) ครบทั้ง 3 ใบแล้ว — **รอผู้ใช้กด `Ctrl+F5` เปิดดูหน้า Print A4 ทั้ง 3 ใบยืนยันผลบนหน้าเว็บจริง**
+21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 16:28 — จำกัดสิทธิ์อนุมัติ/ส่งกลับขั้น Manager เฉพาะบัญชี Manager เท่านั้น (ตัวเลือก A) (`v196` — Silent Rollout) — Deploy @215 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - เลือกแนวทางป้องกัน **ตัวเลือก A** เพื่อไม่ให้ Admin กดอนุมัติแทน Manager พลาดซ้ำอีก
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - ล็อก `managerApprove()`, `managerReject()`, `approvePmManager()` ให้ผ่านเฉพาะ `!isMgr` ปฏิเสธทั้งหมด (Admin กดแทนไม่ได้) และใช้ชื่อจาก `MANAGER_PROFILES` เท่านั้น
+     - ล็อก `rejectPmTaskCard()` เมื่อใบงานอยู่สถานะ `รอ Manager อนุมัติ` ให้ส่งกลับได้เฉพาะ `!isMgr` เท่านั้น (Admin/Sup ยังส่งกลับในขั้น `รอ Supervisor ตรวจสอบ` ได้ตามปกติ)
+     - อัปเดต `APP_VERSION_INFO` เป็น `v196` (Silent Rollout)
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - ซ่อนปุ่ม `อนุมัติ (Manager)` / `ส่งกลับแก้ไข (Manager)` จาก Admin ทั้งในตาราง CM (`getCmRowFlags`), หน้า GSE Dashboard (`renderGseDashboard`), Modal อนุมัติ CM (`showEndorsementModal`), ตาราง PM (`renderPmTable`) และหน้าต่าง PM Task Card (คงปุ่มดูรายละเอียดและปุ่ม `ปิด W/O` ของ Admin ไว้ตามเดิม)
+     - เพิ่มตัวดักสิทธิ์ฝั่ง Client ใน `handleEndorsementRework()`, `handleEndorsementApprove()`, `handlePmRejectTaskCard()`, `handlePmManagerApprove()`
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต `#whatsNewVersionPill` (`v196`), เพิ่มกฎสิทธิ์ Manager ในหัวข้อ 2.1 และบันทึก Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` 0 errors (`Code.gs`, `ServerFunctions.gs`, `JavaScript.html`), `Stylesheet.html` & `PmEmbeddedTemplates.html` `0` diff
+  - Server VM & Client VM Tests ผ่านครบ (Admin ถูกปฏิเสธทุกจุดในขั้น Manager แต่ยังปิด W/O และทำงานขั้น Supervisor ได้, Manager อนุมัติ/ส่งกลับได้ปกติ)
 
 ### 2026-12-01 15:58 — แก้ชื่อ Manager ผู้อนุมัติ W/O `2364502`, `2368826`, `2368442` เป็น `Mr. Non Vismitananda` (`TL130056`) (`v195` — Silent Rollout) — Deploy @214 (หลัก & รอง)
 - **คำขอผู้ใช้:**
