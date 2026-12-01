@@ -15,17 +15,17 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v192',
+  version: 'v193',
   releaseDate: '01/12/2026',
   targetRoles: ['admin', 'supervisor'],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v192 (ปรับหน้าต่างแจ้งเตือน KPI ยังไม่บันทึก)',
-  summary: 'เปลี่ยนการแจ้งเตือนเมื่อออกจากหน้า KPI หรือเปลี่ยนเดือนขณะที่ยังไม่บันทึกเป็นหน้าต่างยืนยันแบบเดียวกับระบบ (ไม่ใช้ popup ของเบราว์เซอร์)',
+  title: 'อัปเดตระบบเป็น v193 (ป้องกันการเขียนแถว W/O ซ้ำเมื่อขึ้นเดือนใหม่)',
+  summary: 'เพิ่มการตรวจสอบ UUID และ W/O ซ้ำใน syncToWoSheetOnCreate เพื่อไม่ให้สร้างแถวซ้ำในชีตบันทึกการเปิด W/O',
   highlights: [
-    'เปลี่ยนการแจ้งเตือน KPI ยังไม่บันทึกเป็นหน้าต่างยืนยันแบบ Custom Modal พร้อมปุ่ม "ออกโดยไม่บันทึก" / "กลับไปบันทึกก่อน"'
+    'ป้องกันการเขียนแถวเบิ้ลเมื่อสร้างใบงานใบแรกของเดือนใหม่และสร้างแท็บ W/O อัตโนมัติ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v192',
+  publicTitle: 'อัปเดตระบบเป็น v193',
   publicSummary: 'ปรับปรุงประสิทธิภาพการทำงานของระบบ',
   publicHighlights: [
     'ปรับปรุงความเสถียรของระบบโดยรวม'
@@ -3418,6 +3418,44 @@ function syncToWoSheetOnCreate(uuid, data) {
     if (!sheet) return;
 
     const headerRow = findWoHeaderRow(sheet);
+    const cleanUuid = (uuid != null) ? uuid.toString().trim() : '';
+    const cleanWo = (data.workOrderNo || '').toString().trim().replace(/\D/g, '');
+    const cleanEq = (data.equipmentCode || '').toString().trim().toUpperCase();
+
+    // ป้องกันการเขียนเบิ้ล (เช่น ใบแรกของเดือนใหม่ที่ getOrCreateWoMonthSheet เพิ่ง rebuild มาให้แล้ว)
+    const lastRow = sheet.getLastRow();
+    if (lastRow > headerRow) {
+      const numRows = lastRow - headerRow;
+      const grid = sheet.getRange(headerRow + 1, 1, numRows, 4).getValues();
+      const notes = sheet.getRange(headerRow + 1, 1, numRows, 1).getNotes();
+      let existingRow = -1;
+      for (let i = 0; i < numRows; i++) {
+        const rowEq = (grid[i][0] || '').toString().trim().toUpperCase();
+        const cellWo = (grid[i][3] != null ? grid[i][3].toString().trim().replace(/\D/g, '') : '');
+        const noteStr = (notes[i] && notes[i][0]) ? notes[i][0].toString() : '';
+
+        if (cleanUuid && noteStr.indexOf('UUID:' + cleanUuid) !== -1 && (!cleanEq || !rowEq || rowEq === cleanEq)) {
+          existingRow = headerRow + 1 + i;
+          break;
+        }
+        if (cleanWo && cleanEq && rowEq === cleanEq && cellWo === cleanWo) {
+          existingRow = headerRow + 1 + i;
+          break;
+        }
+      }
+      if (existingRow > 0) {
+        if (cleanUuid) {
+          const existingNote = notes[existingRow - headerRow - 1] && notes[existingRow - headerRow - 1][0]
+            ? notes[existingRow - headerRow - 1][0].toString().trim()
+            : '';
+          if (!existingNote) {
+            sheet.getRange(existingRow, 1).setNote('UUID:' + cleanUuid);
+          }
+        }
+        return;
+      }
+    }
+
     const targetRow = findWoNextEmptyRow(sheet, headerRow);
 
     // Columns:
@@ -3432,7 +3470,6 @@ function syncToWoSheetOnCreate(uuid, data) {
     setPlainTextCell(sheet, targetRow, 2, data.damageAppearance || '');
     const isPm = (data.priority === 'PM' || (data.requestId && data.requestId.toString().startsWith('PM')) || data.isPm);
     sheet.getRange(targetRow, 3).setValue(isPm ? 'PM' : 'CM');
-    const cleanWo = (data.workOrderNo || '').toString().trim().replace(/\D/g, '');
     sheet.getRange(targetRow, 4).setValue(cleanWo);
     sheet.getRange(targetRow, 5).setValue('OPEN');
     if (cleanWo) {
@@ -8689,5 +8726,262 @@ function saveMonthlyKpiDecisions(monthNum, yearNum, payload, requesterEmpId) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกผลคัดกรอง KPI: ' + err.message };
   } finally {
     try { lock.releaseLock(); } catch (le) {}
+  }
+}
+
+/**
+ * dedupeOpenWoDuplicatesInMonth_ - ตรวจสอบและลบแถวที่เขียนเบิ้ลในชีต "บันทึกการเปิด W/O" เฉพาะแถวที่ยัง OPEN เท่านั้น
+ * กฎนิรภัย: ห้ามลบแถวที่สถานะเป็น CLOSED / COMPLETE หรือมีวันที่ปิดแล้วโดยเด็ดขาด
+ * @param {number} monthNum - เดือน (1-12)
+ * @param {number} yearNum - ปี ค.ศ.
+ * @param {boolean} [dryRun=true] - true = แสดงรายการที่จะลบโดยยังไม่ลบจริง, false = ลบจริง
+ * @returns {Object} สรุปผล
+ */
+function dedupeOpenWoDuplicatesInMonth_(monthNum, yearNum, dryRun) {
+  const isDry = (dryRun !== false);
+  const targetMonth = parseInt(monthNum, 10) || (new Date().getMonth() + 1);
+  const targetYear = parseInt(yearNum, 10) || new Date().getFullYear();
+
+  const lock = isDry ? null : LockService.getScriptLock();
+  if (lock) {
+    try {
+      lock.waitLock(15000);
+    } catch (e) {
+      return { success: false, message: 'ระบบกำลังมีการแก้ไขข้อมูล กรุณาลองใหม่อีกครั้ง' };
+    }
+  }
+
+  try {
+    const ss = SpreadsheetApp.openById(WO_SPREADSHEET_ID);
+    const found = findWoSheetForMonth_(ss, targetMonth, targetYear);
+    if (!found || !found.sheet) {
+      return {
+        success: false,
+        dryRun: isDry,
+        tabName: found ? found.primaryTabName : '',
+        message: 'ไม่พบแท็บเดือนที่ระบุในชีตบันทึกการเปิด W/O'
+      };
+    }
+
+    const sheet = found.sheet;
+    const tabName = sheet.getName();
+    const headerRow = findWoHeaderRow(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= headerRow) {
+      return {
+        success: true,
+        dryRun: isDry,
+        tabName: tabName,
+        duplicateGroupsFound: 0,
+        rowsToDelete: [],
+        rowsDeletedCount: 0,
+        skippedClosedCount: 0
+      };
+    }
+
+    // สร้าง Map วันที่ InformDate จากชีต Requests เพื่อเลือกเก็บแถวที่ตรงกับใบงานจริง
+    const reqOpenDateByUuid = {};
+    const reqOpenDateByEqWo = {};
+    try {
+      const reqSheet = getRequestsSheet();
+      const reqVals = reqSheet.getDataRange().getValues();
+      if (reqVals.length > 1) {
+        const rh = reqVals[0];
+        const uIdx = rh.indexOf('UUID');
+        const dIdx = rh.indexOf('InformDate');
+        const eIdx = rh.indexOf('EquipmentCode');
+        const wIdx = rh.indexOf('WorkOrderNo');
+        for (let i = 1; i < reqVals.length; i++) {
+          const rUuid = (uIdx >= 0 ? (reqVals[i][uIdx] || '') : '').toString().trim();
+          const rEq = (eIdx >= 0 ? (reqVals[i][eIdx] || '') : '').toString().trim().toUpperCase();
+          const rWo = (wIdx >= 0 && reqVals[i][wIdx] != null ? reqVals[i][wIdx].toString().trim().replace(/\D/g, '') : '');
+          const rDate = parseWoDateInMonthContext_(dIdx >= 0 ? reqVals[i][dIdx] : '', targetMonth, targetYear).dmy;
+          if (rUuid && rDate) reqOpenDateByUuid[rUuid] = rDate;
+          if (rEq && rWo && rDate) reqOpenDateByEqWo[rEq + '|' + rWo] = rDate;
+        }
+      }
+    } catch (reqErr) {
+      Logger.log('Warning reading Requests in dedupeOpenWoDuplicatesInMonth_: ' + reqErr.message);
+    }
+
+    const values = sheet.getDataRange().getValues();
+    const hdrs = values[headerRow - 1] || [];
+    const findColIdx = function(candidates, fallbackIdx) {
+      for (let c = 0; c < hdrs.length; c++) {
+        const h = (hdrs[c] || '').toString().trim().toUpperCase();
+        if (candidates.indexOf(h) !== -1) return c;
+      }
+      return fallbackIdx;
+    };
+
+    const colEq = findColIdx(['EQ NO.', 'EQ NO', 'EQ.NO', 'EQUIPMENTS', 'GSE'], 0);
+    const colSymptom = findColIdx(['อาการ', 'SYMPTOM', 'DAMAGE', 'SCHEDULE'], 1);
+    const colPriority = findColIdx(['PRIORITY'], 2);
+    const colWo = findColIdx(['W/O', 'WO', 'W/O NO.', 'W/O NUMBER'], 3);
+    const colStatus = findColIdx(['สถานะ W/O', 'STATUS W/O', 'STATUS'], 4);
+    const colOpenDate = findColIdx(['วันที่เปิด', 'OPEN DATE'], 8);
+    const colCloseDate = findColIdx(['วันที่ปิด', 'CLOSE DATE', 'DATE : W/O  CLOSE', 'DATE : W/O CLOSE', 'วันที่เสร็จ'], 9);
+
+    const numDataRows = values.length - headerRow;
+    const notes = sheet.getRange(headerRow + 1, 1, numDataRows, 1).getNotes();
+
+    const parsedRows = [];
+    for (let i = 0; i < numDataRows; i++) {
+      const row = values[headerRow + i];
+      const eqCode = (row[colEq] || '').toString().trim().toUpperCase();
+      if (!eqCode) continue;
+
+      const symptom = (row[colSymptom] || '').toString().trim();
+      const priority = (row[colPriority] || '').toString().trim().toUpperCase();
+      const isPm = (priority === 'PM') || /^PM\b/i.test(symptom);
+      const cleanWo = (row[colWo] != null) ? row[colWo].toString().trim().replace(/\D/g, '') : '';
+      const status = normalizeWoKpiStatus_(row[colStatus]);
+      const openDateStr = parseWoDateInMonthContext_(row[colOpenDate], targetMonth, targetYear).dmy;
+      const closeDateStr = parseWoDateInMonthContext_(row[colCloseDate], targetMonth, targetYear).dmy;
+      const noteStr = (notes[i] && notes[i][0]) ? notes[i][0].toString().trim() : '';
+      const mUuid = noteStr.match(/UUID:([^\s\n]+)/);
+      const noteUuid = mUuid && mUuid[1] ? mUuid[1].trim() : '';
+
+      const isClosedOrComplete = (status === 'CLOSED' || status === 'COMPLETE' || !!closeDateStr);
+      parsedRows.push({
+        idx: parsedRows.length,
+        rowNum: headerRow + 1 + i,
+        eqCode: eqCode,
+        symptom: symptom,
+        isPm: isPm,
+        cleanWo: cleanWo,
+        status: status,
+        openDateStr: openDateStr,
+        closeDateStr: closeDateStr,
+        noteUuid: noteUuid,
+        isClosedOrComplete: isClosedOrComplete
+      });
+    }
+
+    // Union-Find จัดกลุ่มแถวซ้ำที่มี UUID+EQ ตรงกัน หรือ Type+EQ+W/O ตรงกัน
+    const parent = parsedRows.map(function(_, idx) { return idx; });
+    const findRoot = function(x) {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+    const union = function(a, b) {
+      const ra = findRoot(a), rb = findRoot(b);
+      if (ra !== rb) parent[rb] = ra;
+    };
+
+    const byUuidEq = {};
+    const byTypeEqWo = {};
+    parsedRows.forEach(function(item) {
+      if (item.noteUuid) {
+        const k1 = item.noteUuid + '|' + item.eqCode;
+        if (byUuidEq[k1] !== undefined) union(byUuidEq[k1], item.idx);
+        else byUuidEq[k1] = item.idx;
+      }
+      if (item.cleanWo) {
+        const k2 = (item.isPm ? 'PM' : 'CM') + '|' + item.eqCode + '|' + item.cleanWo;
+        if (byTypeEqWo[k2] !== undefined) union(byTypeEqWo[k2], item.idx);
+        else byTypeEqWo[k2] = item.idx;
+      }
+    });
+
+    const groups = {};
+    parsedRows.forEach(function(item) {
+      const root = findRoot(item.idx);
+      if (!groups[root]) groups[root] = [];
+      groups[root].push(item);
+    });
+
+    const rowsToDelete = [];
+    let duplicateGroupsFound = 0;
+    let skippedClosedCount = 0;
+    const keptSamples = [];
+
+    Object.keys(groups).forEach(function(gk) {
+      const grp = groups[gk];
+      if (grp.length < 2) return;
+      duplicateGroupsFound++;
+
+      const closedRows = grp.filter(function(r) { return r.isClosedOrComplete; });
+      const openRows = grp.filter(function(r) { return !r.isClosedOrComplete; });
+
+      // นับแถวที่ปิดงานแล้วไว้รายงาน และห้ามลบเด็ดขาด
+      if (closedRows.length > 1) {
+        skippedClosedCount += (closedRows.length - 1);
+      }
+
+      if (closedRows.length > 0) {
+        // มีแถวที่ปิดงานแล้วอย่างน้อย 1 แถว -> เก็บแถวปิดงานทั้งหมด, ลบเฉพาะแถวที่ยัง OPEN ซ้ำ
+        openRows.forEach(function(r) {
+          rowsToDelete.push({
+            rowNum: r.rowNum,
+            eqCode: r.eqCode,
+            woNo: r.cleanWo,
+            status: r.status,
+            openDate: r.openDateStr,
+            reason: 'ซ้ำกับแถวที่ปิดงานแล้ว (แถว ' + closedRows.map(function(c) { return c.rowNum; }).join(',') + ')'
+          });
+        });
+        keptSamples.push({ eqCode: closedRows[0].eqCode, woNo: closedRows[0].cleanWo, keptRow: closedRows[0].rowNum, status: closedRows[0].status });
+        return;
+      }
+
+      // ทุกแถวในกลุ่มยัง OPEN: เลือกเก็บ 1 แถวที่ตรงวันที่ใน Requests (ถ้าไม่เจอเก็บแถวบนสุด)
+      let keepIdx = 0;
+      for (let j = 0; j < grp.length; j++) {
+        const r = grp[j];
+        const expectedDate = (r.noteUuid && reqOpenDateByUuid[r.noteUuid]) || reqOpenDateByEqWo[r.eqCode + '|' + r.cleanWo] || '';
+        if (expectedDate && r.openDateStr === expectedDate) {
+          keepIdx = j;
+          break;
+        }
+      }
+
+      const keptRow = grp[keepIdx];
+      keptSamples.push({ eqCode: keptRow.eqCode, woNo: keptRow.cleanWo, keptRow: keptRow.rowNum, openDate: keptRow.openDateStr, status: keptRow.status });
+      for (let j = 0; j < grp.length; j++) {
+        if (j === keepIdx) continue;
+        const r = grp[j];
+        rowsToDelete.push({
+          rowNum: r.rowNum,
+          eqCode: r.eqCode,
+          woNo: r.cleanWo,
+          status: r.status,
+          openDate: r.openDateStr,
+          reason: 'แถว OPEN ซ้ำ (เก็บแถว ' + keptRow.rowNum + ' วันที่ ' + (keptRow.openDateStr || '-') + ')'
+        });
+      }
+    });
+
+    rowsToDelete.sort(function(a, b) { return b.rowNum - a.rowNum; });
+
+    let rowsDeletedCount = 0;
+    if (!isDry && rowsToDelete.length > 0) {
+      for (let d = 0; d < rowsToDelete.length; d++) {
+        sheet.deleteRow(rowsToDelete[d].rowNum);
+        rowsDeletedCount++;
+      }
+      SpreadsheetApp.flush();
+    }
+
+    return {
+      success: true,
+      dryRun: isDry,
+      tabName: tabName,
+      duplicateGroupsFound: duplicateGroupsFound,
+      rowsToDelete: rowsToDelete,
+      rowsDeletedCount: rowsDeletedCount,
+      skippedClosedCount: skippedClosedCount,
+      keptSamples: keptSamples
+    };
+  } catch (err) {
+    Logger.log('Error in dedupeOpenWoDuplicatesInMonth_: ' + err.message);
+    return { success: false, dryRun: isDry, message: 'เกิดข้อผิดพลาดในการตรวจ/ลบแถวซ้ำ: ' + err.message };
+  } finally {
+    if (lock) {
+      try { lock.releaseLock(); } catch (le) {}
+    }
   }
 }

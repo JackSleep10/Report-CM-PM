@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @211 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v192`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @211 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v192`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @212 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v193`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @212 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v193`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -127,6 +127,7 @@ git push -u origin main
 16. **Google Sheets Structured Table (`Table4_12`) ปฏิเสธ `.setNumberFormat()` คร่อมหลายคอลัมน์ และห้าม `clearContent()` ก่อนเขียนสำเร็จ**: ในแท็บ `หน้าเก็บข้อมูล <เดือน> <ปี>` ที่เปิดใช้งาน Google Sheets Table การสั่ง `getRange(..., numCols > 1).setNumberFormat(...)` จะถูกปฏิเสธด้วย Error `"Please make a selection within a single column to perform column level actions."` — หากวาง `clearContent()` ไว้ก่อนเขียนและพังกลางทาง (เช่นตอน `flush()`) ข้อมูลทั้งแท็บจะหายว่างเปล่า ต้องใช้ helper จัดรูปแบบ **ทีละ 1 คอลัมน์** (`safeSetSingleColumnFormat_` ใน `try/catch`), เขียน `setValues()` สำเร็จก่อนจึงล้างแถวเกินท้ายตาราง และในงาน Batch Import (`importPmMonthlyPlan`) ให้ใช้การต่อท้ายเฉพาะแถวใหม่ (`appendBatchItemsToWoSheet_`) แทนการล้างทั้งเดือน พร้อมครอบ `flush()` ฝั่ง W/O ใน `try/catch` เพื่อไม่ให้ Error ฝั่ง W/O หลอก UI ว่าบันทึก `Requests` ล้มเหลว
 17. **คอลัมน์ `ReceivedBy` ในชีต `Requests` เก็บคนละรูปแบบระหว่าง CM (ชื่อเต็ม) และ PM (รหัสพนักงาน `TLxxxxxx`)**: ฟอร์ม CM เก็บชื่อเต็มเช่น `Mr.Kawee Khiewnon` ลง `ReceivedBy` ขณะที่ PM เก็บรหัส `TL186205` — การตรวจ `startsWith('TL')` ใน `rebuildWoRowsForMonth()` และ `appendBatchItemsToWoSheet_()` ทำให้ใบงาน CM ทุกใบสูญเสียช่อง `คนเปิดใบงาน` (Col H) เวลากู้คืนชีต ต้องแปลงผ่าน `buildUserNameToIdMap_()` + `resolveOpenedByEmployeeId_()` เสมอ (รองรับทั้งรหัส `TL`, คำนำหน้า `Mr./คุณ/นาย` และการซ่อมเฉพาะ Col H แบบ In-Place โดยไม่ทับค่า `Printed`)
 18. **`@media (prefers-reduced-motion: reduce) { transition-duration: 0.01ms !important; }` ทำลายลูปวัด `scrollHeight` / `scrollWidth` ใน JavaScript**: เมื่อ CSS Global ตั้ง `transition-duration: 0.01ms !important` บน `*` เวลาฟังก์ชัน JS (`setPdfMultilineFit`, `setPdfFieldFit`) เปลี่ยน `fontSize` / `lineHeight` ทีละสเต็ปในลูป `while (el.scrollHeight > el.clientHeight)` เบราว์เซอร์จะเริ่ม Transition `0.01ms` ทำให้ค่า `getComputedStyle(el).fontSize` และ `scrollHeight` **ค้างอยู่ที่ค่าเริ่มต้น (`12.5px` / `120px`) ตลอดทั้งลูป** ส่งผลให้ลูปย่อตัวอักษรพุ่งลงไปจนถึงพื้นต่ำสุด (`5.5px` เล็กจิ๋วอ่านไม่ได้) — **ห้ามทดสอบฟังก์ชัน Layout ด้วยการจำลองตัวเลขใน Node เพียงอย่างเดียว** ต้องรัน **Headless Chrome กับ `Stylesheet.html` จริง** เสมอ และต้องสั่ง `el.style.setProperty('transition', 'none', 'important')` ก่อนวัดขนาดใน JS ทุกครั้ง รวมถึงตั้งขั้นต่ำฟอนต์ให้ปลอดภัย (`>= 7.5px`)
+19. **สร้างใบงานแรกของเดือนใหม่แล้วเขียนแถว W/O เบิ้ล 2 รอบใน `syncToWoSheetOnCreate()`**: เมื่อสร้างใบแจ้งซ่อม/PM ใบแรกของเดือนใหม่ (เช่น `PM-202612-01`) หลังเขียนลง `Requests` แล้ว ฟังก์ชัน `syncToWoSheetOnCreate()` เรียก `getOrCreateWoMonthSheet()` ซึ่งสร้างแท็บเดือนใหม่และเรียก `rebuildWoRowsForMonth()` ดึงใบงานนั้นจาก `Requests` ไปเขียนลงแถวที่ 2 แล้ว 1 รอบ แต่ `syncToWoSheetOnCreate()` ไม่ได้ตรวจว่ามี UUID หรือ EQ+W/O นั้นอยู่แล้วจึงไปต่อท้ายแถวที่ 3 ซ้ำอีกรอบ ต้องตรวจ UUID และ `EQ NO. + W/O` ในแท็บก่อนต่อท้ายเสมอ (ห้ามใช้ fallback หาเฉพาะ `EQ NO.` เพราะจะไปทับใบงาน CM คันเดียวกันที่ยังไม่มีเลข W/O)
 
 ---
 
@@ -157,6 +158,20 @@ git push -u origin main
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 10:22 — แก้ปัญหาเขียนแถว W/O เบิ้ลตอนขึ้นเดือนใหม่ และลบแถว OPEN ที่ซ้ำใน DEC/NOV 2026 (`v193` — Silent Rollout) — Deploy @212 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - พบ `TLM-TB-003` (`DEC 2026`) และ `TLM-TB-014` (`NOV 2026`) เขียนเบิ้ล 2 แถวในชีต `บันทึกการเปิด W/O` ให้แก้โค้ดกันเบิ้ลและลบเฉพาะแถวเบิ้ลที่ยัง `OPEN` ออก (ห้ามลบแถวที่ปิดงานแล้ว)
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - เพิ่มตัวเช็ก `UUID` และ `EQ NO. + W/O` ใน `syncToWoSheetOnCreate()` เพื่อไม่ให้เขียนแถวซ้ำเมื่อขึ้นเดือนใหม่หรือซิงค์ซ้ำ (บันทึกเป็น Lesson Learned #19)
+     - เพิ่ม `dedupeOpenWoDuplicatesInMonth_()` ที่มีกฎนิรภัยห้ามลบแถว `CLOSED`/`COMPLETE` หรือมีวันปิดแล้ว และเลือกเก็บแถว `OPEN` ที่ตรงวันที่กับชีต `Requests`
+     - อัปเดต `APP_VERSION_INFO` เป็น `v193` (Silent Rollout)
+  2. **[`Code.gs`](file:///d:/Project%20report/CorrectiveRequestApp/Code.gs):** เพิ่ม endpoint `?action=dedupe_wo_month` เฉพาะ Admin (มี `dryRun=1` ก่อนลบจริง)
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html) & [`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** อัปเดตเลขเวอร์ชัน fallback เป็น `v193`
+- **ผลการตรวจสอบ & ทำความสะอาด:**
+  - `vm.Script` 0 errors, VM Tests (anti-duplicate + dedupe safety) ผ่านครบ
+  - Deploy `@212` ทับทั้ง 2 ตัว และรัน `dryRun=1` → ลบจริง (`dryRun=0`) ลบแถว `OPEN` ที่ซ้ำออกเรียบร้อย (`DEC 2026` แถว 3 `TLM-TB-003` และ `NOV 2026` แถว 535 `TLM-TB-014`) โดยไม่แตะแถวปิดงานแล้ว และตรวจซ้ำเหลืออย่างละ 1 แถวถูกต้อง
 
 ### 2026-12-01 09:42 — เปลี่ยนหน้าต่างเตือน KPI ยังไม่บันทึกเป็น Custom Modal สวยงามแทน Browser Confirm (`v192` — Silent Rollout) — Deploy @211 (หลัก & รอง)
 - **คำขอผู้ใช้:**
