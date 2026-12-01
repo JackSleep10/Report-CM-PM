@@ -44,7 +44,8 @@ function doGet(e) {
     const m = e.parameter.month ? parseInt(e.parameter.month, 10) : 11;
     const y = e.parameter.year ? parseInt(e.parameter.year, 10) : 2026;
     const emp = e.parameter.empId || '';
-    const res = getWoSheetMonthlyPmSummary(m, y, emp);
+    const lookback = e.parameter.lookback || '3m';
+    const res = getWoSheetMonthlyPmSummary(m, y, emp, lookback);
     return ContentService.createTextOutput(JSON.stringify(res, null, 2))
       .setMimeType(ContentService.MimeType.JSON);
   }

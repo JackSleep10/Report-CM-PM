@@ -9830,6 +9830,33 @@ function canCurrentUserAccessPmSummary() {
  const r = currentUser.role.toString().trim().toLowerCase();
  return r === 'admin' || r === 'supervisor' || r === 'manager';
 }
+function isCurrentUserAdminOrSup() {
+ if (!currentUser || !currentUser.role) return false;
+ const r = currentUser.role.toString().trim().toLowerCase();
+ return r === 'admin' || r === 'supervisor';
+}
+function canShowPmWeeklyKpiData(data) {
+ return !!(data && data.canViewKpi && isCurrentUserAdminOrSup());
+}
+function buildPmWeeklyItemChipHtml(it, showKpi, includeOpenDate) {
+ const isUs = it.woStatus === 'U/S';
+ let html = '<span class="pm-weekly-item-chip' + (isUs ? ' is-us' : '') + '">' +
+  '<b>' + escapeHtml(it.eqCode) + '</b> ' +
+  '<span class="chip-lvl">' + escapeHtml(it.checkLevel) + '</span>' +
+  (it.woNo ? ' <span class="chip-wo">W/O ' + escapeHtml(it.woNo) + '</span>' : '');
+ if (includeOpenDate && it.openDate) {
+  html += ' <span class="chip-date">(' + escapeHtml(it.openDate) + ')</span>';
+ }
+ if (isUs) {
+  html += ' <span class="pm-weekly-badge-us">U/S</span>';
+ }
+ if (showKpi && it.kpiExempt && !isUs) {
+  const noteTxt = it.kpiExemptNote ? (': ' + it.kpiExemptNote) : '';
+  html += ' <span class="pm-weekly-badge-exempt">ยกเว้น KPI' + escapeHtml(noteTxt) + '</span>';
+ }
+ html += '</span>';
+ return html;
+}
 function updatePmMondayReminderBanner() {
  const banner = document.getElementById('pmMondayReminderBanner');
  if (!banner) return;
@@ -9890,21 +9917,25 @@ function closePmWeeklySummaryModal() {
  const modal = document.getElementById('pmWeeklySummaryModal');
  if (modal) modal.style.display = 'none';
 }
-function loadPmWeeklySummaryData() {
+ function loadPmWeeklySummaryData() {
  if (!canCurrentUserAccessPmSummary()) {
   showToast('ปฏิเสธสิทธิ์: เฉพาะ Admin, Supervisor และ Manager เท่านั้น', 'error');
   return;
  }
  const mSel = document.getElementById('pmWeeklyMonthSelect');
  const ySel = document.getElementById('pmWeeklyYearSelect');
+ const lbSel = document.getElementById('pmWeeklyLookbackSelect');
  const now = new Date();
  const monthNum = mSel ? parseInt(mSel.value, 10) : (now.getMonth() + 1);
  const yearNum = ySel ? parseInt(ySel.value, 10) : now.getFullYear();
+ const lookbackMode = (lbSel && lbSel.value === 'all') ? 'all' : '3m';
  const loadingBox = document.getElementById('pmWeeklyLoadingBox');
  const emptyBox = document.getElementById('pmWeeklyEmptyBox');
  const mainContent = document.getElementById('pmWeeklyMainContent');
  const tabBadge = document.getElementById('pmWeeklyTabNameBadge');
  const genAtEl = document.getElementById('pmWeeklyGeneratedAtText');
+ const jumpKpiBtn = document.getElementById('btnPmWeeklyJumpToKpi');
+ if (jumpKpiBtn) jumpKpiBtn.style.display = 'none';
  if (loadingBox) loadingBox.style.display = 'block';
  if (emptyBox) emptyBox.style.display = 'none';
  if (mainContent) mainContent.style.display = 'none';
@@ -9923,6 +9954,9 @@ function loadPmWeeklySummaryData() {
     return;
    }
    currentPmWeeklySummaryData = res;
+   if (jumpKpiBtn) {
+    jumpKpiBtn.style.display = canShowPmWeeklyKpiData(res) ? 'inline-flex' : 'none';
+   }
    const sheetLink = document.getElementById('pmWeeklySheetLink');
    if (sheetLink && res.sheetUrl) {
     sheetLink.href = res.sheetUrl;
@@ -9933,13 +9967,15 @@ function loadPmWeeklySummaryData() {
    if (genAtEl) {
     genAtEl.textContent = 'อัปเดตล่าสุด: ' + (res.generatedAt || '-');
    }
-   if (!res.tabFound || !res.totalPm) {
+   const hasCurrPm = !!(res.tabFound && res.totalPm > 0);
+   const hasCarryOver = (res.carryOverTotalUnfinished || 0) > 0;
+   if (!hasCurrPm && !hasCarryOver) {
     if (emptyBox) emptyBox.style.display = 'block';
     const empTxt = document.getElementById('pmWeeklyEmptyText');
     if (empTxt) {
      empTxt.textContent = !res.tabFound
       ? ('ยังไม่มีแท็บ "' + (res.tabName || '') + '" ในไฟล์ Google Sheet บันทึกการเปิด W/O')
-      : ('ไม่พบรายการแผน PM ในแท็บ "' + (res.tabName || '') + '"');
+      : ('ไม่พบรายการแผน PM ในแท็บ "' + (res.tabName || '') + '" และไม่พบงาน PM ค้างจากเดือนก่อน');
     }
     return;
    }
@@ -9953,15 +9989,23 @@ function loadPmWeeklySummaryData() {
    if (empTxt) empTxt.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + (err ? (err.message || err) : '');
    showToast('เกิดข้อผิดพลาดในการดึงข้อมูล: ' + (err ? (err.message || err) : ''), 'error');
   })
-  .getWoSheetMonthlyPmSummary(monthNum, yearNum, empId);
+  .getWoSheetMonthlyPmSummary(monthNum, yearNum, empId, lookbackMode);
 }
 function renderPmWeeklySummaryContent() {
  const data = currentPmWeeklySummaryData;
  if (!data) return;
+ const showKpi = canShowPmWeeklyKpiData(data);
  const showAllTowableEl = document.getElementById('pmWeeklyShowTowableAll');
  const showAllTowable = !!(showAllTowableEl && showAllTowableEl.checked);
+ const showCarryOverEl = document.getElementById('pmWeeklyShowCarryOver');
+ const showCarryOver = showCarryOverEl ? !!showCarryOverEl.checked : true;
  const printChk = document.getElementById('pmWeeklyPrintIncludeTowable');
  if (printChk) printChk.checked = showAllTowable;
+ const printCoChk = document.getElementById('pmWeeklyPrintIncludeCarryOver');
+ if (printCoChk) printCoChk.checked = showCarryOver;
+ const jumpKpiBtn = document.getElementById('btnPmWeeklyJumpToKpi');
+ if (jumpKpiBtn) jumpKpiBtn.style.display = showKpi ? 'inline-flex' : 'none';
+
  const setText = function(id, v) {
   const el = document.getElementById(id);
   if (el) el.textContent = v;
@@ -9971,81 +10015,187 @@ function renderPmWeeklySummaryContent() {
  setText('pmSumDoneCount', data.completedPm || 0);
  setText('pmSumDoneSub', 'รถหลัก ' + (data.motorizedCompleted || 0) + ' | อุปกรณ์พ่วง ' + (data.towableCompleted || 0));
  setText('pmSumOpenCount', data.openPm || 0);
- setText('pmSumOpenSub', 'รถหลัก ' + (data.motorizedOpen || 0) + ' | อุปกรณ์พ่วง ' + (data.towableOpen || 0));
+ const usPart = (data.usPm || 0) > 0 ? (' | U/S ' + data.usPm + ' คัน') : '';
+ setText('pmSumOpenSub', 'รถหลัก ' + (data.motorizedOpen || 0) + ' | อุปกรณ์พ่วง ' + (data.towableOpen || 0) + usPart);
  setText('pmSumProgressPct', (data.progressPct || 0) + '%');
- setText('pmWeeklyOpenBadge', 'OPEN ' + (data.openPm || 0) + ' คัน');
+ const badgeTotalUnfinished = data.openPm || 0;
+ setText('pmWeeklyOpenBadge', 'OPEN ' + badgeTotalUnfinished + ' คัน' + ((data.usPm || 0) > 0 ? (' • U/S ' + data.usPm) : ''));
  const pBar = document.getElementById('pmSumProgressBar');
  if (pBar) pBar.style.width = Math.min(100, Math.max(0, data.progressPct || 0)) + '%';
- const container = document.getElementById('pmWeeklyGroupsContainer');
- if (container) {
-  let html = '';
-  html += '<table class="pm-weekly-sum-table"><thead><tr>' +
-   '<th>ประเภทอุปกรณ์ (GSE Type)</th>' +
-   '<th style="text-align:center; width:62px;">แผน</th>' +
-   '<th style="text-align:center; width:62px;">เสร็จ</th>' +
-   '<th style="text-align:center; width:68px;">OPEN</th>' +
-   '<th style="text-align:center; width:65px;">%</th>' +
-   '</tr></thead><tbody>';
-  const renderGroupRows = function(groups, sectionTitle, badgeColor, isTowableSec) {
-   if (!groups || groups.length === 0) return '';
-   let secHtml = '<tr class="pm-weekly-sec-row"><td colspan="5">' +
-    '<span style="color:' + badgeColor + '; font-weight:800;">' + escapeHtml(sectionTitle) + '</span></td></tr>';
-   groups.forEach(function(g) {
-    const hasOpen = g.open > 0;
-    secHtml += '<tr style="background:' + (hasOpen ? '#FFFFFF' : '#F0FDF4') + ';">' +
-     '<td><strong>' + escapeHtml(g.groupLabel) + '</strong></td>' +
-     '<td style="text-align:center; font-weight:600;">' + g.total + '</td>' +
-     '<td style="text-align:center; color:#15803D; font-weight:700;">' + g.completed + '</td>' +
-     '<td style="text-align:center;">' +
-      (hasOpen
-       ? '<span class="pm-weekly-badge-open">' + g.open + '</span>'
-       : '<span class="pm-weekly-badge-done">0 ✅</span>') +
-     '</td>' +
-     '<td style="text-align:center; font-size:0.8rem; color:#475569; font-weight:600;">' + g.progressPct + '%</td>' +
-     '</tr>';
-    if (hasOpen) {
-     if (!isTowableSec || showAllTowable) {
-      let chips = '';
-      g.openItems.forEach(function(it) {
-       chips += '<span class="pm-weekly-item-chip">' +
-        '<b>' + escapeHtml(it.eqCode) + '</b> ' +
-        '<span class="chip-lvl">' + escapeHtml(it.checkLevel) + '</span>' +
-        (it.woNo ? ' <span class="chip-wo">W/O ' + escapeHtml(it.woNo) + '</span>' : '') +
-       '</span>';
-      });
-      secHtml += '<tr><td colspan="5" style="padding:6px 10px 10px 16px; background:#FFFBEB; border-bottom:1px solid #FDE68A;">' +
-       '<div style="display:flex; flex-wrap:wrap; gap:5px;">' + chips + '</div>' +
-      '</td></tr>';
+
+ const kpiSubEl = document.getElementById('pmSumKpiSub');
+ if (kpiSubEl) {
+  if (showKpi && data.kpiPm && data.totalPm > 0) {
+   const kp = data.kpiPm;
+   kpiSubEl.innerHTML = 'KPI PM: <strong style="color:' + (kp.pass ? '#15803D' : '#B91C1C') + ';">' + kp.kpiPct.toFixed(2) + '%</strong> ' +
+    (kp.pass ? '<span style="color:#15803D;">(ผ่าน ≥80%)</span>' : ('<span style="color:#B91C1C;">(ปิดอีก ' + kp.neededToReach80 + ' คันถึง 80%)</span>'));
+   kpiSubEl.style.display = 'block';
+  } else {
+   kpiSubEl.style.display = 'none';
+  }
+ }
+
+ const coBox = document.getElementById('pmWeeklyCarryOverBox');
+ if (coBox) {
+  const coMonths = data.carryOverMonths || [];
+  if (!showCarryOver || coMonths.length === 0) {
+   coBox.style.display = 'none';
+   coBox.innerHTML = '';
+  } else {
+   let coHtml = '<div class="pm-carryover-header">' +
+    '<div class="pm-carryover-title"><i class="fas fa-history"></i> งาน PM ค้างจากเดือนก่อนหน้า ' +
+     '(รวม OPEN ' + (data.carryOverTotalOpen || 0) + ' คัน' +
+     ((data.carryOverTotalUs || 0) > 0 ? (' | U/S ' + data.carryOverTotalUs + ' คัน') : '') +
+     ' — <u>ไม่นับรวมในยอดเดือนนี้</u>)</div>' +
+    (data.hasOlderTabs && data.lookbackMode !== 'all'
+     ? '<span class="u-text-sm" style="color:#9A3412;">แสดงย้อนหลัง 3 เดือน (ปรับเป็น "ทั้งหมด" ได้ด้านบน)</span>'
+     : '') +
+   '</div>';
+
+   coMonths.forEach(function(cm) {
+    coHtml += '<div class="pm-carryover-month-card">';
+    coHtml += '<div class="pm-carryover-month-hdr">';
+    coHtml += '<div class="u-flex-wrap u-gap-8" style="align-items:center;">' +
+     '<strong>⚠️ PM ที่ค้างจากเดือน ' + escapeHtml((cm.monthTh || '') + ' ' + cm.year + ' (' + (cm.monthEn || '') + ' ' + cm.year + ')') + '</strong>' +
+     '<span class="pm-weekly-badge-open">OPEN ' + (cm.openPm || 0) + ' คัน</span>' +
+     ((cm.usPm || 0) > 0 ? ('<span class="pm-weekly-badge-us">U/S ' + cm.usPm + ' คัน</span>') : '') +
+     '</div>';
+    coHtml += '<div class="u-flex-wrap u-gap-8" style="align-items:center;">';
+    if (showKpi && cm.kpiPm && cm.totalPm > 0) {
+     const ckp = cm.kpiPm;
+     coHtml += '<span class="pm-weekly-kpi-pill ' + (ckp.pass ? 'pass' : 'fail') + '">KPI PM: ' + ckp.kpiPct.toFixed(2) + '% ' +
+      (ckp.pass ? '(ผ่าน ≥80%)' : ('(ปิดอีก ' + ckp.neededToReach80 + ' คันถึง 80%)')) + '</span>';
+    }
+    if (showKpi) {
+     coHtml += '<button type="button" class="btn btn-xs btn-outline" onclick="jumpFromPmWeeklyToKpi(' + cm.month + ', ' + cm.year + ')" style="background:#FFFFFF;">' +
+      '<i class="fas fa-chart-line"></i> ดู KPI ' + escapeHtml(cm.monthEn || '') + '</button>';
+    }
+    coHtml += '</div></div>';
+
+    coHtml += '<div class="pm-carryover-month-body">';
+    (cm.motorizedGroups || []).forEach(function(g) {
+     coHtml += '<div class="pm-carryover-group-block">' +
+      '<div class="pm-carryover-group-lbl">🚜 ' + escapeHtml(g.groupLabel) + ' (OPEN ' + g.open + ((g.us || 0) > 0 ? (' | U/S ' + g.us) : '') + ')</div>' +
+      '<div style="display:flex; flex-wrap:wrap; gap:5px;">' +
+      (g.openItems || []).map(function(it) { return buildPmWeeklyItemChipHtml(it, showKpi, true); }).join('') +
+      '</div></div>';
+    });
+    (cm.towableGroups || []).forEach(function(g) {
+     coHtml += '<div class="pm-carryover-group-block">' +
+      '<div class="pm-carryover-group-lbl">🛞 ' + escapeHtml(g.groupLabel) + ' (OPEN ' + g.open + ((g.us || 0) > 0 ? (' | U/S ' + g.us) : '') + ')</div>';
+     if (showAllTowable) {
+      coHtml += '<div style="display:flex; flex-wrap:wrap; gap:5px;">' +
+       (g.openItems || []).map(function(it) { return buildPmWeeklyItemChipHtml(it, showKpi, true); }).join('') +
+       '</div>';
      } else {
-      const shortCodes = g.openItems.map(function(it) { return it.eqShortNo; });
+      const shortCodes = (g.openItems || []).map(function(it) { return it.eqShortNo + (it.openDate ? (' (' + it.openDate + ')') : ''); });
       let previewText = '';
       if (shortCodes.length <= 30) {
        previewText = shortCodes.join(', ');
       } else {
-       const woList = g.openItems.map(function(it) { return it.woNo; }).filter(Boolean);
+       const woList = (g.openItems || []).map(function(it) { return it.woNo; }).filter(Boolean);
        const woRange = woList.length > 0 ? ('W/O: ' + woList[0] + ' – ' + woList[woList.length - 1]) : '';
-       previewText = 'ค้างจำนวน ' + shortCodes.length + ' คัน ' + (woRange ? '(' + woRange + ') ' : '') + '— ติ๊กช่อง "แสดงรหัส & W/O อุปกรณ์พ่วงทั้งหมด" ด้านบนเพื่อกางรายคัน';
+       previewText = 'ค้างจำนวน ' + shortCodes.length + ' คัน ' + (woRange ? '(' + woRange + ') ' : '') + '— ติ๊กช่องอุปกรณ์พ่วงด้านบนเพื่อกางรายคัน';
       }
-      secHtml += '<tr><td colspan="5" style="padding:5px 10px 8px 16px; background:#F8FAFC; font-size:0.8rem; color:#475569;">' +
-       '<i class="fas fa-info-circle" style="color:#D97706;"></i> ' + escapeHtml(previewText) +
-      '</td></tr>';
+      coHtml += '<div style="font-size:0.8rem; color:#475569; padding:4px 8px; background:#F8FAFC; border-radius:6px;">' +
+       '<i class="fas fa-info-circle" style="color:#D97706;"></i> ' + escapeHtml(previewText) + '</div>';
      }
-    }
+     coHtml += '</div>';
+    });
+    coHtml += '</div></div>';
    });
-   return secHtml;
-  };
-  html += renderGroupRows(data.motorizedGroups, '🚜 หมวด 1: รถมีเครื่องยนต์ / อุปกรณ์หลัก (Motorized GSE)', '#B45309', false);
-  html += renderGroupRows(data.towableGroups, '🛞 หมวด 2: อุปกรณ์พ่วง / ไม่มีเครื่องยนต์ (Towable GSE)', '#0369A1', true);
-  html += '</tbody></table>';
-  container.innerHTML = html;
+   coBox.innerHTML = coHtml;
+   coBox.style.display = 'block';
+  }
+ }
+
+ const currEmptyNote = document.getElementById('pmWeeklyCurrentMonthEmptyNote');
+ const hasCurrPm = !!(data.tabFound && data.totalPm > 0);
+ if (currEmptyNote) {
+  if (!hasCurrPm) {
+   currEmptyNote.innerHTML = '<i class="fas fa-info-circle" style="color:#0284C7;"></i> เดือน <strong>' +
+    escapeHtml((data.monthTh || '') + ' ' + data.year) + '</strong> ยังไม่มีรายการแผน PM ในแท็บ <strong>' +
+    escapeHtml(data.tabName || '-') + '</strong> (แสดงเฉพาะงานค้างจากเดือนก่อนด้านบน)';
+   currEmptyNote.style.display = 'block';
+  } else {
+   currEmptyNote.style.display = 'none';
+  }
+ }
+
+ const container = document.getElementById('pmWeeklyGroupsContainer');
+ if (container) {
+  if (!hasCurrPm) {
+   container.innerHTML = '<div style="padding:16px; text-align:center; color:#64748B; font-size:0.86rem;">ยังไม่มีรายการแผน PM ประจำเดือน ' +
+    escapeHtml((data.monthEn || '') + ' ' + data.year) + '</div>';
+  } else {
+   let html = '';
+   html += '<table class="pm-weekly-sum-table"><thead><tr>' +
+    '<th>ประเภทอุปกรณ์ (GSE Type)</th>' +
+    '<th style="text-align:center; width:62px;">แผน</th>' +
+    '<th style="text-align:center; width:62px;">เสร็จ</th>' +
+    '<th style="text-align:center; width:82px;">OPEN</th>' +
+    '<th style="text-align:center; width:65px;">%</th>' +
+    '</tr></thead><tbody>';
+   const renderGroupRows = function(groups, sectionTitle, badgeColor, isTowableSec) {
+    if (!groups || groups.length === 0) return '';
+    let secHtml = '<tr class="pm-weekly-sec-row"><td colspan="5">' +
+     '<span style="color:' + badgeColor + '; font-weight:800;">' + escapeHtml(sectionTitle) + '</span></td></tr>';
+    groups.forEach(function(g) {
+     const hasOpen = (g.unfinished !== undefined ? g.unfinished : g.open) > 0;
+     secHtml += '<tr style="background:' + (hasOpen ? '#FFFFFF' : '#F0FDF4') + ';">' +
+      '<td><strong>' + escapeHtml(g.groupLabel) + '</strong></td>' +
+      '<td style="text-align:center; font-weight:600;">' + g.total + '</td>' +
+      '<td style="text-align:center; color:#15803D; font-weight:700;">' + g.completed + '</td>' +
+      '<td style="text-align:center;">' +
+       (hasOpen
+        ? ((g.open > 0 ? '<span class="pm-weekly-badge-open">' + g.open + '</span>' : '') +
+           ((g.us || 0) > 0 ? ' <span class="pm-weekly-badge-us">U/S ' + g.us + '</span>' : ''))
+        : '<span class="pm-weekly-badge-done">0 ✅</span>') +
+      '</td>' +
+      '<td style="text-align:center; font-size:0.8rem; color:#475569; font-weight:600;">' + g.progressPct + '%</td>' +
+      '</tr>';
+     if (hasOpen) {
+      if (!isTowableSec || showAllTowable) {
+       let chips = '';
+       g.openItems.forEach(function(it) {
+        chips += buildPmWeeklyItemChipHtml(it, showKpi, false);
+       });
+       secHtml += '<tr><td colspan="5" style="padding:6px 10px 10px 16px; background:#FFFBEB; border-bottom:1px solid #FDE68A;">' +
+        '<div style="display:flex; flex-wrap:wrap; gap:5px;">' + chips + '</div>' +
+       '</td></tr>';
+      } else {
+       const shortCodes = g.openItems.map(function(it) { return it.eqShortNo + (it.woStatus === 'U/S' ? '(U/S)' : ''); });
+       let previewText = '';
+       if (shortCodes.length <= 30) {
+        previewText = shortCodes.join(', ');
+       } else {
+        const woList = g.openItems.map(function(it) { return it.woNo; }).filter(Boolean);
+        const woRange = woList.length > 0 ? ('W/O: ' + woList[0] + ' – ' + woList[woList.length - 1]) : '';
+        previewText = 'ค้างจำนวน ' + shortCodes.length + ' คัน ' + (woRange ? '(' + woRange + ') ' : '') + '— ติ๊กช่อง "แสดงรหัส & W/O อุปกรณ์พ่วงทั้งหมด" ด้านบนเพื่อกางรายคัน';
+       }
+       secHtml += '<tr><td colspan="5" style="padding:5px 10px 8px 16px; background:#F8FAFC; font-size:0.8rem; color:#475569;">' +
+        '<i class="fas fa-info-circle" style="color:#D97706;"></i> ' + escapeHtml(previewText) +
+       '</td></tr>';
+      }
+     }
+    });
+    return secHtml;
+   };
+   html += renderGroupRows(data.motorizedGroups, '🚜 หมวด 1: รถมีเครื่องยนต์ / อุปกรณ์หลัก (Motorized GSE)', '#B45309', false);
+   html += renderGroupRows(data.towableGroups, '🛞 หมวด 2: อุปกรณ์พ่วง / ไม่มีเครื่องยนต์ (Towable GSE)', '#0369A1', true);
+   html += '</tbody></table>';
+   container.innerHTML = html;
+  }
  }
  const txtArea = document.getElementById('pmWeeklyLineTextOutput');
  if (txtArea) {
-  txtArea.value = buildPmWeeklyLineSummaryText(data, showAllTowable);
+  txtArea.value = buildPmWeeklyLineSummaryText(data, showAllTowable, showCarryOver);
  }
 }
-function buildPmWeeklyLineSummaryText(data, includeTowableDetails) {
+function buildPmWeeklyLineSummaryText(data, includeTowableDetails, includeCarryOver) {
  if (!data) return '';
+ const showKpi = canShowPmWeeklyKpiData(data);
+ const showCo = (includeCarryOver === undefined) ? true : !!includeCarryOver;
  const now = new Date();
  const dayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
  const dStr = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear();
@@ -10054,23 +10204,92 @@ function buildPmWeeklyLineSummaryText(data, includeTowableDetails) {
  lines.push('📅 ประจำเดือน: ' + (data.monthTh || '') + ' ' + data.year + ' (' + (data.monthEn || '') + ' ' + data.year + ')');
  lines.push('🕒 ข้อมูล ณ วัน' + dayNames[now.getDay()] + 'ที่ ' + dStr + ' (ดึงสดจากชีต W/O)');
  lines.push('━━━━━━━━━━━━━━━━━━━━');
- lines.push('📊 ภาพรวมทั้งเดือน: แผน ' + data.totalPm + ' คัน | เสร็จแล้ว ' + data.completedPm + ' คัน (' + data.progressPct + '%) | ค้าง OPEN ' + data.openPm + ' คัน');
+ if (data.tabFound && data.totalPm > 0) {
+  const usNote = (data.usPm || 0) > 0 ? (' | U/S ' + data.usPm + ' คัน') : '';
+  lines.push('📊 ภาพรวมเดือนนี้: แผน ' + data.totalPm + ' คัน | เสร็จ ' + data.completedPm + ' คัน (' + data.progressPct + '%) | ค้าง OPEN ' + data.openPm + ' คัน' + usNote);
+  if (showKpi && data.kpiPm) {
+   const kp = data.kpiPm;
+   lines.push('🎯 KPI PM เดือนนี้: ' + kp.kpiPct.toFixed(2) + '% (' + (kp.pass ? 'ผ่านเกณฑ์ ≥80%' : ('ต้องปิดอีก ' + kp.neededToReach80 + ' คันถึง 80%')) + ')');
+  }
+ } else {
+  lines.push('📊 ภาพรวมเดือนนี้ (' + (data.monthEn || '') + ' ' + data.year + '): ยังไม่มีรายการแผน PM ในแท็บ');
+ }
+
+ const formatItemTags = function(it) {
+  let tag = '';
+  if (it.woStatus === 'U/S') tag += ' [U/S]';
+  else if (showKpi && it.kpiExempt) tag += ' [ยกเว้น KPI' + (it.kpiExemptNote ? (': ' + it.kpiExemptNote) : '') + ']';
+  return tag;
+ };
+
+ const coMonths = (showCo && Array.isArray(data.carryOverMonths)) ? data.carryOverMonths : [];
+ if (coMonths.length > 0) {
+  lines.push('━━━━━━━━━━━━━━━━━━━━');
+  lines.push('⚠️ PM ค้างจากเดือนก่อนหน้า (รวม OPEN ' + (data.carryOverTotalOpen || 0) + ' คัน' +
+   ((data.carryOverTotalUs || 0) > 0 ? (' | U/S ' + data.carryOverTotalUs + ' คัน') : '') +
+   ' — ไม่นับรวมในยอดเดือนนี้)');
+  coMonths.forEach(function(cm) {
+   lines.push('');
+   let hdr = '📌 PM ที่ค้างจากเดือน ' + (cm.monthTh || '') + ' ' + cm.year + ' (' + (cm.monthEn || '') + ' ' + cm.year + ')' +
+    ' — OPEN ' + (cm.openPm || 0) + ' คัน' + ((cm.usPm || 0) > 0 ? (' | U/S ' + cm.usPm + ' คัน') : '');
+   if (showKpi && cm.kpiPm && cm.totalPm > 0) {
+    hdr += ' | KPI PM ' + cm.kpiPm.kpiPct.toFixed(2) + '%';
+   }
+   lines.push(hdr);
+   (cm.motorizedGroups || []).forEach(function(g) {
+    lines.push('  🚜 ' + g.groupLabel + ' (ค้าง ' + (g.unfinished || g.open) + ' คัน):');
+    (g.openItems || []).forEach(function(it) {
+     lines.push('    • ' + it.eqCode + ' (' + it.checkLevel + ')' +
+      (it.openDate ? (' | เปิด ' + it.openDate) : '') +
+      (it.woNo ? (' | W/O: ' + it.woNo) : '') +
+      formatItemTags(it));
+    });
+   });
+   (cm.towableGroups || []).forEach(function(g) {
+    lines.push('  🛞 ' + g.groupLabel + ': ค้าง ' + (g.unfinished || g.open) + ' คัน');
+    if (includeTowableDetails) {
+     (g.openItems || []).forEach(function(it) {
+      lines.push('     - ' + it.eqCode + ' (' + it.checkLevel + ')' +
+       (it.openDate ? (' | เปิด ' + it.openDate) : '') +
+       (it.woNo ? (' | W/O: ' + it.woNo) : '') +
+       formatItemTags(it));
+     });
+    } else {
+     const shortList = (g.openItems || []).map(function(it) {
+      return it.eqShortNo + (it.openDate ? (' ' + it.openDate) : '') + (it.woStatus === 'U/S' ? '[U/S]' : '');
+     });
+     if (shortList.length <= 20) {
+      lines.push('    [ค้าง: ' + shortList.join(', ') + ']');
+     } else {
+      const wos = (g.openItems || []).map(function(it) { return it.woNo; }).filter(Boolean);
+      lines.push('    [' + (wos.length > 0 ? ('W/O: ' + wos[0] + ' – ' + wos[wos.length - 1] + ' | ') : '') + 'กางดูรายคันในเว็บ]');
+     }
+    }
+   });
+  });
+ }
+
  lines.push('━━━━━━━━━━━━━━━━━━━━');
- if (data.openPm === 0) {
-  lines.push('✅ เยี่ยมมาก! งาน PM ประจำเดือน ' + (data.monthEn || '') + ' ' + data.year + ' ดำเนินการครบทั้งหมดแล้ว (ไม่มีรายการ OPEN ค้าง)');
+ if (!data.tabFound || !data.totalPm) {
   return lines.join('\n');
  }
- lines.push('🚜 1. รถมีเครื่องยนต์ / อุปกรณ์หลัก (ค้าง OPEN ' + data.motorizedOpen + ' / ' + data.motorizedTotal + ' คัน)');
+ const currUnfinished = (data.unfinishedPm !== undefined) ? data.unfinishedPm : data.openPm;
+ if (currUnfinished === 0) {
+  lines.push('✅ เยี่ยมมาก! งาน PM ประจำเดือน ' + (data.monthEn || '') + ' ' + data.year + ' ดำเนินการครบทั้งหมดแล้ว (ไม่มีรายการ OPEN/U/S ค้าง)');
+  return lines.join('\n');
+ }
+ lines.push('🚜 1. รถมีเครื่องยนต์ / อุปกรณ์หลัก (เดือนนี้ค้าง OPEN ' + data.motorizedOpen + ((data.motorizedUs || 0) > 0 ? (' | U/S ' + data.motorizedUs) : '') + ' / ' + data.motorizedTotal + ' คัน)');
  const doneMotList = [];
  (data.motorizedGroups || []).forEach(function(g) {
-  if (g.open === 0) {
+  const gUnfin = (g.unfinished !== undefined) ? g.unfinished : g.open;
+  if (gUnfin === 0) {
    doneMotList.push(g.groupCode + ' (' + g.total + '/' + g.total + ')');
    return;
   }
   lines.push('');
-  lines.push('🔹 ' + g.groupLabel + ' (ค้าง ' + g.open + '/' + g.total + ' คัน):');
+  lines.push('🔹 ' + g.groupLabel + ' (ค้าง ' + gUnfin + '/' + g.total + ' คัน):');
   g.openItems.forEach(function(it) {
-   lines.push('  • ' + it.eqCode + ' (' + it.checkLevel + ')' + (it.woNo ? ' | W/O: ' + it.woNo : ''));
+   lines.push('  • ' + it.eqCode + ' (' + it.checkLevel + ')' + (it.woNo ? ' | W/O: ' + it.woNo : '') + formatItemTags(it));
   });
  });
  if (doneMotList.length > 0) {
@@ -10080,19 +10299,20 @@ function buildPmWeeklyLineSummaryText(data, includeTowableDetails) {
  if (data.towableGroups && data.towableGroups.length > 0) {
   lines.push('');
   lines.push('━━━━━━━━━━━━━━━━━━━━');
-  lines.push('🛞 2. อุปกรณ์พ่วง / ไม่มีเครื่องยนต์ (ค้าง OPEN ' + data.towableOpen + ' / ' + data.towableTotal + ' คัน)');
+  lines.push('🛞 2. อุปกรณ์พ่วง / ไม่มีเครื่องยนต์ (เดือนนี้ค้าง OPEN ' + data.towableOpen + ((data.towableUs || 0) > 0 ? (' | U/S ' + data.towableUs) : '') + ' / ' + data.towableTotal + ' คัน)');
   data.towableGroups.forEach(function(g) {
-   if (g.open === 0) {
+   const gUnfin = (g.unfinished !== undefined) ? g.unfinished : g.open;
+   if (gUnfin === 0) {
     lines.push('  ✅ ' + g.groupCode + ': เสร็จครบแล้ว (' + g.total + '/' + g.total + ' คัน)');
     return;
    }
-   lines.push('  • ' + g.groupLabel + ': ค้าง ' + g.open + '/' + g.total + ' คัน (เสร็จแล้ว ' + g.completed + ')');
+   lines.push('  • ' + g.groupLabel + ': ค้าง ' + gUnfin + '/' + g.total + ' คัน (เสร็จแล้ว ' + g.completed + ')');
    if (includeTowableDetails) {
     g.openItems.forEach(function(it) {
-     lines.push('     - ' + it.eqCode + ' (' + it.checkLevel + ')' + (it.woNo ? ' | W/O: ' + it.woNo : ''));
+     lines.push('     - ' + it.eqCode + ' (' + it.checkLevel + ')' + (it.woNo ? ' | W/O: ' + it.woNo : '') + formatItemTags(it));
     });
    } else {
-    const shortList = g.openItems.map(function(it) { return it.eqShortNo; });
+    const shortList = g.openItems.map(function(it) { return it.eqShortNo + (it.woStatus === 'U/S' ? '(U/S)' : ''); });
     if (shortList.length <= 35) {
      lines.push('    [รหัสที่ค้าง: ' + shortList.join(', ') + ']');
     } else {
@@ -10164,6 +10384,11 @@ function openPmWeeklySummaryPrintPage() {
  if (modalChk && printChk) {
   printChk.checked = modalChk.checked;
  }
+ const modalCoChk = document.getElementById('pmWeeklyShowCarryOver');
+ const printCoChk = document.getElementById('pmWeeklyPrintIncludeCarryOver');
+ if (modalCoChk && printCoChk) {
+  printCoChk.checked = modalCoChk.checked;
+ }
  renderPmWeeklySummaryPrintSheet();
  closePmWeeklySummaryModal();
  showPage('pmWeeklySummaryPrintPage');
@@ -10180,6 +10405,12 @@ function syncPmWeeklyTowableToggleFromPrint(checked) {
  renderPmWeeklySummaryContent();
  renderPmWeeklySummaryPrintSheet();
 }
+function syncPmWeeklyCarryOverToggleFromPrint(checked) {
+ const modalCoChk = document.getElementById('pmWeeklyShowCarryOver');
+ if (modalCoChk) modalCoChk.checked = !!checked;
+ renderPmWeeklySummaryContent();
+ renderPmWeeklySummaryPrintSheet();
+}
 function triggerPmWeeklyPrintA4() {
  window.print();
 }
@@ -10187,9 +10418,23 @@ function renderPmWeeklySummaryPrintSheet() {
  const area = document.getElementById('pmWeeklyPrintContentArea');
  const data = currentPmWeeklySummaryData;
  if (!area || !data) return;
+ const showKpi = canShowPmWeeklyKpiData(data);
  const printChk = document.getElementById('pmWeeklyPrintIncludeTowable');
  const includeTowable = !!(printChk && printChk.checked);
+ const printCoChk = document.getElementById('pmWeeklyPrintIncludeCarryOver');
+ const includeCarryOver = printCoChk ? !!printCoChk.checked : true;
  const userName = currentUser ? (currentUser.fullName + ' (' + currentUser.employeeId + ')') : '-';
+ const hasCurrPm = !!(data.tabFound && data.totalPm > 0);
+ const coMonths = (includeCarryOver && Array.isArray(data.carryOverMonths)) ? data.carryOverMonths : [];
+
+ const buildPrintRemark = function(it) {
+  const parts = [];
+  if (it.woStatus === 'U/S') parts.push('[U/S]');
+  else if (showKpi && it.kpiExempt) parts.push('[ยกเว้น KPI' + (it.kpiExemptNote ? (': ' + it.kpiExemptNote) : '') + ']');
+  if (it.remark && (!showKpi || it.remark !== it.kpiExemptNote)) parts.push(it.remark);
+  return parts.join(' ');
+ };
+
  let html = '';
  html += '<div class="pm-wprint-header">' +
   '<div>' +
@@ -10202,12 +10447,93 @@ function renderPmWeeklySummaryPrintSheet() {
    '<div>ผู้จัดทำ: <strong>' + escapeHtml(userName) + '</strong></div>' +
   '</div>' +
  '</div>';
+
+ const currUsTxt = (data.usPm || 0) > 0 ? (' (U/S ' + data.usPm + ')') : '';
+ const kpiCardHtml = (showKpi && data.kpiPm && hasCurrPm)
+  ? (' | KPI: ' + data.kpiPm.kpiPct.toFixed(2) + '%')
+  : '';
  html += '<div class="pm-wprint-kpi-row">' +
   '<div class="pm-wprint-kpi"><span>แผน PM ทั้งเดือน</span><strong>' + data.totalPm + ' คัน</strong></div>' +
-  '<div class="pm-wprint-kpi"><span>เสร็จแล้ว (COMPLETE/CLOSED)</span><strong style="color:#15803D;">' + data.completedPm + ' คัน (' + data.progressPct + '%)</strong></div>' +
-  '<div class="pm-wprint-kpi"><span>ค้างดำเนินการ (OPEN)</span><strong style="color:#B91C1C;">' + data.openPm + ' คัน</strong></div>' +
+  '<div class="pm-wprint-kpi"><span>เสร็จแล้ว (COMPLETE/CLOSED)</span><strong style="color:#15803D;">' + data.completedPm + ' คัน (' + data.progressPct + '%' + kpiCardHtml + ')</strong></div>' +
+  '<div class="pm-wprint-kpi"><span>ค้างดำเนินการ (OPEN)</span><strong style="color:#B91C1C;">' + data.openPm + ' คัน' + escapeHtml(currUsTxt) + '</strong></div>' +
   '<div class="pm-wprint-kpi"><span>แบ่งเป็น: รถหลัก / อุปกรณ์พ่วง</span><strong>' + data.motorizedOpen + ' / ' + data.towableOpen + ' คัน</strong></div>' +
  '</div>';
+
+ if (coMonths.length > 0) {
+  html += '<div class="pm-wprint-carryover-title">⚠️ งาน PM ค้างจากเดือนก่อนหน้า (รวม OPEN ' + (data.carryOverTotalOpen || 0) + ' คัน' +
+   ((data.carryOverTotalUs || 0) > 0 ? (' | U/S ' + data.carryOverTotalUs + ' คัน') : '') +
+   ' — ไม่นับรวมในแผนเดือนนี้)</div>';
+
+  const coMotRows = [];
+  coMonths.forEach(function(cm) {
+   (cm.motorizedGroups || []).forEach(function(g) {
+    (g.openItems || []).forEach(function(it) {
+     coMotRows.push({ monthEn: cm.monthEn, year: cm.year, item: it });
+    });
+   });
+   if (includeTowable) {
+    (cm.towableGroups || []).forEach(function(g) {
+     (g.openItems || []).forEach(function(it) {
+      coMotRows.push({ monthEn: cm.monthEn, year: cm.year, item: it });
+     });
+    });
+   }
+  });
+
+  if (coMotRows.length > 0) {
+   html += '<table class="pm-wprint-table" style="margin-bottom:8px;"><thead><tr>' +
+    '<th style="width:4%; text-align:center;">No.</th>' +
+    '<th style="width:14%;">เดือนเดิม / เปิด</th>' +
+    '<th style="width:14%;">รหัสอุปกรณ์</th>' +
+    '<th style="width:20%;">ชื่ออุปกรณ์</th>' +
+    '<th style="width:9%; text-align:center;">Check</th>' +
+    '<th style="width:11%; text-align:center;">W/O No.</th>' +
+    '<th style="width:13%;">ช่างผู้รับผิดชอบ</th>' +
+    '<th style="width:15%;">สถานะ / หมายเหตุ</th>' +
+   '</tr></thead><tbody>';
+   coMotRows.forEach(function(entry, idx) {
+    const it = entry.item;
+    html += '<tr>' +
+     '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+     '<td style="font-size:8pt;"><strong>' + escapeHtml(entry.monthEn + ' ' + entry.year) + '</strong>' + (it.openDate ? ('<br>' + escapeHtml(it.openDate)) : '') + '</td>' +
+     '<td style="font-weight:700;">' + escapeHtml(it.eqCode) + '</td>' +
+     '<td style="font-size:8pt;">' + escapeHtml(it.equipmentName || '-') + '</td>' +
+     '<td style="text-align:center; font-weight:700;">' + escapeHtml(it.checkLevel || 'PM') + '</td>' +
+     '<td style="text-align:center; font-weight:700;">' + escapeHtml(it.woNo || '-') + '</td>' +
+     '<td></td>' +
+     '<td style="font-size:8pt;">' + escapeHtml(buildPrintRemark(it)) + '</td>' +
+    '</tr>';
+   });
+   html += '</tbody></table>';
+  }
+
+  if (!includeTowable) {
+   const towSummaries = [];
+   coMonths.forEach(function(cm) {
+    if ((cm.towableOpen || 0) + (cm.towableUs || 0) <= 0) return;
+    const grpParts = (cm.towableGroups || []).map(function(g) {
+     const shortList = (g.openItems || []).map(function(it) { return it.eqShortNo + (it.openDate ? (' ' + it.openDate) : ''); });
+     if (shortList.length <= 20) return g.groupCode + ' (' + shortList.join(', ') + ')';
+     return g.groupCode + ' ค้าง ' + (g.unfinished || g.open) + ' คัน';
+    });
+    const kpiBit = (showKpi && cm.kpiPm && cm.totalPm > 0) ? (' [KPI ' + cm.kpiPm.kpiPct.toFixed(2) + '%]') : '';
+    towSummaries.push('<div><strong>• ค้างจาก ' + escapeHtml(cm.monthEn + ' ' + cm.year) + escapeHtml(kpiBit) + ':</strong> ' + escapeHtml(grpParts.join(' | ')) + '</div>');
+   });
+   if (towSummaries.length > 0) {
+    html += '<div style="border:1px solid #F59E0B; padding:6px 10px; font-size:8.2pt; line-height:1.45; background:#FFFDF7; margin-bottom:10px;">' +
+     '<div style="font-weight:700; color:#9A3412;">อุปกรณ์พ่วงค้างจากเดือนก่อน:</div>' + towSummaries.join('') +
+    '</div>';
+   }
+  }
+ }
+
+ if (!hasCurrPm) {
+  html += '<div style="padding:12px; border:1px solid #CBD5E1; text-align:center; color:#475569; margin-top:8px;">เดือน ' +
+   escapeHtml((data.monthTh || '') + ' ' + data.year) + ' ยังไม่มีรายการแผน PM ในแท็บ ' + escapeHtml(data.tabName || '-') + '</div>';
+  area.innerHTML = html;
+  return;
+ }
+
  html += '<div class="pm-wprint-section-title">1. ตารางสรุปความคืบหน้าแยกตามประเภทอุปกรณ์ (Summary by GSE Type)</div>';
  html += '<table class="pm-wprint-table"><thead><tr>' +
   '<th style="width:44%;">ประเภทอุปกรณ์ (GSE Type)</th>' +
@@ -10218,11 +10544,13 @@ function renderPmWeeklySummaryPrintSheet() {
  '</tr></thead><tbody>';
  const allGroups = [].concat(data.motorizedGroups || [], data.towableGroups || []);
  allGroups.forEach(function(g) {
+  const gUnfin = (g.unfinished !== undefined) ? g.unfinished : g.open;
   html += '<tr>' +
    '<td>' + escapeHtml(g.groupLabel) + '</td>' +
    '<td style="text-align:center;">' + g.total + '</td>' +
    '<td style="text-align:center; color:#15803D; font-weight:700;">' + g.completed + '</td>' +
-   '<td style="text-align:center; color:' + (g.open > 0 ? '#B91C1C' : '#15803D') + '; font-weight:700;">' + g.open + '</td>' +
+   '<td style="text-align:center; color:' + (gUnfin > 0 ? '#B91C1C' : '#15803D') + '; font-weight:700;">' +
+    g.open + ((g.us || 0) > 0 ? (' (U/S ' + g.us + ')') : '') + '</td>' +
    '<td style="text-align:center;">' + g.progressPct + '%</td>' +
   '</tr>';
  });
@@ -10230,7 +10558,7 @@ function renderPmWeeklySummaryPrintSheet() {
   '<td>รวมทั้งหมด (' + escapeHtml(data.monthEn + ' ' + data.year) + ')</td>' +
   '<td style="text-align:center;">' + data.totalPm + '</td>' +
   '<td style="text-align:center; color:#15803D;">' + data.completedPm + '</td>' +
-  '<td style="text-align:center; color:#B91C1C;">' + data.openPm + '</td>' +
+  '<td style="text-align:center; color:#B91C1C;">' + data.openPm + ((data.usPm || 0) > 0 ? (' (U/S ' + data.usPm + ')') : '') + '</td>' +
   '<td style="text-align:center;">' + data.progressPct + '%</td>' +
  '</tr></tbody></table>';
  const detailItems = [];
@@ -10270,19 +10598,20 @@ function renderPmWeeklySummaryPrintSheet() {
     '<td style="text-align:center; font-weight:700;">' + escapeHtml(it.checkLevel || 'PM') + '</td>' +
     '<td style="text-align:center; font-weight:700;">' + escapeHtml(it.woNo || '-') + '</td>' +
     '<td></td>' +
-    '<td style="font-size:8pt;">' + escapeHtml(it.remark || '') + '</td>' +
+    '<td style="font-size:8pt;">' + escapeHtml(buildPrintRemark(it)) + '</td>' +
    '</tr>';
   });
   html += '</tbody></table>';
  }
- if (!includeTowable && data.towableOpen > 0) {
-  html += '<div class="pm-wprint-section-title" style="margin-top:10px;">3. สรุปรายการอุปกรณ์พ่วง / ไม่มีเครื่องยนต์ที่ยัง OPEN (' + data.towableOpen + ' คัน)</div>';
+ if (!includeTowable && ((data.towableOpen || 0) + (data.towableUs || 0)) > 0) {
+  html += '<div class="pm-wprint-section-title" style="margin-top:10px;">3. สรุปรายการอุปกรณ์พ่วง / ไม่มีเครื่องยนต์ที่ยัง OPEN (' + data.towableOpen + ' คัน' + ((data.towableUs || 0) > 0 ? (' / U/S ' + data.towableUs) : '') + ')</div>';
   html += '<div style="border:1px solid #94A3B8; padding:8px 10px; font-size:8.5pt; line-height:1.5; background:#FAFAFA;">';
   (data.towableGroups || []).forEach(function(g) {
-   if (g.open <= 0) return;
-   const shortList = g.openItems.map(function(it) { return it.eqShortNo; });
+   const gUnfin = (g.unfinished !== undefined) ? g.unfinished : g.open;
+   if (gUnfin <= 0) return;
+   const shortList = g.openItems.map(function(it) { return it.eqShortNo + (it.woStatus === 'U/S' ? '(U/S)' : ''); });
    const wos = g.openItems.map(function(it) { return it.woNo; }).filter(Boolean);
-   html += '<div><strong>• ' + escapeHtml(g.groupLabel) + ':</strong> ค้าง ' + g.open + ' / ' + g.total + ' คัน ';
+   html += '<div><strong>• ' + escapeHtml(g.groupLabel) + ':</strong> ค้าง ' + gUnfin + ' / ' + g.total + ' คัน ';
    if (shortList.length <= 35) {
     html += '(' + escapeHtml(shortList.join(', ')) + ')';
    } else if (wos.length > 0) {
@@ -10293,6 +10622,74 @@ function renderPmWeeklySummaryPrintSheet() {
   html += '</div>';
  }
  area.innerHTML = html;
+}
+function jumpFromPmWeeklyToKpi(optMonth, optYear) {
+ if (!isCurrentUserAdminOrSup()) {
+  showToast('เมนูสรุป KPI สงวนสิทธิ์เฉพาะ Supervisor และ Admin เท่านั้น', 'warning');
+  return;
+ }
+ const mSel = document.getElementById('pmWeeklyMonthSelect');
+ const ySel = document.getElementById('pmWeeklyYearSelect');
+ const now = new Date();
+ let tMonth = parseInt(optMonth, 10);
+ if (isNaN(tMonth) || tMonth < 1 || tMonth > 12) {
+  tMonth = mSel ? parseInt(mSel.value, 10) : (now.getMonth() + 1);
+ }
+ let tYear = parseInt(optYear, 10);
+ if (isNaN(tYear) || tYear < 2020) {
+  tYear = ySel ? parseInt(ySel.value, 10) : now.getFullYear();
+ }
+ closePmWeeklySummaryModal();
+ const targetKey = tYear + '-' + String(tMonth).padStart(2, '0');
+ const applyJump = function() {
+  if (!_kpiState.initialized) initKpiSelectors();
+  _kpiState.month = tMonth;
+  _kpiState.year = tYear;
+  const km = document.getElementById('kpiMonthSelect');
+  const ky = document.getElementById('kpiYearSelect');
+  if (km) km.value = String(tMonth);
+  if (ky) ky.value = String(tYear);
+  if (currentDashboardTab !== 'kpi') {
+   switchDashboardTab('kpi');
+  } else {
+   loadMonthlyKpiData(true);
+  }
+ };
+ if (typeof _kpiState !== 'undefined' && _kpiState.dirty && _kpiState.loadedMonthKey !== targetKey) {
+  openAppConfirmModal(
+   'ยังไม่ได้บันทึกผลคัดกรอง KPI',
+   'คุณมีการคัดกรอง KPI ของเดือนเดิมที่ยังไม่ได้บันทึก\nหากเปลี่ยนไปดู KPI เดือน ' + tMonth + '/' + tYear + ' การแก้ไขที่ยังไม่บันทึกจะหายไป',
+   function() {
+    setKpiDirty(false);
+    applyJump();
+   },
+   true,
+   null,
+   'เปลี่ยนเดือนโดยไม่บันทึก',
+   'กลับไปบันทึกก่อน'
+  );
+  return;
+ }
+ applyJump();
+}
+function openPmWeeklyFromKpi() {
+ if (!isCurrentUserAdminOrSup()) {
+  openPmWeeklySummaryModal();
+  return;
+ }
+ if (typeof _kpiState !== 'undefined' && _kpiState.dirty) {
+  showToast('แจ้งเตือน: มีการแก้ไข KPI ที่ยังไม่กดบันทึก ข้อมูลในสรุปรายสัปดาห์จะดึงเฉพาะค่าที่บันทึกแล้ว', 'info');
+ }
+ const m = (typeof _kpiState !== 'undefined' && _kpiState.month) ? _kpiState.month : null;
+ const y = (typeof _kpiState !== 'undefined' && _kpiState.year) ? _kpiState.year : null;
+ openPmWeeklySummaryModal(m, y);
+}
+function jumpKpiToCarryOverMonth(m, y) {
+ const km = document.getElementById('kpiMonthSelect');
+ const ky = document.getElementById('kpiYearSelect');
+ if (km) km.value = String(m);
+ if (ky) ky.value = String(y);
+ onKpiMonthYearChange(false);
 }
 function isUserInVersionTargetRoles(info) {
  if (!info || !Array.isArray(info.targetRoles) || info.targetRoles.length === 0) return true;
@@ -10628,12 +11025,13 @@ function loadMonthlyKpiData(forceExplicit) {
   .getMonthlyKpiReport(targetM, targetY, currentUser.employeeId);
 }
 
-function renderKpiReport() {
+ function renderKpiReport() {
  const res = _kpiState.report;
  if (!res) return;
  const emptyBox = document.getElementById('kpiEmptyState');
  const contentWrap = document.getElementById('kpiContentWrap');
  const warnBox = document.getElementById('kpiWarningBanner');
+ const coBanner = document.getElementById('kpiCarryOverPmBanner');
  const sheetLink = document.getElementById('kpiWoSheetLink');
  const savedInfo = document.getElementById('kpiLastSavedInfo');
 
@@ -10648,6 +11046,7 @@ function renderKpiReport() {
 
  if (!res.tabFound) {
   if (contentWrap) contentWrap.style.display = 'none';
+  if (coBanner) coBanner.style.display = 'none';
   if (emptyBox) emptyBox.style.display = 'block';
   const et = document.getElementById('kpiEmptyTitle');
   const ed = document.getElementById('kpiEmptyDesc');
@@ -10683,6 +11082,26 @@ function renderKpiReport() {
    warnBox.style.display = 'block';
   } else {
    warnBox.style.display = 'none';
+  }
+ }
+
+ // แจ้งเตือนงาน PM ค้างจากเดือนก่อนหน้า (คลิกสลับเดือนได้ทันที — ไม่นับรวมใน % KPI เดือนนี้)
+ if (coBanner) {
+  const coList = Array.isArray(res.carryOverPmAlert) ? res.carryOverPmAlert : [];
+  if (coList.length > 0) {
+   const pillsHtml = coList.map(function(item) {
+    const usBit = item.usCount > 0 ? (' + U/S ' + item.usCount) : '';
+    return '<button type="button" class="kpi-carryover-pill-btn" onclick="jumpKpiToCarryOverMonth(' + item.month + ', ' + item.year + ')">' +
+     escapeHtml((item.monthEn || '') + ' ' + item.year) + ': OPEN ' + item.openCount + usBit + ' คัน <i class="fas fa-arrow-right"></i>' +
+     '</button>';
+   }).join('');
+   coBanner.innerHTML = '<div><i class="fas fa-history"></i> <strong>พบงาน PM ค้างจากเดือนก่อน:</strong> ' +
+    '<span style="color:#7C2D12;">(แยกตามเดือน — <u>ไม่นับรวมใน % KPI เดือนนี้</u>)</span></div>' +
+    '<div class="kpi-carryover-pills">' + pillsHtml + '</div>';
+   coBanner.style.display = 'flex';
+  } else {
+   coBanner.style.display = 'none';
+   coBanner.innerHTML = '';
   }
  }
 
@@ -11113,6 +11532,7 @@ function saveKpiDecisionsToServer() {
    if (btn) btn.disabled = false;
    if (res && res.success) {
     setKpiDirty(false);
+    currentPmWeeklySummaryData = null;
     if (_kpiState.report) {
      _kpiState.report.savedDecisions = Object.assign({}, payload, {
       hasSaved: true,

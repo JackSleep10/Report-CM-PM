@@ -4136,6 +4136,122 @@ canvas.pm-print-page-bg,
     color: #0F172A !important;
     resize: vertical;
   }
+  .pm-weekly-badge-us {
+    display: inline-block;
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FCD34D;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.74rem;
+  }
+  .pm-weekly-badge-exempt {
+    display: inline-block;
+    background: #CCFBF1;
+    color: #0F766E;
+    border: 1px solid #5EEAD4;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.74rem;
+  }
+  .pm-weekly-item-chip.is-us {
+    border-color: #D97706;
+    background: #FFFDF7;
+  }
+  .pm-weekly-item-chip .chip-date {
+    color: #64748B;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  .pm-weekly-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+  }
+  .pm-weekly-kpi-pill.pass {
+    background: #DCFCE7;
+    color: #15803D;
+    border: 1px solid #86EFAC;
+  }
+  .pm-weekly-kpi-pill.fail {
+    background: #FEE2E2;
+    color: #B91C1C;
+    border: 1px solid #FCA5A5;
+  }
+  .pm-weekly-carryover-box {
+    background: #FFFBEB;
+    border: 2px solid #F59E0B;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .pm-carryover-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #FCD34D;
+  }
+  .pm-carryover-title {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #9A3412;
+  }
+  .pm-carryover-month-card {
+    background: #FFFFFF;
+    border: 1px solid #FDE68A;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .pm-carryover-month-card:last-child {
+    margin-bottom: 0;
+  }
+  .pm-carryover-month-hdr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #FEF3C7;
+    border-bottom: 1px solid #FDE68A;
+    font-size: 0.85rem;
+    color: #78350F;
+  }
+  .pm-carryover-month-body {
+    padding: 8px 12px 10px 12px;
+  }
+  .pm-carryover-group-block {
+    margin-bottom: 8px;
+  }
+  .pm-carryover-group-block:last-child {
+    margin-bottom: 0;
+  }
+  .pm-carryover-group-lbl {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 4px;
+  }
+  .pm-wprint-carryover-title {
+    font-size: 10pt;
+    font-weight: 800;
+    color: #9A3412;
+    background: #FFFBEB;
+    border-left: 4px solid #D97706;
+    padding: 4px 8px;
+    margin: 6px 0;
+  }
 
   /* Weekly PM Summary Print Sheet (A4 Natural Flow) */
   #pmWeeklySummaryPrintPage {
@@ -4967,6 +5083,42 @@ canvas.pm-print-page-bg,
     margin: 0 0 8px 0;
     font-size: 0.9rem;
     color: #0F172A;
+  }
+  .kpi-carryover-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    background: #FFF7ED;
+    border: 1.5px solid #FB923C;
+    color: #9A3412;
+    font-size: 0.84rem;
+  }
+  .kpi-carryover-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .kpi-carryover-pill-btn {
+    border: 1px solid #F97316;
+    background: #FFFFFF;
+    color: #C2410C;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s, color 0.15s;
+  }
+  .kpi-carryover-pill-btn:hover {
+    background: #EA580C;
+    color: #FFFFFF;
   }
   @media (max-width: 960px) {
     .kpi-hero-grid { grid-template-columns: 1fr; }

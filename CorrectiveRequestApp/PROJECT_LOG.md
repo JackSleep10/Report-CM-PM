@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @212 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v193`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @212 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v193`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @213 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v194`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @213 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v194`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -83,6 +83,12 @@
 
 ### 2.6 แผนอนาคต (ยังไม่ทำ)
 - ฟีเจอร์ที่ผู้ใช้ตอบว่า "ยังไม่ต้อง แต่เก็บเป็นแผน" (ข้อ 2 ในรอบ grill-me ล่าสุด)
+
+### 2.7 สรุปรายสัปดาห์ PM & การเชื่อมกับ KPI รายเดือน (`/learn`)
+- **ดึงงาน PM ค้างจากเดือนก่อนหน้า (Carry-Over):** หน้าสรุปรายสัปดาห์ PM (`getWoSheetMonthlyPmSummary`) ต้องดึงรายการ PM ที่ยังไม่เสร็จ (`OPEN` / `U/S`) จากแท็บเดือนก่อนหน้าขึ้นมาแสดงในกล่องด้านบน (แยกตามเดือนพร้อมวันที่เปิด `DD/MM/YYYY`) **โดยห้ามนำยอดค้างเดือนก่อนไปบวกลบในยอดแผน, % ความคืบหน้า หรือ % KPI ของเดือนที่เลือกดูเด็ดขาด**
+- **ค่าเริ่มต้นย้อนหลัง & สถานะ:** ตั้งค่าเริ่มต้นสแกนย้อนหลัง **3 เดือนล่าสุด** (`lookbackMode='3m'`) เพื่อไม่ให้โหลดช้าหรือเกินความยาว LINE และมีตัวเลือกให้ปรับดูทั้งหมด 12 เดือน (`all`); ใช้ตัวแปลงสถานะมาตรฐาน `normalizeWoKpiStatus_()` ตรงกับหน้า KPI 100% (แยก `U/S` และตัด `CANCEL`)
+- **สิทธิ์ของ Manager กับ KPI (ห้ามแสดง KPI ให้ Manager):** หน้าสรุป KPI รายเดือนสงวนสิทธิ์เฉพาะ **Admin และ Supervisor** เท่านั้น; หน้าสรุปรายสัปดาห์ PM ซึ่ง `Manager` เข้าดูได้ ต้องซ่อนปุ่มกระโดดไปหน้า KPI, `% KPI PM` และป้ายข้อยกเว้น `KPI_Decisions` ออกจาก `Manager` ทั้งบนเว็บ, ข้อความ LINE, ใบพิมพ์ A4 และข้อมูลที่ส่งออกจาก Server (`canViewKpi: false`, `kpiPm: null`)
+- **การเชื่อมกันระหว่าง 2 หน้า (Admin & Supervisor):** หน้าสรุปรายสัปดาห์ PM แสดง `% KPI PM` รายเดือน + ป้ายเหตุผลยกเว้นจาก `KPI_Decisions` + ปุ่มกดข้ามไปหน้า KPI; หน้า KPI รายเดือนแสดงแถบแจ้งเตือนงาน PM ค้างเดือนก่อน (คลิกสลับเดือนได้ พร้อมป้องกันข้อมูลที่ยังไม่บันทึกด้วย `openAppConfirmModal`) และมีปุ่มเปิดสรุปรายสัปดาห์/LINE/A4 ประจำเดือนนั้นทันที
 
 ---
 
@@ -154,10 +160,30 @@ git push -u origin main
 16. **เพิ่มรหัสอุปกรณ์ `TLM-LT-002`, `TLM-LT-003`, `TLM-LT-004` (`LIFT`) (`v189`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (รวมกรณีไม่ซ้ำซ้อนเมื่อมีอยู่ในชีต GSE MASTER), Deploy `@207` ทั้ง 2 ตัว และตรวจ `?action=debug_version` แล้ว — **รอผู้ใช้กด `Ctrl+F5` และทดสอบพิมพ์ค้นหา `TLM-LT` ในช่องใบแจ้งซ่อมจริง (รวมถึงยืนยันว่าในชีต GSE MASTER ต้นทางไม่ได้ตั้งสถานะ `INACTIVE` ทับ)**
 17. **แยกใบ PM ออกจากหน้าสถานะ GSE และเพิ่มคอลัมน์ "วันที่เสร็จ" ในตาราง PM (`v190`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Test (GSE Status isolation + PM table 12 คอลัมน์ + `colspan`), Deploy `@208` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` เพื่อตรวจหน้า "สถานะอุปกรณ์ GSE" (ไม่เห็นแถว JSON ของ PM) และคอลัมน์ "วันที่เสร็จ" บนหน้า PM ในเบราว์เซอร์ของตนเอง**
 18. **หน้า Navbar "สรุป KPI" รายเดือน (CM & PM) สำหรับ Supervisor & Admin (`v191` → ปรับ modal `v192` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`887/887`), Node VM Unit Tests (รวม `#appConfirmModal` ภาษาไทยแทน native `confirm()`), Deploy `@211` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดลองกดเปลี่ยนแท็บ/เปลี่ยนเดือนตอนยังไม่บันทึก และกดปุ่ม "บันทึกผลคัดกรอง" จริงระหว่างบัญชี Supervisor และ Admin**
+19. **หน้าสรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` Silent Rollout)**: ตรวจ Syntax, CSS Brace, Node VM Tests, Deploy `@213` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเปิดสรุป PM รายสัปดาห์เทียบกับหน้าพิมพ์ A4 จริง และการส่งเข้า LINE**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-01 14:30 — สรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` — Silent Rollout) — Deploy @213 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - หน้าสรุปรายสัปดาห์ PM ให้ดึงงาน PM ที่ยังค้าง (`OPEN` / `U/S`) จากเดือนก่อนๆ มาด้วยโดยระบุว่ามาจากเดือนไหนและวันที่เปิดเมื่อไหร่ (แยกจากยอดเดือนปัจจุบัน), ตั้งค่าเริ่มต้นย้อนหลัง 3 เดือน (มีตัวเลือกดูทั้งหมด 12 เดือน), เชื่อมกับหน้า KPI รายเดือน (เฉพาะ Admin/Supervisor — ไม่แสดง KPI ให้ Manager)
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - เพิ่ม `readAllKpiDecisionsMap_()`, `computePmKpiSummaryForItems_()`, `parseWoSheetPmMonth_()` โดยปรับหน้าสรุปรายสัปดาห์มาใช้ `normalizeWoKpiStatus_()` และ `parseWoDateInMonthContext_()` ให้ตรงกับหน้า KPI 100% (แยก `U/S` และตัด `CANCEL`)
+     - ขยาย `getWoSheetMonthlyPmSummary(month, year, empId, lookbackMode)` ให้สแกนงานค้างย้อนหลัง (`3m` หรือ `all` 12 เดือน) แยกเก็บใน `carryOverMonths` โดยไม่ปนกับยอด/KPI ของเดือนที่เลือก และส่งข้อมูล KPI (`kpiPm`, `kpiExempt`, `kpiExemptNote`) เฉพาะ Admin/Supervisor (`canViewKpi: false` สำหรับ Manager)
+     - เพิ่ม `carryOverPmAlert` ใน `getMonthlyKpiReport()` สแกนเร็ว 3 เดือนล่าสุดโดยไม่กระทบ `pmStats`
+     - อัปเดต `APP_VERSION_INFO` เป็น `v194` (Silent Rollout)
+  2. **[`Code.gs`](file:///d:/Project%20report/CorrectiveRequestApp/Code.gs):** ส่งพารามิเตอร์ `lookback` ใน `?action=debug_pm_summary`
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):**
+     - เพิ่มตัวเลือกช่วงย้อนหลัง 3 เดือน/ทั้งหมด, ช่องติ๊ก `แสดงงาน PM ค้างจากเดือนก่อนๆ` (ซิงค์กับหน้าพิมพ์ A4), กล่อง `#pmWeeklyCarryOverBox`, ปุ่ม `ดู KPI เดือนนี้` (ซ่อนจาก Manager), ปุ่มเปิดสรุป PM รายสัปดาห์ และแถบแจ้งเตือน `#kpiCarryOverPmBanner` บนหน้า KPI
+  4. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - อัปเดต `loadPmWeeklySummaryData`, `renderPmWeeklySummaryContent`, `buildPmWeeklyLineSummaryText`, `renderPmWeeklySummaryPrintSheet`, `renderKpiReport`, `saveKpiDecisionsToServer` และเพิ่ม `jumpFromPmWeeklyToKpi`, `openPmWeeklyFromKpi`, `jumpKpiToCarryOverMonth` (ป้องกันข้อมูลค้างด้วย `openAppConfirmModal` + ซ่อน KPI ทั้งหมดจาก Manager)
+  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** บันทึกกฎใหม่หัวข้อ 2.7 (`/learn`), Deploy `@213` และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` syntax OK 100%, CSS Brace Balanced (`909/909`), ไม่มี `confirm()`/`alert()` ดิบ, `PmEmbeddedTemplates.html` ไม่ถูกแก้ไข
+  - Node VM Tests ผ่านครบ (Carry-over isolation, Status unification `CLOSE/COMPLETED/U/S/CANCEL`, `3m` vs `all`, Manager RBAC, Empty current month, KPI alert banner)
 
 ### 2026-12-01 10:22 — แก้ปัญหาเขียนแถว W/O เบิ้ลตอนขึ้นเดือนใหม่ และลบแถว OPEN ที่ซ้ำใน DEC/NOV 2026 (`v193` — Silent Rollout) — Deploy @212 (หลัก & รอง)
 - **คำขอผู้ใช้:**

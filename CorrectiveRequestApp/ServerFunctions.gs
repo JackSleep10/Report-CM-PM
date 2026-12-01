@@ -15,18 +15,20 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v193',
+  version: 'v194',
   releaseDate: '01/12/2026',
   targetRoles: ['admin', 'supervisor'],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v193 (ป้องกันการเขียนแถว W/O ซ้ำเมื่อขึ้นเดือนใหม่)',
-  summary: 'เพิ่มการตรวจสอบ UUID และ W/O ซ้ำใน syncToWoSheetOnCreate เพื่อไม่ให้สร้างแถวซ้ำในชีตบันทึกการเปิด W/O',
+  title: 'อัปเดตระบบเป็น v194 (สรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน)',
+  summary: 'เพิ่มการดึงงาน PM ค้างจากเดือนก่อนหน้าในหน้าสรุปรายสัปดาห์ PM พร้อมเชื่อมต่อข้อมูลข้อยกเว้นและ % KPI รายเดือนสำหรับ Admin และ Supervisor',
   highlights: [
-    'ป้องกันการเขียนแถวเบิ้ลเมื่อสร้างใบงานใบแรกของเดือนใหม่และสร้างแท็บ W/O อัตโนมัติ'
+    'หน้าสรุปรายสัปดาห์ PM ดึงรายการค้าง (OPEN / U/S) จากเดือนก่อนหน้าแยกกล่องด้านบน พร้อมระบุเดือนและวันที่เปิด (เริ่มต้น 3 เดือน / เลือกดูทั้งหมดได้)',
+    'เชื่อมข้อมูลข้อยกเว้นจาก KPI_Decisions และแสดง % KPI PM รายเดือน (เฉพาะ Admin / Supervisor) โดยไม่นำยอดค้างเดือนก่อนมาปนในยอดหรือ KPI เดือนนี้',
+    'หน้าสรุป KPI รายเดือนเพิ่มแถบแจ้งเตือนงาน PM ค้างจากเดือนก่อน พร้อมปุ่มกระโดดไปดูหรือส่งสรุป LINE / พิมพ์ A4'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v193',
-  publicSummary: 'ปรับปรุงประสิทธิภาพการทำงานของระบบ',
+  publicTitle: 'อัปเดตระบบเป็น v194',
+  publicSummary: 'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ',
   publicHighlights: [
     'ปรับปรุงความเสถียรของระบบโดยรวม'
   ]
@@ -7750,21 +7752,386 @@ function adminDeleteUser(targetEmpIdInput, adminEmpId) {
 // === WEEKLY PM SUMMARY (OPEN ONLY — ADMIN / SUP / MANAGER) ==
 // ============================================================
 
+const PM_SUMMARY_GROUP_LABELS_ = {
+  'AC': 'AC — Air Conditioning Unit (รถแอร์)',
+  'AS': 'AS — Air Starter Unit (รถสตาร์ทลม)',
+  'BU': 'BU — Passenger Bus (รถบัสผู้โดยสาร)',
+  'CB': 'CB — Conveyor Belt (รถสายพานลำเลียง)',
+  'FL': 'FL — Forklift (รถโฟล์คลิฟท์)',
+  'GE': 'GE — Generator (เครื่องปั่นไฟ)',
+  'GP': 'GP — Ground Power Unit (รถจ่ายไฟ GPU)',
+  'LV': 'LV — Lavatory Truck (รถดูดส้วม)',
+  'MP': 'MP — Maintenance Platform (รถกระเช้าซ่อมบำรุง)',
+  'PB': 'PB — Pushback Tractor (รถดันเครื่องบิน)',
+  'PS-MOT': 'PS (Motorized) — รถบันไดผู้โดยสารมีเครื่องยนต์',
+  'PU': 'PU — Pick-up Truck (รถกระบะ)',
+  'PW': 'PW — Potable Water Truck (รถน้ำดื่ม)',
+  'TR': 'TR — Baggage Towing Tractor (รถลากจูงสัมภาระ)',
+  'TT': 'TT — Transport Truck (รถบรรทุก)',
+  'VA': 'VA — Van (รถตู้)',
+  'VP': 'VP — VIP Van (รถตู้ VIP)',
+  'WT': 'WT — Water Truck (รถน้ำ)',
+  'PS-TOW': 'PS (Towable) — บันไดผู้โดยสารแบบลากจูง',
+  'TB': 'TB — Aircraft Towbar (คานลากจูงเครื่องบิน)',
+  'ES': 'ES — Engineering Step (บันไดช่าง)',
+  'LT': 'LT — Lift (แท่นยก / ลิฟท์)',
+  'N2': 'N2 — Nitrogen / Wheel Cart (รถเข็นไนโตรเจน/ล้อ)',
+  'BC': 'BC — Baggage Cart (รถเข็น/สาลี่สัมภาระ)'
+};
+const PM_SUMMARY_MOTORIZED_PS_CODES_ = ['TLM-PS-072', 'TLM-PS-073'];
+const PM_SUMMARY_TOWABLE_PREFIXES_ = ['BC', 'TB', 'ES', 'N2', 'LT'];
+const PM_SUMMARY_TOWABLE_ORDER_ = { 'PS-TOW': 1, 'TB': 2, 'ES': 3, 'LT': 4, 'N2': 5, 'BC': 6 };
+
 /**
- * getWoSheetMonthlyPmSummary - ดึงสรุปงาน PM (และรายการที่ยัง OPEN) จากชีต "บันทึกการเปิด W/O" เฉพาะเดือน/ปีที่เลือก
- * สงวนสิทธิ์เฉพาะ Admin, Supervisor และ Manager เท่านั้น
+ * readAllKpiDecisionsMap_ - อ่านข้อมูลข้อยกเว้น KPI_Decisions ทั้งหมดเป็น Map ตาม MonthKey
  */
-function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
+function readAllKpiDecisionsMap_() {
+  const map = {};
+  try {
+    const decSheet = getKpiDecisionsSheet_();
+    const lastRow = decSheet.getLastRow();
+    if (lastRow <= 1) return map;
+    const rows = decSheet.getRange(2, 1, lastRow - 1, 8).getValues();
+    for (let i = 0; i < rows.length; i++) {
+      const mKey = (rows[i][0] || '').toString().trim();
+      if (!mKey) continue;
+      let pmExcludedKeys = [];
+      let pmExcludeNotes = {};
+      try {
+        const parsedKeys = JSON.parse(rows[i][4] || '[]');
+        if (Array.isArray(parsedKeys)) pmExcludedKeys = parsedKeys;
+      } catch (e1) {}
+      try {
+        const parsedNotes = JSON.parse(rows[i][5] || '{}');
+        if (parsedNotes && typeof parsedNotes === 'object') pmExcludeNotes = parsedNotes;
+      } catch (e2) {}
+      map[mKey] = {
+        hasSaved: true,
+        pmExcludedKeys: pmExcludedKeys,
+        pmExcludeNotes: pmExcludeNotes,
+        updatedBy: (rows[i][6] || '').toString(),
+        updatedAt: (rows[i][7] || '').toString()
+      };
+    }
+  } catch (err) {
+    Logger.log('Warning in readAllKpiDecisionsMap_: ' + err.message);
+  }
+  return map;
+}
+
+/**
+ * computePmKpiSummaryForItems_ - คำนวณ % KPI PM ประจำเดือน (U/S และข้อยกเว้นใน KPI_Decisions ไม่นับล่าช้า)
+ */
+function computePmKpiSummaryForItems_(totalPm, unfinishedItems, decision) {
+  const total = totalPm || 0;
+  const excludedSet = {};
+  if (decision && Array.isArray(decision.pmExcludedKeys)) {
+    for (let i = 0; i < decision.pmExcludedKeys.length; i++) {
+      if (decision.pmExcludedKeys[i]) excludedSet[decision.pmExcludedKeys[i]] = true;
+    }
+  }
+  let delayedCount = 0;
+  let exemptCount = 0;
+  const list = unfinishedItems || [];
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (it.woStatus === 'U/S' || excludedSet[it.itemKey]) {
+      exemptCount++;
+    } else if (it.woStatus === 'OPEN') {
+      delayedCount++;
+    }
+  }
+  const kpiPct = total > 0 ? (Math.round(((total - delayedCount) * 10000) / total) / 100) : 100;
+  const pass = kpiPct >= 80;
+  const maxAllowedDelayed = Math.floor(total * 0.2);
+  const neededToReach80 = (!pass && total > 0) ? Math.max(0, delayedCount - maxAllowedDelayed) : 0;
+  return {
+    totalPm: total,
+    delayedCount: delayedCount,
+    exemptCount: exemptCount,
+    kpiPct: kpiPct,
+    pass: pass,
+    neededToReach80: neededToReach80,
+    hasSavedDecision: !!(decision && decision.hasSaved)
+  };
+}
+
+/**
+ * parseWoSheetPmMonth_ - อ่านและจำแนกรายการ PM ของ 1 แท็บเดือน (ใช้ normalizeWoKpiStatus_ และ parseWoDateInMonthContext_ ให้ตรงกับ KPI 100%)
+ */
+function parseWoSheetPmMonth_(sheet, targetMonth, targetYear, masterMap, decision, includeKpi) {
+  const actualTabName = sheet.getName();
+  const sheetUrl = 'https://docs.google.com/spreadsheets/d/' + WO_SPREADSHEET_ID + '/edit#gid=' + sheet.getSheetId();
+  const headerRow = findWoHeaderRow(sheet);
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= headerRow) {
+    return {
+      tabName: actualTabName,
+      sheetUrl: sheetUrl,
+      totalPm: 0,
+      completedPm: 0,
+      openPm: 0,
+      usPm: 0,
+      unfinishedPm: 0,
+      cancelledPm: 0,
+      progressPct: 0,
+      motorizedTotal: 0,
+      motorizedCompleted: 0,
+      motorizedOpen: 0,
+      motorizedUs: 0,
+      towableTotal: 0,
+      towableCompleted: 0,
+      towableOpen: 0,
+      towableUs: 0,
+      motorizedGroups: [],
+      towableGroups: [],
+      openItems: [],
+      kpiPm: includeKpi ? computePmKpiSummaryForItems_(0, [], decision) : null
+    };
+  }
+
+  const maxCols = Math.min(Math.max(sheet.getLastColumn(), 14), 20);
+  const values = sheet.getRange(headerRow, 1, lastRow - headerRow + 1, maxCols).getValues();
+  const hdrs = values[0] || [];
+  const findColIdx = function(candidates, fallbackIdx) {
+    for (let c = 0; c < hdrs.length; c++) {
+      const h = (hdrs[c] || '').toString().trim().toUpperCase();
+      if (candidates.indexOf(h) !== -1) return c;
+    }
+    return fallbackIdx;
+  };
+
+  const colEq = findColIdx(['EQ NO.', 'EQ NO', 'EQ.NO', 'EQUIPMENTS', 'GSE'], 0);
+  const colSymptom = findColIdx(['อาการ', 'SYMPTOM', 'DAMAGE', 'SCHEDULE'], 1);
+  const colPriority = findColIdx(['PRIORITY'], 2);
+  const colWo = findColIdx(['W/O', 'WO', 'W/O NO.', 'W/O NUMBER'], 3);
+  const colStatus = findColIdx(['สถานะ W/O', 'STATUS W/O', 'STATUS'], 4);
+  const colOpenedBy = findColIdx(['คนเปิดใบงาน', 'OPENED BY'], 7);
+  const colOpenDate = findColIdx(['วันที่เปิด', 'OPEN DATE'], 8);
+  const colRemark = findColIdx(['หมายเหตุ', 'REMARK', 'NOTE'], 13);
+
+  const excludedSet = {};
+  const excludeNotes = {};
+  if (includeKpi && decision) {
+    if (Array.isArray(decision.pmExcludedKeys)) {
+      for (let i = 0; i < decision.pmExcludedKeys.length; i++) {
+        if (decision.pmExcludedKeys[i]) excludedSet[decision.pmExcludedKeys[i]] = true;
+      }
+    }
+    if (decision.pmExcludeNotes && typeof decision.pmExcludeNotes === 'object') {
+      Object.keys(decision.pmExcludeNotes).forEach(function(k) {
+        excludeNotes[k] = decision.pmExcludeNotes[k];
+      });
+    }
+  }
+
+  const groupsMap = {};
+  const allOpenItems = [];
+  let totalPm = 0;
+  let completedPm = 0;
+  let openPm = 0;
+  let usPm = 0;
+  let cancelledPm = 0;
+
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    const eqCode = (row[colEq] || '').toString().trim().toUpperCase();
+    if (!eqCode) continue;
+
+    const symptom = (row[colSymptom] || '').toString().trim();
+    const priority = (row[colPriority] || '').toString().trim().toUpperCase();
+    const isPmRow = (priority === 'PM') || /^PM\b/i.test(symptom);
+    if (!isPmRow) continue;
+
+    const status = normalizeWoKpiStatus_(row[colStatus]);
+    if (status === 'CANCEL') {
+      cancelledPm++;
+      continue;
+    }
+
+    const woNo = (row[colWo] != null) ? row[colWo].toString().trim() : '';
+    const openedBy = (colOpenedBy < row.length && row[colOpenedBy] != null) ? row[colOpenedBy].toString().trim().toUpperCase() : '';
+    const openDate = (colOpenDate < row.length) ? parseWoDateInMonthContext_(row[colOpenDate], targetMonth, targetYear).dmy : '';
+    const remark = (colRemark < row.length && row[colRemark] != null) ? row[colRemark].toString().trim() : '';
+    const sheetRow = headerRow + r;
+    const itemKey = eqCode + '|' + (woNo || ('R' + sheetRow));
+
+    const parts = eqCode.split('-');
+    const prefix = (parts.length >= 2) ? parts[1] : 'OTHER';
+    const eqShortNo = (parts.length >= 3) ? (prefix + '-' + parts.slice(2).join('-')) : eqCode;
+
+    let groupKey = prefix;
+    let isTowable = false;
+    if (prefix === 'PS') {
+      if (PM_SUMMARY_MOTORIZED_PS_CODES_.indexOf(eqCode) !== -1) {
+        groupKey = 'PS-MOT';
+        isTowable = false;
+      } else {
+        groupKey = 'PS-TOW';
+        isTowable = true;
+      }
+    } else if (PM_SUMMARY_TOWABLE_PREFIXES_.indexOf(prefix) !== -1) {
+      groupKey = prefix;
+      isTowable = true;
+    }
+
+    if (!groupsMap[groupKey]) {
+      groupsMap[groupKey] = {
+        groupKey: groupKey,
+        groupCode: prefix,
+        groupLabel: PM_SUMMARY_GROUP_LABELS_[groupKey] || (prefix + ' — ' + (masterMap[eqCode] || 'Ground Support Equipment')),
+        category: isTowable ? 'TOWABLE' : 'MOTORIZED',
+        total: 0,
+        completed: 0,
+        open: 0,
+        us: 0,
+        unfinished: 0,
+        progressPct: 0,
+        openItems: [],
+        completedItems: []
+      };
+    }
+
+    const grp = groupsMap[groupKey];
+    totalPm++;
+    grp.total++;
+
+    if (status === 'CLOSED' || status === 'COMPLETE') {
+      completedPm++;
+      grp.completed++;
+      grp.completedItems.push({
+        eqCode: eqCode,
+        eqShortNo: eqShortNo,
+        checkLevel: symptom || 'PM',
+        woNo: woNo,
+        status: status
+      });
+    } else {
+      const isUs = (status === 'U/S');
+      if (isUs) {
+        usPm++;
+        grp.us++;
+      } else {
+        openPm++;
+        grp.open++;
+      }
+      grp.unfinished++;
+
+      const isKpiExempt = includeKpi ? (isUs || !!excludedSet[itemKey]) : false;
+      const kpiExemptNote = includeKpi
+        ? (isUs ? (remark || 'รถเสีย (U/S)') : (excludeNotes[itemKey] || (excludedSet[itemKey] ? 'ยกเว้นใน KPI' : '')))
+        : '';
+
+      const openItem = {
+        itemKey: itemKey,
+        eqCode: eqCode,
+        eqShortNo: eqShortNo,
+        equipmentName: masterMap[eqCode] || '',
+        groupKey: groupKey,
+        groupCode: prefix,
+        category: isTowable ? 'TOWABLE' : 'MOTORIZED',
+        checkLevel: symptom || 'PM',
+        woNo: woNo,
+        woStatus: status,
+        openDate: openDate,
+        openedBy: openedBy,
+        remark: remark,
+        kpiExempt: isKpiExempt,
+        kpiExemptNote: kpiExemptNote,
+        sheetRow: sheetRow
+      };
+      grp.openItems.push(openItem);
+      allOpenItems.push(openItem);
+    }
+  }
+
+  const motorizedGroups = [];
+  const towableGroups = [];
+  let motorizedTotal = 0, motorizedCompleted = 0, motorizedOpen = 0, motorizedUs = 0;
+  let towableTotal = 0, towableCompleted = 0, towableOpen = 0, towableUs = 0;
+
+  const sortUnfinished = function(a, b) {
+    if (a.woStatus !== b.woStatus) return a.woStatus === 'OPEN' ? -1 : 1;
+    return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true });
+  };
+
+  Object.keys(groupsMap).forEach(function(k) {
+    const g = groupsMap[k];
+    g.progressPct = g.total > 0 ? Math.round((g.completed / g.total) * 1000) / 10 : 0;
+    g.openItems.sort(sortUnfinished);
+    g.completedItems.sort(function(a, b) { return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true }); });
+
+    if (g.category === 'TOWABLE') {
+      towableGroups.push(g);
+      towableTotal += g.total;
+      towableCompleted += g.completed;
+      towableOpen += g.open;
+      towableUs += g.us;
+    } else {
+      motorizedGroups.push(g);
+      motorizedTotal += g.total;
+      motorizedCompleted += g.completed;
+      motorizedOpen += g.open;
+      motorizedUs += g.us;
+    }
+  });
+
+  motorizedGroups.sort(function(a, b) { return a.groupKey.localeCompare(b.groupKey); });
+  towableGroups.sort(function(a, b) {
+    const oa = PM_SUMMARY_TOWABLE_ORDER_[a.groupKey] || 99;
+    const ob = PM_SUMMARY_TOWABLE_ORDER_[b.groupKey] || 99;
+    if (oa !== ob) return oa - ob;
+    return a.groupKey.localeCompare(b.groupKey);
+  });
+
+  const progressPct = totalPm > 0 ? Math.round((completedPm / totalPm) * 1000) / 10 : 0;
+  const kpiPm = includeKpi ? computePmKpiSummaryForItems_(totalPm, allOpenItems, decision) : null;
+
+  return {
+    tabName: actualTabName,
+    sheetUrl: sheetUrl,
+    totalPm: totalPm,
+    completedPm: completedPm,
+    openPm: openPm,
+    usPm: usPm,
+    unfinishedPm: openPm + usPm,
+    cancelledPm: cancelledPm,
+    progressPct: progressPct,
+    motorizedTotal: motorizedTotal,
+    motorizedCompleted: motorizedCompleted,
+    motorizedOpen: motorizedOpen,
+    motorizedUs: motorizedUs,
+    towableTotal: towableTotal,
+    towableCompleted: towableCompleted,
+    towableOpen: towableOpen,
+    towableUs: towableUs,
+    motorizedGroups: motorizedGroups,
+    towableGroups: towableGroups,
+    openItems: allOpenItems,
+    kpiPm: kpiPm
+  };
+}
+
+/**
+ * getWoSheetMonthlyPmSummary - ดึงสรุปงาน PM (เดือนที่เลือก + งานค้างจากเดือนก่อนหน้า) จากชีต "บันทึกการเปิด W/O"
+ * สงวนสิทธิ์เฉพาะ Admin, Supervisor และ Manager เท่านั้น (ข้อมูล KPI สงวนเฉพาะ Admin และ Supervisor)
+ */
+function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId, lookbackMode) {
   try {
     ensureDynamicUserProfilesLoaded();
     const empId = (requesterEmpId || '').toString().trim().toUpperCase();
-    const isAllowed = ADMIN_IDS.includes(empId) || SUPERVISOR_IDS.includes(empId) || MANAGER_IDS.includes(empId);
+    const isAdmin = ADMIN_IDS.includes(empId);
+    const isSup = SUPERVISOR_IDS.includes(empId);
+    const isAllowed = isAdmin || isSup || MANAGER_IDS.includes(empId);
     if (!isAllowed) {
       return {
         success: false,
         message: 'ปฏิเสธสิทธิ์: เฉพาะ Admin, Supervisor และ Manager เท่านั้นที่สามารถดูสรุปงาน PM รายสัปดาห์ได้'
       };
     }
+
+    const canViewKpi = isAdmin || isSup;
+    const lookback = (String(lookbackMode || '3m').trim().toLowerCase() === 'all') ? 'all' : '3m';
 
     const now = new Date();
     let targetMonth = parseInt(monthNum, 10);
@@ -7780,83 +8147,16 @@ function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
     const monthsTh = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const monthEn = monthsEn[targetMonth - 1];
     const monthTh = monthsTh[targetMonth - 1];
-
-    const targetDate = new Date(targetYear, targetMonth - 1, 1);
-    const primaryTabName = getWoSheetTabName(targetDate);
+    const monthKey = targetYear + '-' + String(targetMonth).padStart(2, '0');
     const generatedAt = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
 
     const ss = SpreadsheetApp.openById(WO_SPREADSHEET_ID);
-    let sheet = ss.getSheetByName(primaryTabName);
-    if (!sheet) {
-      const sheets = ss.getSheets();
-      const tabPattern = new RegExp('^หน้าเก็บข้อมูล\\s+' + monthEn + '\\b.*' + targetYear + '$', 'i');
-      for (let s = 0; s < sheets.length; s++) {
-        if (tabPattern.test(sheets[s].getName().trim())) {
-          sheet = sheets[s];
-          break;
-        }
-      }
-    }
+    const availableMonths = listAvailableWoMonths_(ss);
+    const found = findWoSheetForMonth_(ss, targetMonth, targetYear);
+    const sheet = found.sheet;
+    const primaryTabName = found.primaryTabName;
 
-    if (!sheet) {
-      return {
-        success: true,
-        tabFound: false,
-        tabName: primaryTabName,
-        month: targetMonth,
-        year: targetYear,
-        monthEn: monthEn,
-        monthTh: monthTh,
-        totalPm: 0,
-        completedPm: 0,
-        openPm: 0,
-        progressPct: 0,
-        motorizedTotal: 0,
-        motorizedCompleted: 0,
-        motorizedOpen: 0,
-        towableTotal: 0,
-        towableCompleted: 0,
-        towableOpen: 0,
-        motorizedGroups: [],
-        towableGroups: [],
-        openItems: [],
-        generatedAt: generatedAt,
-        message: 'ไม่พบแท็บ "' + primaryTabName + '" ในไฟล์บันทึกการเปิด W/O'
-      };
-    }
-
-    const actualTabName = sheet.getName();
-    const sheetUrl = 'https://docs.google.com/spreadsheets/d/' + WO_SPREADSHEET_ID + '/edit#gid=' + sheet.getSheetId();
-    const headerRow = findWoHeaderRow(sheet);
-    const values = sheet.getDataRange().getValues();
-    if (!values || values.length <= headerRow) {
-      return {
-        success: true,
-        tabFound: true,
-        tabName: actualTabName,
-        sheetUrl: sheetUrl,
-        month: targetMonth,
-        year: targetYear,
-        monthEn: monthEn,
-        monthTh: monthTh,
-        totalPm: 0,
-        completedPm: 0,
-        openPm: 0,
-        progressPct: 0,
-        motorizedTotal: 0,
-        motorizedCompleted: 0,
-        motorizedOpen: 0,
-        towableTotal: 0,
-        towableCompleted: 0,
-        towableOpen: 0,
-        motorizedGroups: [],
-        towableGroups: [],
-        openItems: [],
-        generatedAt: generatedAt
-      };
-    }
-
-    // สร้าง Map อุปกรณ์จาก GSE MASTER เพื่อแสดงชื่ออุปกรณ์ที่ถูกต้อง
+    // โหลด Master Equipment Map ครั้งเดียว
     const masterMap = {};
     try {
       const masterList = getEquipmentList(false) || [];
@@ -7866,225 +8166,127 @@ function getWoSheetMonthlyPmSummary(monthNum, yearNum, requesterEmpId) {
       }
     } catch (eM) {}
 
-    const hdrs = values[headerRow - 1] || [];
-    const findColIdx = function(candidates, fallbackIdx) {
-      for (let c = 0; c < hdrs.length; c++) {
-        const h = (hdrs[c] || '').toString().trim().toUpperCase();
-        if (candidates.indexOf(h) !== -1) return c;
-      }
-      return fallbackIdx;
-    };
+    // โหลด KPI Decisions ครั้งเดียว (เฉพาะ Admin & Supervisor)
+    const decisionsMap = canViewKpi ? readAllKpiDecisionsMap_() : {};
 
-    const colEq = findColIdx(['EQ NO.', 'EQ NO', 'EQ.NO'], 0);
-    const colSymptom = findColIdx(['อาการ', 'SYMPTOM', 'DAMAGE'], 1);
-    const colPriority = findColIdx(['PRIORITY'], 2);
-    const colWo = findColIdx(['W/O', 'WO', 'W/O NO.'], 3);
-    const colStatus = findColIdx(['สถานะ W/O', 'STATUS W/O', 'STATUS'], 4);
-    const colOpenedBy = findColIdx(['คนเปิดใบงาน', 'OPENED BY'], 7);
-    const colOpenDate = findColIdx(['วันที่เปิด', 'OPEN DATE'], 8);
-    const colRemark = findColIdx(['หมายเหตุ', 'REMARK', 'NOTE'], 13);
+    let currParsed = null;
+    if (sheet) {
+      currParsed = parseWoSheetPmMonth_(sheet, targetMonth, targetYear, masterMap, decisionsMap[monthKey] || null, canViewKpi);
+    }
 
-    const GROUP_LABEL_MAP = {
-      'AC': 'AC — Air Conditioning Unit (รถแอร์)',
-      'AS': 'AS — Air Starter Unit (รถสตาร์ทลม)',
-      'BU': 'BU — Passenger Bus (รถบัสผู้โดยสาร)',
-      'CB': 'CB — Conveyor Belt (รถสายพานลำเลียง)',
-      'FL': 'FL — Forklift (รถโฟล์คลิฟท์)',
-      'GE': 'GE — Generator (เครื่องปั่นไฟ)',
-      'GP': 'GP — Ground Power Unit (รถจ่ายไฟ GPU)',
-      'LV': 'LV — Lavatory Truck (รถดูดส้วม)',
-      'MP': 'MP — Maintenance Platform (รถกระเช้าซ่อมบำรุง)',
-      'PB': 'PB — Pushback Tractor (รถดันเครื่องบิน)',
-      'PS-MOT': 'PS (Motorized) — รถบันไดผู้โดยสารมีเครื่องยนต์',
-      'PU': 'PU — Pick-up Truck (รถกระบะ)',
-      'PW': 'PW — Potable Water Truck (รถน้ำดื่ม)',
-      'TR': 'TR — Baggage Towing Tractor (รถลากจูงสัมภาระ)',
-      'TT': 'TT — Transport Truck (รถบรรทุก)',
-      'VA': 'VA — Van (รถตู้)',
-      'VP': 'VP — VIP Van (รถตู้ VIP)',
-      'WT': 'WT — Water Truck (รถน้ำ)',
-      'PS-TOW': 'PS (Towable) — บันไดผู้โดยสารแบบลากจูง',
-      'TB': 'TB — Aircraft Towbar (คานลากจูงเครื่องบิน)',
-      'ES': 'ES — Engineering Step (บันไดช่าง)',
-      'LT': 'LT — Lift (แท่นยก / ลิฟท์)',
-      'N2': 'N2 — Nitrogen / Wheel Cart (รถเข็นไนโตรเจน/ล้อ)',
-      'BC': 'BC — Baggage Cart (รถเข็น/สาลี่สัมภาระ)'
-    };
+    // สแกนหา PM ที่ยังค้างจากเดือนก่อนหน้า (ไม่นับรวมในยอด/KPI ของเดือนนี้)
+    const earlierTabs = availableMonths.filter(function(m) {
+      return (m.year < targetYear) || (m.year === targetYear && m.month < targetMonth);
+    });
+    const maxLookback = (lookback === 'all') ? 12 : 3;
+    const hasOlderTabs = earlierTabs.length > maxLookback;
+    const scanList = earlierTabs.slice(0, maxLookback);
 
-    const MOTORIZED_PS_CODES = ['TLM-PS-072', 'TLM-PS-073'];
-    const TOWABLE_PREFIXES = ['BC', 'TB', 'ES', 'N2', 'LT'];
+    const carryOverMonths = [];
+    let carryOverTotalOpen = 0;
+    let carryOverTotalUs = 0;
 
-    const formatCellDate = function(val) {
-      if (!val) return '';
-      if ((val instanceof Date || Object.prototype.toString.call(val) === '[object Date]') && !isNaN(val.getTime())) {
-        return Utilities.formatDate(val, 'Asia/Bangkok', 'dd/MM/yyyy');
-      }
-      const s = val.toString().trim();
-      const mdyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-      if (mdyMatch) {
-        const p1 = parseInt(mdyMatch[1], 10);
-        const p2 = parseInt(mdyMatch[2], 10);
-        if (p1 <= 12) {
-          return String(p2).padStart(2, '0') + '/' + String(p1).padStart(2, '0') + '/' + mdyMatch[3];
-        }
-      }
-      return s;
-    };
-
-    const groupsMap = {};
-    const allOpenItems = [];
-    let totalPm = 0;
-    let completedPm = 0;
-    let openPm = 0;
-
-    for (let r = headerRow; r < values.length; r++) {
-      const row = values[r];
-      const eqCode = (row[colEq] || '').toString().trim().toUpperCase();
-      if (!eqCode) continue;
-
-      const symptom = (row[colSymptom] || '').toString().trim();
-      const priority = (row[colPriority] || '').toString().trim().toUpperCase();
-      const isPmRow = (priority === 'PM') || /^PM\b/i.test(symptom);
-      if (!isPmRow) continue;
-
-      const woNo = (row[colWo] != null) ? row[colWo].toString().trim() : '';
-      const rawStatus = (row[colStatus] || 'OPEN').toString().trim().toUpperCase();
-      const isCompleted = (rawStatus === 'COMPLETE' || rawStatus === 'CLOSED');
-      const woStatus = isCompleted ? rawStatus : 'OPEN';
-      const openedBy = (row[colOpenedBy] || '').toString().trim().toUpperCase();
-      const openDate = formatCellDate(row[colOpenDate]);
-      const remark = (row[colRemark] || '').toString().trim();
-
-      const parts = eqCode.split('-');
-      const prefix = (parts.length >= 2) ? parts[1] : 'OTHER';
-      const eqShortNo = (parts.length >= 3) ? (prefix + '-' + parts.slice(2).join('-')) : eqCode;
-
-      let groupKey = prefix;
-      let isTowable = false;
-      if (prefix === 'PS') {
-        if (MOTORIZED_PS_CODES.indexOf(eqCode) !== -1) {
-          groupKey = 'PS-MOT';
-          isTowable = false;
-        } else {
-          groupKey = 'PS-TOW';
-          isTowable = true;
-        }
-      } else if (TOWABLE_PREFIXES.indexOf(prefix) !== -1) {
-        groupKey = prefix;
-        isTowable = true;
-      }
-
-      if (!groupsMap[groupKey]) {
-        groupsMap[groupKey] = {
-          groupKey: groupKey,
-          groupCode: prefix,
-          groupLabel: GROUP_LABEL_MAP[groupKey] || (prefix + ' — ' + (masterMap[eqCode] || 'Ground Support Equipment')),
-          category: isTowable ? 'TOWABLE' : 'MOTORIZED',
-          total: 0,
-          completed: 0,
-          open: 0,
-          progressPct: 0,
-          openItems: [],
-          completedItems: []
+    for (let sIdx = 0; sIdx < scanList.length; sIdx++) {
+      const prevInfo = scanList[sIdx];
+      const prevSheet = ss.getSheetByName(prevInfo.tabName);
+      if (!prevSheet) continue;
+      const prevMonthKey = prevInfo.year + '-' + String(prevInfo.month).padStart(2, '0');
+      const prevParsed = parseWoSheetPmMonth_(
+        prevSheet,
+        prevInfo.month,
+        prevInfo.year,
+        masterMap,
+        decisionsMap[prevMonthKey] || null,
+        canViewKpi
+      );
+      if (prevParsed.unfinishedPm > 0) {
+        const stripDoneGroups = function(arr) {
+          return (arr || []).filter(function(g) { return g.unfinished > 0; }).map(function(g) {
+            return {
+              groupKey: g.groupKey,
+              groupCode: g.groupCode,
+              groupLabel: g.groupLabel,
+              category: g.category,
+              total: g.total,
+              completed: g.completed,
+              open: g.open,
+              us: g.us,
+              unfinished: g.unfinished,
+              progressPct: g.progressPct,
+              openItems: g.openItems
+            };
+          });
         };
-      }
-
-      const grp = groupsMap[groupKey];
-      totalPm++;
-      grp.total++;
-
-      if (isCompleted) {
-        completedPm++;
-        grp.completed++;
-        grp.completedItems.push({
-          eqCode: eqCode,
-          eqShortNo: eqShortNo,
-          checkLevel: symptom || 'PM',
-          woNo: woNo,
-          status: woStatus
+        carryOverTotalOpen += prevParsed.openPm;
+        carryOverTotalUs += prevParsed.usPm;
+        carryOverMonths.push({
+          month: prevInfo.month,
+          year: prevInfo.year,
+          monthKey: prevMonthKey,
+          monthEn: monthsEn[prevInfo.month - 1],
+          monthTh: monthsTh[prevInfo.month - 1],
+          tabName: prevParsed.tabName,
+          sheetUrl: prevParsed.sheetUrl,
+          totalPm: prevParsed.totalPm,
+          completedPm: prevParsed.completedPm,
+          openPm: prevParsed.openPm,
+          usPm: prevParsed.usPm,
+          unfinishedPm: prevParsed.unfinishedPm,
+          progressPct: prevParsed.progressPct,
+          motorizedOpen: prevParsed.motorizedOpen,
+          motorizedUs: prevParsed.motorizedUs,
+          towableOpen: prevParsed.towableOpen,
+          towableUs: prevParsed.towableUs,
+          motorizedGroups: stripDoneGroups(prevParsed.motorizedGroups),
+          towableGroups: stripDoneGroups(prevParsed.towableGroups),
+          kpiPm: canViewKpi ? prevParsed.kpiPm : null
         });
-      } else {
-        openPm++;
-        grp.open++;
-        const openItem = {
-          eqCode: eqCode,
-          eqShortNo: eqShortNo,
-          equipmentName: masterMap[eqCode] || '',
-          groupKey: groupKey,
-          groupCode: prefix,
-          category: isTowable ? 'TOWABLE' : 'MOTORIZED',
-          checkLevel: symptom || 'PM',
-          woNo: woNo,
-          woStatus: woStatus,
-          openDate: openDate,
-          openedBy: openedBy,
-          remark: remark,
-          sheetRow: r + 1
-        };
-        grp.openItems.push(openItem);
-        allOpenItems.push(openItem);
       }
     }
 
-    const motorizedGroups = [];
-    const towableGroups = [];
-    let motorizedTotal = 0, motorizedCompleted = 0, motorizedOpen = 0;
-    let towableTotal = 0, towableCompleted = 0, towableOpen = 0;
-
-    const towableOrder = { 'PS-TOW': 1, 'TB': 2, 'ES': 3, 'N2': 4, 'BC': 5 };
-
-    Object.keys(groupsMap).forEach(function(k) {
-      const g = groupsMap[k];
-      g.progressPct = g.total > 0 ? Math.round((g.completed / g.total) * 1000) / 10 : 0;
-      g.openItems.sort(function(a, b) { return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true }); });
-      g.completedItems.sort(function(a, b) { return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true }); });
-
-      if (g.category === 'TOWABLE') {
-        towableGroups.push(g);
-        towableTotal += g.total;
-        towableCompleted += g.completed;
-        towableOpen += g.open;
-      } else {
-        motorizedGroups.push(g);
-        motorizedTotal += g.total;
-        motorizedCompleted += g.completed;
-        motorizedOpen += g.open;
-      }
-    });
-
-    motorizedGroups.sort(function(a, b) { return a.groupKey.localeCompare(b.groupKey); });
-    towableGroups.sort(function(a, b) {
-      const oa = towableOrder[a.groupKey] || 99;
-      const ob = towableOrder[b.groupKey] || 99;
-      if (oa !== ob) return oa - ob;
-      return a.groupKey.localeCompare(b.groupKey);
-    });
-
-    const progressPct = totalPm > 0 ? Math.round((completedPm / totalPm) * 1000) / 10 : 0;
+    const baseSheetUrl = sheet
+      ? currParsed.sheetUrl
+      : ('https://docs.google.com/spreadsheets/d/' + WO_SPREADSHEET_ID + '/edit');
 
     return {
       success: true,
-      tabFound: true,
-      tabName: actualTabName,
-      sheetUrl: sheetUrl,
+      tabFound: !!sheet,
+      tabName: sheet ? currParsed.tabName : primaryTabName,
+      sheetUrl: baseSheetUrl,
       month: targetMonth,
       year: targetYear,
+      monthKey: monthKey,
       monthEn: monthEn,
       monthTh: monthTh,
-      totalPm: totalPm,
-      completedPm: completedPm,
-      openPm: openPm,
-      progressPct: progressPct,
-      motorizedTotal: motorizedTotal,
-      motorizedCompleted: motorizedCompleted,
-      motorizedOpen: motorizedOpen,
-      towableTotal: towableTotal,
-      towableCompleted: towableCompleted,
-      towableOpen: towableOpen,
-      motorizedGroups: motorizedGroups,
-      towableGroups: towableGroups,
-      openItems: allOpenItems,
-      generatedAt: generatedAt
+      canViewKpi: canViewKpi,
+      totalPm: currParsed ? currParsed.totalPm : 0,
+      completedPm: currParsed ? currParsed.completedPm : 0,
+      openPm: currParsed ? currParsed.openPm : 0,
+      usPm: currParsed ? currParsed.usPm : 0,
+      unfinishedPm: currParsed ? currParsed.unfinishedPm : 0,
+      cancelledPm: currParsed ? currParsed.cancelledPm : 0,
+      progressPct: currParsed ? currParsed.progressPct : 0,
+      motorizedTotal: currParsed ? currParsed.motorizedTotal : 0,
+      motorizedCompleted: currParsed ? currParsed.motorizedCompleted : 0,
+      motorizedOpen: currParsed ? currParsed.motorizedOpen : 0,
+      motorizedUs: currParsed ? currParsed.motorizedUs : 0,
+      towableTotal: currParsed ? currParsed.towableTotal : 0,
+      towableCompleted: currParsed ? currParsed.towableCompleted : 0,
+      towableOpen: currParsed ? currParsed.towableOpen : 0,
+      towableUs: currParsed ? currParsed.towableUs : 0,
+      motorizedGroups: currParsed ? currParsed.motorizedGroups : [],
+      towableGroups: currParsed ? currParsed.towableGroups : [],
+      openItems: currParsed ? currParsed.openItems : [],
+      kpiPm: canViewKpi ? (currParsed ? currParsed.kpiPm : null) : null,
+      lookbackMode: lookback,
+      hasOlderTabs: hasOlderTabs,
+      carryOverMonths: carryOverMonths,
+      carryOverMonthsCount: carryOverMonths.length,
+      carryOverTotalOpen: carryOverTotalOpen,
+      carryOverTotalUs: carryOverTotalUs,
+      carryOverTotalUnfinished: carryOverTotalOpen + carryOverTotalUs,
+      generatedAt: generatedAt,
+      message: !sheet ? ('ไม่พบแท็บ "' + primaryTabName + '" ในไฟล์บันทึกการเปิด W/O') : ''
     };
   } catch (err) {
     Logger.log('Error in getWoSheetMonthlyPmSummary: ' + err.message);
@@ -8423,11 +8625,15 @@ function getMonthlyKpiReport(monthNum, yearNum, requesterEmpId) {
 
     // อ่าน 10 วันสุดท้ายของเดือนก่อนหน้า เพื่อตรวจ Comeback ที่ข้ามรอยต่อเดือนโดยไม่นับรวมใน Total CM เดือนนี้
     let prevTailCmRows = [];
+    let cachedPrevPmRows = null;
+    let cachedPrevMonthKey = '';
     const prevMonth = targetMonth === 1 ? 12 : (targetMonth - 1);
     const prevYear = targetMonth === 1 ? (targetYear - 1) : targetYear;
     const prevFound = findWoSheetForMonth_(ss, prevMonth, prevYear);
     if (prevFound.sheet) {
       const prevParsed = readWoMonthKpiRows_(prevFound.sheet, prevMonth, prevYear);
+      cachedPrevPmRows = prevParsed.pmRows || [];
+      cachedPrevMonthKey = prevYear + '-' + String(prevMonth).padStart(2, '0');
       const currMonthStartMs = new Date(targetYear, targetMonth - 1, 1).getTime();
       const lookbackStartMs = currMonthStartMs - (10 * 86400000);
       prevTailCmRows = prevParsed.cmRows.filter(function(item) {
@@ -8626,6 +8832,75 @@ function getMonthlyKpiReport(monthNum, yearNum, requesterEmpId) {
       Logger.log('Warning reading KPI_Decisions: ' + decErr.message);
     }
 
+    // สแกนแจ้งเตือนงาน PM ที่ยังค้างจากเดือนก่อนหน้า (สูงสุด 3 เดือนล่าสุด แบบอ่านเร็ว ไม่รวมใน % KPI เดือนนี้)
+    const carryOverPmAlert = [];
+    try {
+      const earlierAlertsList = availableMonths.filter(function(m) {
+        return (m.year < targetYear) || (m.year === targetYear && m.month < targetMonth);
+      }).slice(0, 3);
+
+      for (let aIdx = 0; aIdx < earlierAlertsList.length; aIdx++) {
+        const mInfo = earlierAlertsList[aIdx];
+        const mKey = mInfo.year + '-' + String(mInfo.month).padStart(2, '0');
+        let openCnt = 0;
+        let usCnt = 0;
+
+        if (mKey === cachedPrevMonthKey && Array.isArray(cachedPrevPmRows)) {
+          for (let p = 0; p < cachedPrevPmRows.length; p++) {
+            if (cachedPrevPmRows[p].status === 'U/S') usCnt++;
+            else if (cachedPrevPmRows[p].status === 'OPEN') openCnt++;
+          }
+        } else {
+          const mSheet = ss.getSheetByName(mInfo.tabName);
+          if (mSheet) {
+            const mHdrRow = findWoHeaderRow(mSheet);
+            const mLastRow = mSheet.getLastRow();
+            if (mLastRow > mHdrRow) {
+              const mCols = Math.min(Math.max(mSheet.getLastColumn(), 6), 8);
+              const mVals = mSheet.getRange(mHdrRow, 1, mLastRow - mHdrRow + 1, mCols).getValues();
+              const mHdrs = mVals[0] || [];
+              const findFastCol = function(cands, fb) {
+                for (let c = 0; c < mHdrs.length; c++) {
+                  const h = (mHdrs[c] || '').toString().trim().toUpperCase();
+                  if (cands.indexOf(h) !== -1) return c;
+                }
+                return fb;
+              };
+              const cEq = findFastCol(['EQ NO.', 'EQ NO', 'EQ.NO', 'EQUIPMENTS', 'GSE'], 0);
+              const cSym = findFastCol(['อาการ', 'SYMPTOM', 'DAMAGE', 'SCHEDULE'], 1);
+              const cPri = findFastCol(['PRIORITY'], 2);
+              const cStat = findFastCol(['สถานะ W/O', 'STATUS W/O', 'STATUS'], 4);
+              for (let r = 1; r < mVals.length; r++) {
+                const eq = (mVals[r][cEq] || '').toString().trim();
+                if (!eq) continue;
+                const sym = (mVals[r][cSym] || '').toString().trim();
+                const pri = (mVals[r][cPri] || '').toString().trim().toUpperCase();
+                if (pri !== 'PM' && !/^PM\b/i.test(sym)) continue;
+                const st = normalizeWoKpiStatus_(cStat < mVals[r].length ? mVals[r][cStat] : '');
+                if (st === 'OPEN') openCnt++;
+                else if (st === 'U/S') usCnt++;
+              }
+            }
+          }
+        }
+
+        if ((openCnt + usCnt) > 0) {
+          carryOverPmAlert.push({
+            month: mInfo.month,
+            year: mInfo.year,
+            monthKey: mKey,
+            monthEn: monthsEn[mInfo.month - 1],
+            monthTh: monthsTh[mInfo.month - 1],
+            openCount: openCnt,
+            usCount: usCnt,
+            totalUnfinished: openCnt + usCnt
+          });
+        }
+      }
+    } catch (coErr) {
+      Logger.log('Warning scanning carryOverPmAlert: ' + coErr.message);
+    }
+
     return {
       success: true,
       tabFound: true,
@@ -8645,6 +8920,7 @@ function getMonthlyKpiReport(monthNum, yearNum, requesterEmpId) {
       cmAllItems: cmAllItems,
       duplicateWos: parsedCurr.duplicateWos,
       savedDecisions: savedDecisions,
+      carryOverPmAlert: carryOverPmAlert,
       generatedAt: generatedAt
     };
   } catch (err) {
