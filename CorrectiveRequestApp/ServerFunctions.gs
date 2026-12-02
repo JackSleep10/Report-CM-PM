@@ -15,21 +15,20 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v196',
-  releaseDate: '01/12/2026',
+  version: 'v197',
+  releaseDate: '03/12/2026',
   targetRoles: ['admin', 'supervisor'],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v196 (จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager)',
-  summary: 'จำกัดขั้นตอนอนุมัติและส่งกลับแก้ไขในระดับ Manager (ทั้งใบแจ้งซ่อม CM และแผน PM) ให้กดได้เฉพาะบัญชี Manager เท่านั้น ป้องกัน Admin กดอนุมัติแทนพลาด',
+  title: 'อัปเดตระบบเป็น v197 (จัดรูปแบบวันที่แจ้งให้เป็น ว/ด/ป เหมือนกันทั้งหมด)',
+  summary: 'ปรับให้การอ่านและแสดงผลช่อง InformDate, DueDate และ ReceivedDate เป็นรูปแบบ วัน/เดือน/ปี (DD/MM/YYYY) เหมือนกันทุกแถว',
   highlights: [
-    'ซ่อนปุ่ม "อนุมัติ (Manager)" และล็อกสิทธิ์ฝั่ง Server ทั้ง CM (managerApprove / managerReject) และ PM (approvePmManager / rejectPmTaskCard ขั้น Manager) ให้ทำได้เฉพาะบัญชี Manager เท่านั้น',
-    'Admin ยังดูรายละเอียดใบงานและกดปุ่ม "ปิด W/O ใน Sheet" ได้ตามปกติ'
+    'จัดรูปแบบวันที่แจ้ง (InformDate) วันครบกำหนด (DueDate) และวันที่รับแจ้ง (ReceivedDate) เป็น ว/ด/ป ทั้งหน้าตารางหลัก สถานะ GSE ฟอร์มช่าง และหน้าอนุมัติ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v196',
-  publicSummary: 'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ',
+  publicTitle: 'อัปเดตระบบเป็น v197',
+  publicSummary: 'ปรับปรุงความสม่ำเสมอในการแสดงผลวันที่ในตาราง',
   publicHighlights: [
-    'ปรับปรุงความเสถียรของระบบโดยรวม'
+    'ปรับการแสดงผลวันที่แจ้งให้เป็นรูปแบบ วัน/เดือน/ปี เหมือนกันทุกแถว'
   ]
 };
 
@@ -699,7 +698,7 @@ function getRequests(employeeId, role) {
         const headerName = headers[j];
         if (headerName === 'InformTime' || headerName === 'ReceivedTime' || headerName === 'CompleteTime' || headerName === 'TechnicianTime' || headerName === 'EstimateTime' || headerName === 'SupervisorTime' || headerName === 'ManagerTime' || headerName === 'AcceptedTime') {
           value = formatTime24(value);
-        } else if (headerName === 'EstimateDate' || headerName === 'CompleteDate' || headerName === 'TechnicianDate' || headerName === 'SupervisorDate' || headerName === 'ManagerDate' || headerName === 'AcceptedDate') {
+        } else if (headerName === 'InformDate' || headerName === 'DueDate' || headerName === 'ReceivedDate' || headerName === 'EstimateDate' || headerName === 'CompleteDate' || headerName === 'TechnicianDate' || headerName === 'SupervisorDate' || headerName === 'ManagerDate' || headerName === 'AcceptedDate') {
           value = formatDateDMY(value);
         } else if (value instanceof Date) {
           value = formatDate(value);
@@ -741,7 +740,7 @@ function getRequestByUUID(identifier) {
           const headerName = headers[j];
           if (headerName === 'InformTime' || headerName === 'ReceivedTime' || headerName === 'CompleteTime' || headerName === 'TechnicianTime' || headerName === 'EstimateTime' || headerName === 'SupervisorTime' || headerName === 'ManagerTime' || headerName === 'AcceptedTime') {
             value = formatTime24(value);
-          } else if (headerName === 'EstimateDate' || headerName === 'CompleteDate' || headerName === 'TechnicianDate' || headerName === 'SupervisorDate' || headerName === 'ManagerDate' || headerName === 'AcceptedDate') {
+          } else if (headerName === 'InformDate' || headerName === 'DueDate' || headerName === 'ReceivedDate' || headerName === 'EstimateDate' || headerName === 'CompleteDate' || headerName === 'TechnicianDate' || headerName === 'SupervisorDate' || headerName === 'ManagerDate' || headerName === 'AcceptedDate') {
             value = formatDateDMY(value);
           } else if (value instanceof Date) {
             value = formatDate(value);
@@ -2316,7 +2315,7 @@ function checkDuplicateEquipment(equipmentCode, excludeUuid) {
       if (eqCode === codeToCheck && status !== 'เสร็จสิ้น') {
         existing.push({
           requestId: (row[1] || '').toString(),
-          informDate: row[2] instanceof Date ? formatDate(row[2]) : (row[2] || '').toString(),
+          informDate: formatDateDMY(row[2]),
           status: status,
           damageAppearance: (row[8] || '').toString()
         });

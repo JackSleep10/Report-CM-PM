@@ -1280,7 +1280,7 @@ function renderTable(requests, hasActiveFilter) {
   html += '<td class="col-wo">' + (r.WorkOrderNo ? '<span class="badge-wo">' + escapeHtml(r.WorkOrderNo) + '</span>' : '-') + '</td>';
   html += '<td class="col-date">' +
       '<span class="m-only m-cell-label"><i class="far fa-calendar-alt"></i> วันที่แจ้ง:</span>' +
-      '<span class="m-cell-val">' + escapeHtml(r.InformDate || '-') + '</span>' +
+      '<span class="m-cell-val">' + escapeHtml(formatDateDMY(r.InformDate) || '-') + '</span>' +
       '</td>';
   html += '<td class="col-eq-name">' +
       '<div class="m-only m-cell-label"><i class="fas fa-truck-pickup"></i> อุปกรณ์ (GSE):</div>' +
@@ -1939,7 +1939,7 @@ function renderGseDashboard() {
     html += '<td style="text-align:center; font-weight:600; color:var(--gray);">' + (index + 1) + '</td>';
     html += '<td class="cell-equipment-code"><strong>' + escapeHtml(r.EquipmentCode || '-') + '</strong></td>';
     html += '<td>' + escapeHtml(r.EquipmentName || '-') + '</td>';
-    html += '<td>' + escapeHtml(r.InformDate || '-') + '</td>';
+    html += '<td>' + escapeHtml(formatDateDMY(r.InformDate) || '-') + '</td>';
     html += '<td><div class="gse-table-details" title="' + escapeAttr(r.DamageAppearance || '') + '">' + escapeHtml(r.DamageAppearance || '-') + '</div></td>';
     html += '<td>' + (r.EstimateDate ? '<span class="badge-rts">' + escapeHtml(r.EstimateDate) + '</span>' : '<span style="color:var(--gray);">-</span>') + '</td>';
     html += '<td>' + (r.WorkOrderNo ? '<span class="badge-wo">' + escapeHtml(r.WorkOrderNo) + '</span>' : '-') + '</td>';
@@ -1979,13 +1979,13 @@ function renderGseDashboard() {
    let html = '';
    completedList.forEach(function(r, index) {
     const details = r.MaintenanceDetails || r.DamageAppearance || '-';
-    const rtsDate = r.CompleteDate || r.EstimateDate || r.InformDate || '-';
+    const rtsDate = formatDateDMY(r.CompleteDate || r.EstimateDate || r.InformDate) || '-';
     const isAdmin = currentUser.role === 'admin';
     html += '<tr>';
     html += '<td style="text-align:center; font-weight:600; color:var(--gray);">' + (index + 1) + '</td>';
     html += '<td class="cell-equipment-code"><strong>' + escapeHtml(r.EquipmentCode || '-') + '</strong></td>';
     html += '<td>' + escapeHtml(r.EquipmentName || '-') + '</td>';
-    html += '<td>' + escapeHtml(r.InformDate || '-') + '</td>';
+    html += '<td>' + escapeHtml(formatDateDMY(r.InformDate) || '-') + '</td>';
     html += '<td><div class="gse-table-details" title="' + escapeAttr(details) + '">' + escapeHtml(details) + '</div></td>';
     html += '<td><span class="badge-completed-date">' + escapeHtml(rtsDate) + '</span></td>';
     html += '<td>' + (r.WorkOrderNo ? '<span class="badge-wo">' + escapeHtml(r.WorkOrderNo) + '</span>' : '-') + '</td>';
@@ -3688,7 +3688,7 @@ function showDuplicateModal(equipmentCode, existingRequests, data, mode, uuid) {
        '<span class="dup-rid">ใบที่ ' + escapeHtml(String(r.requestId || '-')) + '</span>' +
        '<span class="dup-status">' + escapeHtml(String(r.status || '')) + '</span>' +
        '<div style="margin-top:4px;color:#555;">' +
-       '📅 ' + escapeHtml(String(r.informDate || '-')) + '  |  อาการ: ' + escapeHtml(damageSnippet) +
+       '📅 ' + escapeHtml(formatDateDMY(r.informDate) || '-') + '  |  อาการ: ' + escapeHtml(damageSnippet) +
        '</div></div>';
   }).join('') || '<div style="color:#64748B;padding:8px;">พบรายการที่ยังไม่เสร็จสิ้น</div>';
  }
@@ -3756,11 +3756,11 @@ function showTechnicianForm(uuid) {
    setText('tViewWorkOrderNo', request.WorkOrderNo || '-');
    setText('tViewEquipmentCode', request.EquipmentCode || '-');
    setText('tViewEquipmentName', request.EquipmentName || '-');
-   setText('tViewInformDateTime', (request.InformDate || '-') + ' ' + (cleanDisplayTime(request.InformTime) || ''));
+   setText('tViewInformDateTime', (formatDateDMY(request.InformDate) || '-') + ' ' + (cleanDisplayTime(request.InformTime) || ''));
    setText('tViewHrKm', request.HrKm || '-');
    setText('tViewDamageAppearance', request.DamageAppearance || '-');
    setText('tViewRequester', (request.RequesterName || '-') + (request.RequesterID ? ' (' + request.RequesterID + ')' : ''));
-   setText('tViewReceiver', (request.ReceivedBy || '-') + (request.ReceivedDate ? ' (' + request.ReceivedDate + ' ' + cleanDisplayTime(request.ReceivedTime) + ')' : ''));
+   setText('tViewReceiver', (request.ReceivedBy || '-') + (request.ReceivedDate ? ' (' + formatDateDMY(request.ReceivedDate) + ' ' + cleanDisplayTime(request.ReceivedTime) + ')' : ''));
    setText('tViewEstimateDateTime', (formatDateDMY(request.EstimateDate) || '-') + (request.EstimateTime ? ' ' + cleanDisplayTime(request.EstimateTime) : ''));
    const reworkAlert = document.getElementById('techReworkAlert');
    const reworkText = document.getElementById('techReworkReasonText');
@@ -4065,7 +4065,7 @@ function showEndorsementModal(uuid) {
    setText('endEqName', request.EquipmentName || '-');
    setText('endReqId', request.RequestID || '-');
    setText('endWoNo', request.WorkOrderNo || '-');
-   setText('endInformDate', request.InformDate || '-');
+   setText('endInformDate', formatDateDMY(request.InformDate) || '-');
    setText('endRequester', (request.RequesterName || '') + (request.RequesterID ? ' (' + request.RequesterID + ')' : ''));
    setText('endDamage', request.DamageAppearance || '-');
    setText('endMaintenanceDetails', request.MaintenanceDetails || '(ยังไม่มีรายละเอียด)');

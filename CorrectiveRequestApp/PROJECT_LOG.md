@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @215 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v196`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @215 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v196`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @216 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v197`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @216 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v197`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -164,10 +164,24 @@ git push -u origin main
 19. **หน้าสรุปรายสัปดาห์ PM ดึงงานค้างเดือนก่อน + เชื่อม KPI รายเดือน (`v194` Silent Rollout)**: ตรวจ Syntax, CSS Brace, Node VM Tests, Deploy `@213` ทั้ง 2 ตัว และตรวจบนเว็บจริงแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเปิดสรุป PM รายสัปดาห์เทียบกับหน้าพิมพ์ A4 จริง และการส่งเข้า LINE**
 20. **แก้ไขชื่อ Manager ผู้อนุมัติใน W/O `2364502`, `2368826`, `2368442` (`v195`)**: แก้ชื่อในชีต `Requests` เป็น `Mr. Non Vismitananda` (`TL130056`) ครบทั้ง 3 ใบแล้ว — **รอผู้ใช้กด `Ctrl+F5` เปิดดูหน้า Print A4 ทั้ง 3 ใบยืนยันผลบนหน้าเว็บจริง**
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
+22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-03 00:20 — จัดรูปแบบวันที่แจ้ง (`InformDate`), `DueDate` และ `ReceivedDate` เป็น `ว/ด/ป` เหมือนกันทั้งหมด (`v197` — Silent Rollout) — Deploy @216 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - สังเกตช่อง `วันที่แจ้ง` ในตารางแสดงปนกันระหว่าง `2026-12-02` (แจ้งผ่านเว็บ) กับ `02/12/2026` (แจ้งผ่าน LINE) ให้แก้เป็นรูปแบบเดียวกัน (`ว/ด/ป`)
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - เพิ่ม `InformDate`, `DueDate`, `ReceivedDate` เข้าเงื่อนไขแปลงผ่าน `formatDateDMY()` ใน `getRequests()` และ `getRequestByUUID()` รวมถึง `checkDuplicateEquipment()` (คงการจัดเก็บลงชีตแบบเดิมไว้ไม่กระทบข้อมูลเก่าและไม่เสี่ยง Google Sheets สลับวัน/เดือน)
+     - อัปเดต `APP_VERSION_INFO` เป็น `v197` (Silent Rollout)
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** ครอบ `formatDateDMY(...)` ทุกจุดแสดงผลวันที่แจ้ง (`renderTable`, `renderGseDashboard` ทั้งตารางค้างและเสร็จสิ้น, Modal แจ้งเตือนซ้ำ, ฟอร์มช่าง `tViewInformDateTime`/`tViewReceiver`, และ Modal อนุมัติ `endInformDate`)
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต `#whatsNewVersionPill` (`v197`), Deploy `@216` และบันทึก Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` 0 errors, `Stylesheet.html` & `PmEmbeddedTemplates.html` `0` diff
+  - Server VM & Client VM Unit Tests (`2026-12-02` ↔ `02/12/2026` และ `parseDateToInput`) ผ่านครบ
 
 ### 2026-12-01 16:28 — จำกัดสิทธิ์อนุมัติ/ส่งกลับขั้น Manager เฉพาะบัญชี Manager เท่านั้น (ตัวเลือก A) (`v196` — Silent Rollout) — Deploy @215 (หลัก & รอง)
 - **คำขอผู้ใช้:**
