@@ -301,6 +301,20 @@
       </button>
      </div>
     </div>
+    <div id="pmOverdueAlertBanner" class="pm-overdue-banner" style="display:none;">
+     <div class="pm-overdue-banner-left">
+      <div class="pm-overdue-banner-icon"><i class="fas fa-fire"></i></div>
+      <div>
+       <div class="pm-overdue-banner-title" id="pmOverdueBannerTitle">พบงาน PM เกินกำหนด (Overdue)</div>
+       <div class="pm-overdue-banner-sub" id="pmOverdueBannerSub">กรุณาดำเนินการอุปกรณ์ที่ค้างเกินกำหนดก่อน</div>
+      </div>
+     </div>
+     <div class="pm-overdue-banner-actions">
+      <button type="button" class="btn btn-sm btn-danger" id="btnPmOverdueBannerToggle" onclick="togglePmOverdueFilter()">
+       <i class="fas fa-filter"></i> ดูเฉพาะงาน Overdue
+      </button>
+     </div>
+    </div>
     <div class="toolbar">
      <div class="toolbar-left">
       <button type="button" class="btn btn-primary" id="btnCreatePmToolbar" onclick="openCreatePmModal()">
@@ -314,6 +328,9 @@
       </button>
       <button type="button" class="btn btn-filter-chip" id="btnPmMyPending" onclick="togglePmMyPending()" aria-pressed="false" title="กรองเฉพาะแผน PM ที่รอการดำเนินการของคุณ">
        <i class="fas fa-user-clock"></i> งานที่รอฉัน
+      </button>
+      <button type="button" class="btn btn-filter-chip btn-overdue-chip" id="btnPmOverdueFilter" onclick="togglePmOverdueFilter()" aria-pressed="false" title="กรองเฉพาะแผน PM ที่เลยกำหนดแล้วยังไม่เสร็จ">
+       <i class="fas fa-fire"></i> เกินกำหนด (<span id="pmOverdueCountBadge">0</span>)
       </button>
       <button type="button" class="btn btn-outline btn-scan-filter" id="btnFilterScanPm" style="display:none;" onclick="togglePendingScanFilterPm()" title="กรองเฉพาะใบงาน PM ที่ปิดแล้วแต่ยังไม่ได้สแกนเก็บลง Drive กลาง (เฉพาะ Admin)">
        <i class="fas fa-folder-open"></i> รอสแกน Drive (<span id="pmPendingScanCount">0</span>)
@@ -358,6 +375,8 @@
       <label for="pmStatusFilter" class="sr-only">กรองตามสถานะ PM</label>
       <select id="pmStatusFilter" class="filter-select" onchange="filterPmTable()">
        <option value="">สถานะทั้งหมด</option>
+       <option value="OVERDUE">🔥 เกินกำหนด (Overdue)</option>
+       <option value="DUE_SOON">⏰ ใกล้ครบกำหนด (5 วันสุดท้าย)</option>
        <option value="รอดำเนินการ">รอดำเนินการ</option>
        <option value="กำลังซ่อม">กำลังซ่อม</option>
        <option value="รอตรวจสอบ">รอตรวจ/อนุมัติ (ทั้งหมด)</option>
@@ -377,9 +396,17 @@
     </div>
     <div id="pmTableMetaBar" class="table-meta-bar">
      <span id="pmTableMetaCount" class="table-meta-count">แสดง 0 รายการ</span>
-     <button type="button" id="btnClearPmFilters" class="btn btn-xs btn-secondary" style="display:none;" onclick="clearPmFilters()">
-      <i class="fas fa-times"></i> ล้างตัวกรอง
-     </button>
+     <div class="pm-meta-right">
+      <label for="pmSortSelect" class="pm-sort-label"><i class="fas fa-sort-amount-down"></i> เรียง:</label>
+      <select id="pmSortSelect" class="filter-select pm-sort-select" onchange="filterPmTable()" aria-label="เรียงลำดับแผน PM">
+       <option value="overdue_first" selected>งานเกินกำหนดขึ้นก่อน</option>
+       <option value="newest">ล่าสุดก่อน</option>
+       <option value="oldest">เก่าสุดก่อน</option>
+      </select>
+      <button type="button" id="btnClearPmFilters" class="btn btn-xs btn-secondary" style="display:none;" onclick="clearPmFilters()">
+       <i class="fas fa-times"></i> ล้างตัวกรอง
+      </button>
+     </div>
     </div>
     <div class="table-container">
      <table class="data-table pm-table">
@@ -2528,7 +2555,7 @@
      <div>
       <div class="u-flex-wrap u-gap-8">
        <h3 id="whatsNewTitle" class="m-hdr-title">มีอะไรใหม่ในระบบ</h3>
-       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v197</span>
+       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v198</span>
       </div>
       <div id="whatsNewDate" class="u-text-sm u-text-muted"></div>
      </div>

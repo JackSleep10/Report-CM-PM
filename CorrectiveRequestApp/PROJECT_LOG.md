@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @216 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v197`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @216 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v197`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @217 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v198`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @217 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v198`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -165,10 +165,27 @@ git push -u origin main
 20. **แก้ไขชื่อ Manager ผู้อนุมัติใน W/O `2364502`, `2368826`, `2368442` (`v195`)**: แก้ชื่อในชีต `Requests` เป็น `Mr. Non Vismitananda` (`TL130056`) ครบทั้ง 3 ใบแล้ว — **รอผู้ใช้กด `Ctrl+F5` เปิดดูหน้า Print A4 ทั้ง 3 ใบยืนยันผลบนหน้าเว็บจริง**
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
+23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-04 18:34 — ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon) พร้อมดันขึ้นบนสุด (`v198` — แจ้งเตือนแยก Role) — Deploy @217 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - เพิ่มระบบแจ้งเตือน **Overdue** เฉพาะหน้า **แผน PM** (ยังไม่ทำฝั่ง CM) โดยดันงานค้างที่เกินกำหนดขึ้นบนสุด (เลือกสลับเรียงได้), เพิ่มเตือนช่วง 5 วันสุดท้ายของเดือน, และแจ้งเตือนการอัปเดตไปยัง `Technician`, `Supervisor`, `Manager`, `Admin` (ส่วน `User` ทั่วไปให้แจ้งข้อความปรับปรุงทั่วไป)
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v198`, ตั้ง `targetRoles: ['admin', 'supervisor', 'manager', 'technician']`, `silentWhatsNew: false`, `silentBannerForNonTargets: false` พร้อมข้อความเฉพาะสายช่าง/หัวหน้าและ `publicSummary`/`publicHighlights` สำหรับ User ทั่วไป
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):**
+     - เพิ่มแถบเตือน `#pmOverdueAlertBanner`, ปุ่มกรอง 1 คลิก `#btnPmOverdueFilter` (`เกินกำหนด`), ตัวเลือก `OVERDUE`/`DUE_SOON` ใน `#pmStatusFilter` และตัวเลือกเรียงลำดับ `#pmSortSelect` (`งานเกินกำหนดขึ้นก่อน` / `ล่าสุดก่อน` / `เก่าสุดก่อน`) เฉพาะใน `#viewPm`
+     - เพิ่ม CSS ป้าย `OVERDUE` (สีแดง / แดงเข้มเมื่อเกิน ≥ 30 วัน), ป้าย `ใกล้ครบกำหนด` (สีส้มเหลือง) และแถบสีขอบซ้ายในตาราง โดยไม่กระทบ `@media print`
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เพิ่ม `isPmStatusFinished()`, `parsePmPlanDateInfo()`, `getPmOverdueInfo()`, `updatePmOverdueSummaryUI()`, `togglePmOverdueFilter()`, `sortPmRequestsList()`
+     - เชื่อมเข้ากับ `filterPmTable()`, `clearPmFilters()` และ `renderPmTable()` พร้อมแสดงป้าย Overdue / ใกล้ครบกำหนด ในคอลัมน์สถานะของทุกแถว
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Deploy `@217` และบันทึก Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` 0 errors, CSS Brace Balanced (`927/927`), `PmEmbeddedTemplates.html` `0` diff
+  - Unit Tests (`getPmOverdueInfo`, `sortPmRequestsList`, Role-targeted What's New) ผ่านครบ
 
 ### 2026-12-03 00:20 — จัดรูปแบบวันที่แจ้ง (`InformDate`), `DueDate` และ `ReceivedDate` เป็น `ว/ด/ป` เหมือนกันทั้งหมด (`v197` — Silent Rollout) — Deploy @216 (หลัก & รอง)
 - **คำขอผู้ใช้:**
