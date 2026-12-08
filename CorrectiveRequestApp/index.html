@@ -326,6 +326,9 @@
       <button type="button" class="btn btn-outline" id="btnPmWeeklySummaryToolbar" onclick="openPmWeeklySummaryModal()" style="display:none;" title="ดึงสรุปงาน PM ที่ยัง OPEN ตามเดือนที่เลือก เพื่อส่งให้หัวหน้างาน (เฉพาะ Admin / Sup / Manager)">
        <i class="fas fa-chart-pie"></i> สรุป PM รายสัปดาห์ (OPEN)
       </button>
+      <button type="button" class="btn btn-outline" id="btnPmPlanBoardToolbar" onclick="openPmPlanBoardPrintPage()" style="display:none;" title="พิมพ์ใบแผน PM แปะบอร์ดรายเดือน (A4) พร้อมงาน Overdue ค้างจากเดือนก่อน (เฉพาะ Admin / Sup / Manager)">
+       <i class="fas fa-clipboard-list"></i> พิมพ์แผน PM แปะบอร์ด (A4)
+      </button>
       <button type="button" class="btn btn-filter-chip" id="btnPmMyPending" onclick="togglePmMyPending()" aria-pressed="false" title="กรองเฉพาะแผน PM ที่รอการดำเนินการของคุณ">
        <i class="fas fa-user-clock"></i> งานที่รอฉัน
       </button>
@@ -1370,6 +1373,80 @@
     <div class="pm-weekly-print-outer">
       <div class="pm-weekly-print-sheet" id="pmWeeklyPrintContentArea">
         <!-- Populated dynamically by renderPmWeeklySummaryPrintSheet() -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================== -->
+  <!-- 4.3 MONTHLY PM PLAN BOARD A4 PRINT PAGE (v199) -->
+  <!-- =============================== -->
+  <div id="pmPlanBoardPrintPage" class="page">
+    <div class="print-toolbar no-print pm-board-toolbar">
+      <div class="pm-board-toolbar-row">
+        <button type="button" class="btn btn-secondary" onclick="closePmPlanBoardPrintPage()">
+          <i class="fas fa-arrow-left"></i> กลับหน้าแผน PM
+        </button>
+        <div class="pm-board-ctl-group">
+          <label for="pmBoardMonthSelect" class="sr-only">เดือน</label>
+          <select id="pmBoardMonthSelect" class="pm-board-select" onchange="onPmBoardPeriodOrLookbackChange()"></select>
+          <label for="pmBoardYearSelect" class="sr-only">ปี</label>
+          <select id="pmBoardYearSelect" class="pm-board-select" onchange="onPmBoardPeriodOrLookbackChange()"></select>
+          <button type="button" class="btn btn-outline-light btn-sm" id="btnPmBoardReload" onclick="loadPmPlanBoardData()">
+            <i class="fas fa-sync-alt"></i> ดึงข้อมูล
+          </button>
+        </div>
+        <div class="pm-board-ctl-group">
+          <input type="file" id="pmBoardExcelFileInput" accept=".xlsx,.xls" style="display:none;" onchange="handlePmBoardExcelUpload(event)">
+          <button type="button" class="btn btn-outline-light btn-sm" id="btnPmBoardUploadExcel" onclick="triggerPmBoardExcelUpload()">
+            <i class="fas fa-file-excel"></i> อัปโหลด Excel แผน PM
+          </button>
+          <div id="pmBoardExcelSheetWrap" class="pm-board-ctl-group" style="display:none;">
+            <label for="pmBoardExcelSheetSelect" class="sr-only">เลือกแท็บ Excel</label>
+            <select id="pmBoardExcelSheetSelect" class="pm-board-select" onchange="handlePmBoardExcelSheetChange()"></select>
+            <button type="button" class="btn btn-warning btn-sm" onclick="resetPmBoardToLiveWoMode()" title="สลับกลับไปใช้ข้อมูลสดจากชีต W/O">
+              <i class="fas fa-database"></i> ใช้ข้อมูลสด W/O
+            </button>
+          </div>
+        </div>
+        <div class="pm-board-ctl-group" style="margin-left:auto;">
+          <button type="button" class="btn btn-success btn-sm" id="btnPmBoardExportExcel" onclick="exportPmPlanBoardExcel()">
+            <i class="fas fa-file-download"></i> Export Excel
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="triggerPmPlanBoardPrintA4()">
+            <i class="fas fa-print"></i> พิมพ์ A4 / Save PDF
+          </button>
+        </div>
+      </div>
+      <div class="pm-board-toolbar-row pm-board-toolbar-row-sub">
+        <label class="pm-board-chk-pill">
+          <input type="checkbox" id="pmBoardIncludeOverdue" checked onchange="renderPmPlanBoardSheet()">
+          <span>รวมงาน Overdue ค้างจากเดือนก่อน (ไว้บนสุด)</span>
+        </label>
+        <div class="pm-board-ctl-group">
+          <label for="pmBoardLookbackSelect" style="font-size:0.78rem; color:#CBD5E1; margin:0;">ย้อนดู Overdue:</label>
+          <select id="pmBoardLookbackSelect" class="pm-board-select pm-board-select-sm" onchange="onPmBoardPeriodOrLookbackChange()">
+            <option value="3m" selected>3 เดือน</option>
+            <option value="all">ทั้งหมด (12 เดือน)</option>
+          </select>
+        </div>
+        <label class="pm-board-chk-pill">
+          <input type="checkbox" id="pmBoardIncludeTowable" onchange="renderPmPlanBoardSheet()">
+          <span>รวมอุปกรณ์พ่วง (BC / TB / PS ลากจูง)</span>
+        </label>
+        <label class="pm-board-chk-pill">
+          <input type="checkbox" id="pmBoardHideCompleted" onchange="renderPmPlanBoardSheet()">
+          <span>ซ่อนคันที่ทำเสร็จแล้ว</span>
+        </label>
+        <button type="button" class="btn btn-danger btn-sm" id="btnPmBoardClearManualUs" onclick="clearPmBoardManualUs()" style="display:none;" title="ล้างรายการที่คลิกติด U/S เองทั้งหมด">
+          <i class="fas fa-eraser"></i> ล้างที่ติ๊ก U/S เอง (0)
+        </button>
+        <span class="pm-board-hint-text">💡 คลิกช่อง HR / KM เพื่อติด/เอาออก U/S (เฉพาะใบพิมพ์ ไม่แก้ชีต)</span>
+      </div>
+    </div>
+
+    <div class="pm-board-print-outer">
+      <div class="pm-board-print-sheet" id="pmPlanBoardContentArea">
+        <!-- Populated dynamically by renderPmPlanBoardSheet() -->
       </div>
     </div>
   </div>
@@ -2555,7 +2632,7 @@
      <div>
       <div class="u-flex-wrap u-gap-8">
        <h3 id="whatsNewTitle" class="m-hdr-title">มีอะไรใหม่ในระบบ</h3>
-       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v198</span>
+       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v199</span>
       </div>
       <div id="whatsNewDate" class="u-text-sm u-text-muted"></div>
      </div>

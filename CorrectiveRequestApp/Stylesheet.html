@@ -3028,10 +3028,11 @@ th.dt-only {
     display: none !important;
   }
 
-  .page:not(#printPage):not(#pmPrintPage):not(#pmWeeklySummaryPrintPage) { display: none !important; }
+  .page:not(#printPage):not(#pmPrintPage):not(#pmWeeklySummaryPrintPage):not(#pmPlanBoardPrintPage) { display: none !important; }
   #printPage.active,
   #pmPrintPage.active,
-  #pmWeeklySummaryPrintPage.active {
+  #pmWeeklySummaryPrintPage.active,
+  #pmPlanBoardPrintPage.active {
     display: block !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -5261,6 +5262,316 @@ canvas.pm-print-page-bg,
   .pm-table tbody tr.pm-card-row.is-pm-due-soon {
     background-color: #FFFBEB;
     box-shadow: inset 4px 0 0 #F59E0B;
+  }
+
+  /* ============================================================
+     MONTHLY PM PLAN BOARD A4 PRINT SHEET (v199)
+     ============================================================ */
+  #pmPlanBoardPrintPage {
+    display: none;
+    width: 100%;
+    min-height: 100vh;
+    background: #475569;
+  }
+  #pmPlanBoardPrintPage.active {
+    display: block;
+  }
+  #pmPlanBoardPrintPage .pm-board-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background: #1E293B;
+    color: #FFFFFF;
+    padding: 10px 16px;
+    border-bottom: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pm-board-toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .pm-board-toolbar-row-sub {
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    gap: 10px;
+  }
+  .pm-board-ctl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pm-board-select {
+    background: #0F172A;
+    color: #F8FAFC;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pm-board-select-sm {
+    padding: 4px 8px;
+    font-size: 0.78rem;
+  }
+  .pm-board-toolbar .btn-outline-light {
+    background: rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
+    border: 1px solid rgba(248, 250, 252, 0.35);
+  }
+  .pm-board-toolbar .btn-outline-light:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: #F8FAFC;
+  }
+  .pm-board-chk-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: #F8FAFC;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 4px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+  }
+  .pm-board-chk-pill input {
+    width: 14px;
+    height: 14px;
+    accent-color: #EF4444;
+    cursor: pointer;
+  }
+  .pm-board-hint-text {
+    font-size: 0.78rem;
+    color: #FDE68A;
+    font-weight: 600;
+  }
+
+  .pm-board-print-outer {
+    padding: 20px 12px 40px 12px;
+    display: flex;
+    justify-content: center;
+  }
+  .pm-board-print-sheet {
+    width: 210mm;
+    min-height: 297mm;
+    background: #FFFFFF;
+    padding: 11mm 11mm 14mm 11mm;
+    box-sizing: border-box;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+    font-family: 'Sarabun', Arial, sans-serif;
+    color: #0F172A;
+  }
+  .pm-board-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    border-bottom: 2.5px solid #0F172A;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+  }
+  .pm-board-title {
+    font-size: 13.5pt;
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: 0.2px;
+    line-height: 1.25;
+  }
+  .pm-board-subtitle {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #B91C1C;
+    margin-top: 2px;
+  }
+  .pm-board-meta {
+    text-align: right;
+    font-size: 8pt;
+    color: #334155;
+    line-height: 1.4;
+  }
+  .pm-board-info-banner {
+    border: 1px solid #F59E0B;
+    background: #FFFBEB;
+    color: #92400E;
+    padding: 6px 10px;
+    font-size: 8.5pt;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .pm-board-section-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    font-size: 9.2pt;
+    font-weight: 800;
+    margin-top: 6px;
+    margin-bottom: 0;
+    border: 1px solid #1E293B;
+    border-bottom: none;
+  }
+  .pm-board-section-hdr.is-overdue {
+    background: #FEE2E2;
+    color: #991B1B;
+    border-color: #991B1B;
+  }
+  .pm-board-section-hdr.is-current {
+    background: #E2E8F0;
+    color: #0F172A;
+    border-color: #1E293B;
+  }
+  .pm-board-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.8pt;
+    table-layout: fixed;
+    margin-bottom: 10px;
+  }
+  .pm-board-table thead {
+    display: table-header-group;
+  }
+  .pm-board-table th,
+  .pm-board-table td {
+    border: 1px solid #334155;
+    padding: 3.5px 5px;
+    vertical-align: middle;
+    word-wrap: break-word;
+  }
+  .pm-board-table th {
+    background: #F1F5F9;
+    color: #0F172A;
+    font-weight: 800;
+    font-size: 8pt;
+    text-align: center;
+    padding: 5px 4px;
+  }
+  .pm-board-table.is-overdue th {
+    background: #FEF2F2;
+    color: #7F1D1D;
+    border-color: #991B1B;
+  }
+  .pm-board-table.is-overdue td {
+    border-color: #7F1D1D;
+  }
+  .pm-board-table tbody tr {
+    height: 25px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .pm-board-month-subrow td {
+    background: #FFF1F2 !important;
+    color: #991B1B;
+    font-weight: 800;
+    font-size: 8.3pt;
+    padding: 3px 7px !important;
+    text-align: left !important;
+  }
+  .pm-board-cell-code {
+    font-weight: 700;
+    color: #0F172A;
+    padding-left: 7px !important;
+  }
+  .pm-board-cell-center {
+    text-align: center;
+  }
+  .pm-board-cell-wo {
+    text-align: center;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.4pt;
+    font-weight: 600;
+  }
+  .pm-board-us-cell {
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    padding: 2px 3px !important;
+  }
+  .pm-board-us-cell:hover {
+    background: #FFF5F5;
+  }
+  .pm-board-us-badge {
+    display: inline-block;
+    color: #DC2626;
+    font-weight: 900;
+    font-size: 9.2pt;
+    letter-spacing: 0.4px;
+    line-height: 1.1;
+  }
+  .pm-board-us-ghost {
+    display: inline-block;
+    font-size: 7pt;
+    font-weight: 700;
+    color: #94A3B8;
+    border: 1px dashed #CBD5E1;
+    border-radius: 4px;
+    padding: 1px 5px;
+    line-height: 1.2;
+  }
+  .pm-board-us-cell:hover .pm-board-us-ghost {
+    color: #DC2626;
+    border-color: #FCA5A5;
+    background: #FEF2F2;
+  }
+  .pm-board-signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 18px;
+    padding-top: 8px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .pm-board-sig-box {
+    text-align: center;
+    font-size: 8.8pt;
+    color: #0F172A;
+    line-height: 1.6;
+  }
+  .pm-board-sig-line {
+    border-bottom: 1px solid #0F172A;
+    height: 24px;
+    margin: 0 auto 4px auto;
+    width: 78%;
+  }
+
+  @page pmPlanBoardPage {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  @media print {
+    #pmPlanBoardPrintPage.active {
+      page: pmPlanBoardPage;
+      display: block !important;
+      background: #FFFFFF !important;
+      min-height: auto !important;
+    }
+    #pmPlanBoardPrintPage.active .pm-board-print-outer {
+      padding: 0 !important;
+      display: block !important;
+      background: #FFFFFF !important;
+    }
+    #pmPlanBoardPrintPage.active .pm-board-print-sheet {
+      width: 100% !important;
+      min-height: auto !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+    }
+    #pmPlanBoardPrintPage.active .pm-board-us-ghost {
+      display: none !important;
+    }
+    #pmPlanBoardPrintPage.active .pm-board-us-cell:hover {
+      background: transparent !important;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

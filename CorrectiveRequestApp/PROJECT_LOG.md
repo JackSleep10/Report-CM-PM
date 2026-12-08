@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @217 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v198`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @217 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v198`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @218 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v199`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @218 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v199`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -170,6 +170,22 @@ git push -u origin main
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-09 02:13 — ใบพิมพ์แผน PM แปะบอร์ดรายเดือน (A4) + ดึงงาน Overdue ไว้บนสุด + คลิกติด U/S (`v199` — Silent Rollout) — Deploy @218 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - นำแนวคิดฟอร์มพิมพ์ A4 (`PM FORM.html`) มาสร้างเป็นหน้าพิมพ์ในระบบสำหรับแปะบอร์ดรายเดือน โดยเลือกเดือน/ปีดึงข้อมูลสดจากชีต W/O (หรืออัปโหลดไฟล์ Excel `.xlsx` แทนได้) พร้อมดึงงาน **Overdue** ค้างจากเดือนก่อนๆ มาวางตารางบนสุด (เรียงเดือนเก่าสุดก่อน) และสามารถคลิกติด/เอาออก `U/S` บนหน้าพรีวิวเฉพาะตอนพิมพ์/Export Excel ได้โดยไม่แก้ข้อมูลในชีตจริง
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v199`, ตั้ง `targetRoles: ['admin', 'supervisor', 'manager']`, `silentWhatsNew: true`, `silentBannerForNonTargets: true` (ไม่เด้งรบกวน User ทั่วไป) และใช้ `getWoSheetMonthlyPmSummary` เดิมโดยไม่ต้องอ่านชีตเพิ่ม
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):**
+     - เพิ่มปุ่ม `#btnPmPlanBoardToolbar` (`พิมพ์แผน PM แปะบอร์ด (A4)`) ใน `#viewPm .toolbar-left` (แสดงเฉพาะ Admin / Supervisor / Manager) และหน้า `#pmPlanBoardPrintPage`
+     - เพิ่มตัวเลือกเดือน/ปี, อัปโหลด `.xlsx` + เลือก Sheet + สลับกลับข้อมูลสด W/O, ปุ่ม `Export Excel`, ปุ่ม `พิมพ์ A4 / Save PDF`, ช่องติ๊ก `รวมงาน Overdue ค้างจากเดือนก่อน` (`3m`/`all`), `รวมอุปกรณ์พ่วง`, `ซ่อนคันที่ทำเสร็จแล้ว`, ปุ่ม `ล้างที่ติ๊ก U/S เอง` และช่องลายเซ็น Supervisor / Manager พร้อม `@page pmPlanBoardPage` แยกต่างหากโดยไม่กระทบใบพิมพ์เดิม
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เชื่อมสิทธิ์การมองเห็น `#btnPmPlanBoardToolbar` และล้าง state (`resetPmPlanBoardStateOnLogout`) ตอนออกจากระบบ
+     - เพิ่ม `isPmBoardTowableCode`, `formatPmBoardPlanLabel`, `formatPmBoardOverdueMonthLabel` (กันวันติดลบเมื่อพิมพ์แผนเดือนหน้าล่วงหน้า), `parsePmBoardExcelMatrix`, `buildPmBoardRenderModel` (กลับลำดับ Overdue เป็นเก่าสุดก่อน), `ensureSheetJsLoaded` (Lazy load), `togglePmBoardRowUs` (คลิกช่อง `HR / KM` แยกตามแถวเฉพาะหน้ากระดาษพิมพ์/Export), และ `exportPmPlanBoardExcel`
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Deploy `@218` และบันทึก Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors, CSS Brace Balanced, `PmEmbeddedTemplates.html` `0` diff
+  - Node VM Unit Tests (`isPmBoardTowableCode`, `formatPmBoardPlanLabel`, `formatPmBoardOverdueMonthLabel`, `parsePmBoardExcelMatrix`, `buildPmBoardRenderModel`) ผ่านครบ
 
 ### 2026-12-04 18:34 — ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon) พร้อมดันขึ้นบนสุด (`v198` — แจ้งเตือนแยก Role) — Deploy @217 (หลัก & รอง)
 - **คำขอผู้ใช้:**
