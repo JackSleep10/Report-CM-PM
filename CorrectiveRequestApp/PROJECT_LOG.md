@@ -171,6 +171,15 @@ git push -u origin main
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
 
+### 2026-12-11 10:37 — ทำความสะอาด Repository (ลบ `_pre_pull_backup/` และรูปทดสอบที่ไม่ใช้งาน) — ไม่กระทบระบบจริง (`@218` / `v199`)
+- **คำขอผู้ใช้:**
+  - ล้างโฟลเดอร์สำรองเก่า (`_pre_pull_backup/`) และไฟล์รูปทดสอบ/debug/preview/inspect/baseline ที่ไม่ได้ใช้ในระบบจริงออกจาก Git Repository (ยังไม่แก้โค้ดระบบ)
+- **รายละเอียดการดำเนินการ:**
+  1. ลบโฟลเดอร์ `CorrectiveRequestApp/_pre_pull_backup/` (`17` ไฟล์สำรองเก่า) ด้วย `git rm -r`
+  2. ลบไฟล์รูปทดสอบ/debug/inspect/baseline/preview ที่ไม่ถูกอ้างอิงในโค้ดและสคริปต์ (`64` ไฟล์) รวมลดขนาดได้ทั้งหมด `81` ไฟล์ (~`13.30 MB`)
+  3. คงไฟล์ใช้งานจริงทั้งหมดไว้ครบ (`assets/favicon.png`, `check_icon.png`, `pm_templates_images/*`, `dashboard_screen.png`, `form_template*`, `template_bg.png`, `GP-409-E-CUP-TLM/image1-2`, `master_p1-p2`)
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** บันทึก Change Log (ไม่รัน `clasp push` / `clasp deploy` เพราะไม่มีการแก้โค้ด Apps Script)
+
 ### 2026-12-09 02:13 — ใบพิมพ์แผน PM แปะบอร์ดรายเดือน (A4) + ดึงงาน Overdue ไว้บนสุด + คลิกติด U/S (`v199` — Silent Rollout) — Deploy @218 (หลัก & รอง)
 - **คำขอผู้ใช้:**
   - นำแนวคิดฟอร์มพิมพ์ A4 (`PM FORM.html`) มาสร้างเป็นหน้าพิมพ์ในระบบสำหรับแปะบอร์ดรายเดือน โดยเลือกเดือน/ปีดึงข้อมูลสดจากชีต W/O (หรืออัปโหลดไฟล์ Excel `.xlsx` แทนได้) พร้อมดึงงาน **Overdue** ค้างจากเดือนก่อนๆ มาวางตารางบนสุด (เรียงเดือนเก่าสุดก่อน) และสามารถคลิกติด/เอาออก `U/S` บนหน้าพรีวิวเฉพาะตอนพิมพ์/Export Excel ได้โดยไม่แก้ข้อมูลในชีตจริง
