@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @220 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v201`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @220 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v201`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @222 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v202`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @222 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v202`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -139,6 +139,7 @@ git push -u origin main
     - การจำ `seen_app_version_<empId>` เฉพาะใน `localStorage` ทำให้บันทึกไม่เข้าเมื่อ `cached_dashboard_data` เต็มโควต้าเบราว์เซอร์ และไม่จำข้ามเครื่อง/มือถือ/LINE → ต้องเก็บแบบ **3 ชั้น** (ตัวแปรในหน่วยความจำ + `localStorage` ที่ล้างแคชตารางออกก่อนเมื่อเต็ม + `PropertiesService` บน Server แยกรหัสพนักงานโดยห้ามนำสถานะรายคนไปเก็บใน Gzip Cache กลาง) และใช้ `ackVersion` แยกจาก `version` เพื่อไม่บังคับคนที่รับทราบแล้วซ้ำอีก
     - การใช้ `setTimeout(checkAndShowWhatsNewOnLogin, 600)` ใน `showDashboard()` ทำให้หน้าต่างประกาศเด้งขึ้นมาใต้ `#loadingOverlay` ตั้งแต่รอบแรกที่โหลดช้า → ต้องย้ายไปเรียกใน `finally` ของ `fetchDashboardWithRetry()` หลัง `hideLoading()` เสร็จ และเช็ก `_loadingCount > 0` ก่อนเปิดเสมอ
     - `formatTime24()` เรียก `getSpreadsheet()` (`SpreadsheetApp.openById()`) ซ้ำทุกเซลล์เวลาในตารางเวลาอ่านข้อมูล cold read (~1,000 แถว) → ต้อง memoize `getSpreadsheet()` และ `SpreadsheetApp.getSpreadsheetTimeZone()` ต่อรอบการทำงาน และข้าม `ensureRequestHeaders()` เมื่อจำนวนและหัวคอลัมน์ท้ายสุดตรงกับ `REQUEST_HEADERS` แล้ว
+21. **เพิ่ม OAuth Scope ใหม่ (`drive`) แล้ว Deploy ผ่าน `clasp` อย่างเดียวทำให้ Web App ยังติด Permission Error**: แม้เจ้าของบัญชีจะกด Run ฟังก์ชัน (`authorizeDrivePhotosFolder()`) ใน Apps Script Editor และกด Allow แล้ว แต่ Web App Deployment เดิมที่ Deploy ผ่าน CLI (`clasp deploy -i`) อาจยังไม่ได้ผูกการยินยอม OAuth Scope ใหม่เข้ากับ Deployment ตัวนั้น ส่งผลให้ผู้ใช้จริงยังเจอ Error `You do not have permission to call DriveApp.getFoldersByName` จนกว่าเจ้าของบัญชีจะกด **"การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → แก้ไข → ทำให้ใช้งานได้"** ใน Apps Script Editor UI 1 ครั้ง (หลังทำ 1 ครั้งแล้ว `clasp deploy -i` รอบต่อๆ ไปจะทำงานได้ทันที)
 
 ---
 
@@ -170,12 +171,24 @@ git push -u origin main
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
-24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`)**: ตรวจ Syntax, VM Unit Tests, Deploy `@219` ทั้ง 2 ตัว, ตรวจหน้าเว็บจริง และผู้ใช้กดรัน `authorizeDrivePhotosFolder()` เชื่อมสิทธิ์ Google Drive เสร็จแล้ว — **รอผู้ใช้ทดสอบถ่าย/อัปโหลดรูปจริงจากมือถือ + กดดูรูปจากใบงานจริง**
+24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200` → ปลดล็อกสิทธิ์ Drive `@221` / `v202`)**: ตรวจ Syntax, VM Unit Tests, Deploy ครบ และเจ้าของบัญชี Apps Script กดยืนยันสิทธิ์ Google Drive ในการ Deploy Web App (`@221` → `@222`) เสร็จเรียบร้อยแล้ว — **รอผู้ใช้ทดสอบถ่าย/อัปโหลดรูปจริงส่งใบแจ้งซ่อม CM และกดดูรูปบนหน้าเว็บจริง**
 25. **แก้หน้าต่างรับทราบเด้งซ้ำ (บันทึกลง Server) + เร่งโหลดหน้าแรกไม่ให้วงกลมหมุนบังประกาศ (`v201`)**: ตรวจ Syntax (`vm.Script`), Server & Client VM Tests, Deploy `@220` ทั้ง 2 ตัว, ยิง `?action=debug_version` และตรวจหน้าเว็บจริงผ่าน Chrome (`verify-v201-f2`, `0` console error, cold load ~11.8s / cached ~3.8s สำหรับ `997` แถว, ไม่มี spinner บัง modal) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดสอบล็อกอินบัญชี User จริง, กดรับทราบครั้งเดียว, รีเฟรช/สลับเครื่อง และเปิดทดสอบจากมือถือ**
+26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-11 17:22 — ประกาศแจ้งอัปเดต `v202` ว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว — Deploy @222 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - หลังเจ้าของบัญชีกด Deploy ผูกสิทธิ์ Google Drive ในหน้า Apps Script (`@221`) เสร็จแล้ว ให้ปล่อยประกาศอัปเดตแจ้งผู้ใช้งานทุกคนว่าสามารถอัปโหลดรูปส่งใบแจ้งซ่อมได้เรียบร้อยแล้ว
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v202` (`ackVersion: 'v202'`, `requireAckRoles: []`, `targetRoles: ['admin', 'supervisor', 'manager', 'technician', 'user']`) แจ้งแก้ไขสิทธิ์อัปโหลดรูป Google Drive เสร็จสมบูรณ์พร้อมสรุปกติกาแจ้งซ่อม CM สั้นๆ
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** อัปเดตป้าย version fallback ใน `#appWhatsNewModal` เป็น `v202`
+  3. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Deploy `@222`, Lessons Learned (#21), Known Issues (#24, #26) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `index.html` inline scripts 2 blocks) ผ่าน 0 errors
+  - `npx.cmd @google/clasp deployments` และ `?action=debug_version` บนทั้ง 2 URL คืน `version=v202, ackVersion=v202, requireAckRoles=` ครบทั้งคู่
 
 ### 2026-12-11 12:38 — แก้หน้าต่างรับทราบเด้งซ้ำ (จดลง Server) + โหลดหน้าแรกไวขึ้นไม่ให้วงกลมบังประกาศ (`v201`) — Deploy @220 (หลัก & รอง)
 - **คำขอผู้ใช้:**
