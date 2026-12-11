@@ -67,7 +67,13 @@ document.addEventListener('DOMContentLoaded', function() {
        const prevRole = currentUser ? currentUser.role : '';
        const prevName = currentUser ? currentUser.fullName : '';
        currentUser = result.user;
-       localStorage.setItem('corrective_user', JSON.stringify(currentUser));
+       if (currentUser.ackedVersion && typeof saveWhatsNewSeenLocal_ === 'function') {
+        saveWhatsNewSeenLocal_(currentUser.employeeId, currentUser.ackedVersion);
+        if (typeof _ackedSentToServer === 'object' && _ackedSentToServer) {
+         _ackedSentToServer[String(currentUser.employeeId || '').trim().toUpperCase()] = String(currentUser.ackedVersion).trim();
+        }
+       }
+       try { localStorage.setItem('corrective_user', JSON.stringify(currentUser)); } catch (storageErr) {}
        if (prevRole !== currentUser.role || prevName !== currentUser.fullName) {
         showDashboard();
        }
@@ -688,7 +694,13 @@ function handleLogin() {
    hideLoading();
    if (result.success) {
     currentUser = result.user;
-    localStorage.setItem('corrective_user', JSON.stringify(currentUser));
+    if (currentUser && currentUser.ackedVersion && typeof saveWhatsNewSeenLocal_ === 'function') {
+     saveWhatsNewSeenLocal_(currentUser.employeeId, currentUser.ackedVersion);
+     if (typeof _ackedSentToServer === 'object' && _ackedSentToServer) {
+      _ackedSentToServer[String(currentUser.employeeId || '').trim().toUpperCase()] = String(currentUser.ackedVersion).trim();
+     }
+    }
+    try { localStorage.setItem('corrective_user', JSON.stringify(currentUser)); } catch (storageErr) {}
     showDashboard();
     showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ ' + currentUser.fullName, 'success');
    } else {
@@ -714,6 +726,7 @@ function handleLogout() {
  }
  stopHeartbeat();
  currentUser = null;
+ allRequests = [];
  _formDirty.cm = false;
  _formDirty.tech = false;
  _formDirty.pm = false;
@@ -813,11 +826,6 @@ function showDashboard() {
  }
  switchDashboardTab(currentDashboardTab || 'requests');
  loadDashboardData();
- setTimeout(function() {
-  if (typeof checkAndShowWhatsNewOnLogin === 'function') {
-   checkAndShowWhatsNewOnLogin();
-  }
- }, 600);
 }
 function setSyncingStatus(isSyncing) {
  var ind = document.getElementById('syncIndicator');
@@ -884,6 +892,20 @@ function fetchDashboardWithRetry(retriesLeft, showBlockingSpinner, forceRefresh,
     if (result && result.appVersionInfo && typeof checkServerAppVersion === 'function') {
      checkServerAppVersion(result.appVersionInfo);
     }
+    if (currentUser && currentUser.employeeId && typeof getEffectiveAckVersion === 'function') {
+     const ackVer = getEffectiveAckVersion((result && result.appVersionInfo) || window.CLIENT_APP_VERSION_INFO);
+     const ackEmpKey = String(currentUser.employeeId || '').trim().toUpperCase();
+     if (result && result.userAckedVersion === true) {
+      if (typeof saveWhatsNewSeenLocal_ === 'function') saveWhatsNewSeenLocal_(ackEmpKey, ackVer);
+      currentUser.ackedVersion = ackVer;
+      if (typeof _ackedSentToServer === 'object' && _ackedSentToServer) {
+       _ackedSentToServer[ackEmpKey] = ackVer;
+      }
+      try { localStorage.setItem('corrective_user', JSON.stringify(currentUser)); } catch (eUserStore) {}
+     } else if (typeof hasCurrentUserSeenCurrentVersion === 'function' && hasCurrentUserSeenCurrentVersion()) {
+      if (typeof persistWhatsNewAckToServer_ === 'function') persistWhatsNewAckToServer_(ackEmpKey, ackVer);
+     }
+    }
     if (result && result.customPmConfig && typeof applyCustomPmTemplatesConfig === 'function') {
      applyCustomPmTemplatesConfig(result.customPmConfig);
     }
@@ -933,6 +955,9 @@ function fetchDashboardWithRetry(retriesLeft, showBlockingSpinner, forceRefresh,
    } finally {
     if (showBlockingSpinner) hideLoading();
     setSyncingStatus(false);
+    if (typeof checkAndShowWhatsNewOnLogin === 'function') {
+     checkAndShowWhatsNewOnLogin();
+    }
    }
   })
   .withFailureHandler(function(error) {
@@ -948,6 +973,9 @@ function fetchDashboardWithRetry(retriesLeft, showBlockingSpinner, forceRefresh,
      showToast('การเชื่อมต่อไม่เสถียร กำลังแสดงข้อมูลล่าสุดในเครื่อง', 'warning');
     } else {
      showToast('ไม่สามารถโหลดข้อมูลได้: ' + (error ? error.message : 'Unknown error'), 'error');
+    }
+    if (typeof checkAndShowWhatsNewOnLogin === 'function') {
+     checkAndShowWhatsNewOnLogin();
     }
    }
   })
@@ -11103,10 +11131,49 @@ function reloadAppToLatestVersion() {
 }
 let _whatsNewForceAckActive = false;
 let _openCreateFormAfterWhatsNewAck = false;
+let _ackedVersionInMemory = {};
+let _ackedSentToServer = {};
 
+function getEffectiveAckVersion(info) {
+ const src = info || window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || {};
+ return String(src.ackVersion || src.version || CLIENT_APP_VERSION || '').trim();
+}
 function getWhatsNewSeenStorageKey(empId) {
  const id = String(empId || '').trim().toUpperCase();
  return id ? ('seen_app_version_' + id) : 'seen_app_version';
+}
+function saveWhatsNewSeenLocal_(empId, ackVer) {
+ const id = String(empId || '').trim().toUpperCase();
+ const ver = String(ackVer || getEffectiveAckVersion() || '').trim();
+ if (!id || !ver) return;
+ _ackedVersionInMemory[id] = ver;
+ const key = getWhatsNewSeenStorageKey(id);
+ try {
+  localStorage.setItem(key, ver);
+ } catch (e1) {
+  try {
+   localStorage.removeItem('cached_dashboard_data');
+   localStorage.setItem(key, ver);
+  } catch (e2) {}
+ }
+}
+function persistWhatsNewAckToServer_(empId, ackVer) {
+ const id = String(empId || '').trim().toUpperCase();
+ const ver = String(ackVer || getEffectiveAckVersion() || '').trim();
+ if (!id || !ver) return;
+ if (_ackedSentToServer[id] === ver) return;
+ _ackedSentToServer[id] = ver;
+ try {
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+   google.script.run
+    .withFailureHandler(function() {
+     if (_ackedSentToServer[id] === ver) delete _ackedSentToServer[id];
+    })
+    .acknowledgeAppVersion(id, ver);
+  }
+ } catch (e) {
+  if (_ackedSentToServer[id] === ver) delete _ackedSentToServer[id];
+ }
 }
 function isWhatsNewAckRequiredForRole(info, role) {
  if (!info || !Array.isArray(info.requireAckRoles) || info.requireAckRoles.length === 0) return false;
@@ -11120,12 +11187,22 @@ function isWhatsNewForceAckLocked() {
 }
 function hasCurrentUserSeenCurrentVersion() {
  if (!currentUser || !currentUser.employeeId) return true;
- try {
-  const key = getWhatsNewSeenStorageKey(currentUser.employeeId);
-  return localStorage.getItem(key) === CLIENT_APP_VERSION;
- } catch (e) {
-  return false;
+ const empId = String(currentUser.employeeId || '').trim().toUpperCase();
+ const ackVer = getEffectiveAckVersion();
+ if (!ackVer) return true;
+ if (_ackedVersionInMemory[empId] === ackVer) return true;
+ if (String(currentUser.ackedVersion || '').trim() === ackVer) {
+  _ackedVersionInMemory[empId] = ackVer;
+  return true;
  }
+ try {
+  const key = getWhatsNewSeenStorageKey(empId);
+  if (localStorage.getItem(key) === ackVer) {
+   _ackedVersionInMemory[empId] = ackVer;
+   return true;
+  }
+ } catch (e) {}
+ return false;
 }
 function ensureWhatsNewAckBeforeCreateCm() {
  if (!currentUser || !currentUser.employeeId) return false;
@@ -11138,6 +11215,7 @@ function ensureWhatsNewAckBeforeCreateCm() {
 }
 function checkAndShowWhatsNewOnLogin() {
  if (hasCheckedWhatsNewThisSession) return;
+ if (typeof _loadingCount === 'number' && _loadingCount > 0) return;
  hasCheckedWhatsNewThisSession = true;
  if (!currentUser || !currentUser.employeeId) return;
  if (hasCurrentUserSeenCurrentVersion()) return;
@@ -11145,8 +11223,9 @@ function checkAndShowWhatsNewOnLogin() {
   return;
  }
  const rawInfo = window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || {};
+ const ackVer = getEffectiveAckVersion(rawInfo);
  if (rawInfo.silentWhatsNew || (rawInfo.silentBannerForNonTargets && !isUserInVersionTargetRoles(rawInfo))) {
-  try { localStorage.setItem(getWhatsNewSeenStorageKey(currentUser.employeeId), CLIENT_APP_VERSION); } catch (e) {}
+  saveWhatsNewSeenLocal_(currentUser.employeeId, ackVer);
   return;
  }
  const requireAck = isWhatsNewAckRequiredForRole(rawInfo, currentUser.role);
@@ -11159,7 +11238,7 @@ function openWhatsNewModal(isManualClick, forceAckMode) {
   ? latestServerVersionInfo
   : (window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || { version: CLIENT_APP_VERSION });
  const info = getEffectiveVersionInfoForCurrentUser(rawInfo);
- const shouldForce = !isManualClick && (!!forceAckMode || (isWhatsNewAckRequiredForRole(rawInfo, currentUser ? currentUser.role : 'user') && !hasCurrentUserSeenCurrentVersion()));
+ const shouldForce = !!forceAckMode || (isWhatsNewAckRequiredForRole(rawInfo, currentUser ? currentUser.role : 'user') && !hasCurrentUserSeenCurrentVersion());
  _whatsNewForceAckActive = shouldForce;
  const titleEl = document.getElementById('whatsNewTitle');
  const pillEl = document.getElementById('whatsNewVersionPill');
@@ -11230,9 +11309,13 @@ function closeWhatsNewModal(forceAllow) {
  const modal = document.getElementById('appWhatsNewModal');
  if (modal) modal.style.display = 'none';
  if (currentUser && currentUser.employeeId) {
+  const ackVer = getEffectiveAckVersion();
+  saveWhatsNewSeenLocal_(currentUser.employeeId, ackVer);
+  currentUser.ackedVersion = ackVer;
   try {
-   localStorage.setItem(getWhatsNewSeenStorageKey(currentUser.employeeId), CLIENT_APP_VERSION);
+   localStorage.setItem('corrective_user', JSON.stringify(currentUser));
   } catch (e) {}
+  persistWhatsNewAckToServer_(currentUser.employeeId, ackVer);
  }
 }
 
@@ -12849,6 +12932,8 @@ function resetCmPhotosAndAckStateOnLogout() {
  _whatsNewForceAckActive = false;
  _openCreateFormAfterWhatsNewAck = false;
  hasCheckedWhatsNewThisSession = false;
+ _ackedVersionInMemory = {};
+ _ackedSentToServer = {};
  const inp = document.getElementById('cmBeforePhotoInput');
  if (inp) inp.value = '';
  const lb = document.getElementById('cmPhotoLightbox');

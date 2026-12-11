@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @219 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v200`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @219 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v200`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @220 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v201`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @220 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v201`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -135,6 +135,10 @@ git push -u origin main
 17. **คอลัมน์ `ReceivedBy` ในชีต `Requests` เก็บคนละรูปแบบระหว่าง CM (ชื่อเต็ม) และ PM (รหัสพนักงาน `TLxxxxxx`)**: ฟอร์ม CM เก็บชื่อเต็มเช่น `Mr.Kawee Khiewnon` ลง `ReceivedBy` ขณะที่ PM เก็บรหัส `TL186205` — การตรวจ `startsWith('TL')` ใน `rebuildWoRowsForMonth()` และ `appendBatchItemsToWoSheet_()` ทำให้ใบงาน CM ทุกใบสูญเสียช่อง `คนเปิดใบงาน` (Col H) เวลากู้คืนชีต ต้องแปลงผ่าน `buildUserNameToIdMap_()` + `resolveOpenedByEmployeeId_()` เสมอ (รองรับทั้งรหัส `TL`, คำนำหน้า `Mr./คุณ/นาย` และการซ่อมเฉพาะ Col H แบบ In-Place โดยไม่ทับค่า `Printed`)
 18. **`@media (prefers-reduced-motion: reduce) { transition-duration: 0.01ms !important; }` ทำลายลูปวัด `scrollHeight` / `scrollWidth` ใน JavaScript**: เมื่อ CSS Global ตั้ง `transition-duration: 0.01ms !important` บน `*` เวลาฟังก์ชัน JS (`setPdfMultilineFit`, `setPdfFieldFit`) เปลี่ยน `fontSize` / `lineHeight` ทีละสเต็ปในลูป `while (el.scrollHeight > el.clientHeight)` เบราว์เซอร์จะเริ่ม Transition `0.01ms` ทำให้ค่า `getComputedStyle(el).fontSize` และ `scrollHeight` **ค้างอยู่ที่ค่าเริ่มต้น (`12.5px` / `120px`) ตลอดทั้งลูป** ส่งผลให้ลูปย่อตัวอักษรพุ่งลงไปจนถึงพื้นต่ำสุด (`5.5px` เล็กจิ๋วอ่านไม่ได้) — **ห้ามทดสอบฟังก์ชัน Layout ด้วยการจำลองตัวเลขใน Node เพียงอย่างเดียว** ต้องรัน **Headless Chrome กับ `Stylesheet.html` จริง** เสมอ และต้องสั่ง `el.style.setProperty('transition', 'none', 'important')` ก่อนวัดขนาดใน JS ทุกครั้ง รวมถึงตั้งขั้นต่ำฟอนต์ให้ปลอดภัย (`>= 7.5px`)
 19. **สร้างใบงานแรกของเดือนใหม่แล้วเขียนแถว W/O เบิ้ล 2 รอบใน `syncToWoSheetOnCreate()`**: เมื่อสร้างใบแจ้งซ่อม/PM ใบแรกของเดือนใหม่ (เช่น `PM-202612-01`) หลังเขียนลง `Requests` แล้ว ฟังก์ชัน `syncToWoSheetOnCreate()` เรียก `getOrCreateWoMonthSheet()` ซึ่งสร้างแท็บเดือนใหม่และเรียก `rebuildWoRowsForMonth()` ดึงใบงานนั้นจาก `Requests` ไปเขียนลงแถวที่ 2 แล้ว 1 รอบ แต่ `syncToWoSheetOnCreate()` ไม่ได้ตรวจว่ามี UUID หรือ EQ+W/O นั้นอยู่แล้วจึงไปต่อท้ายแถวที่ 3 ซ้ำอีกรอบ ต้องตรวจ UUID และ `EQ NO. + W/O` ในแท็บก่อนต่อท้ายเสมอ (ห้ามใช้ fallback หาเฉพาะ `EQ NO.` เพราะจะไปทับใบงาน CM คันเดียวกันที่ยังไม่มีเลข W/O)
+20. **จำสถานะกดรับทราบไว้แค่ใน `localStorage` + ตั้งเวลาเด้ง What's New 600ms ก่อนโหลดตารางเสร็จ + เปิดไฟล์ Sheet ซ้ำใน `formatTime24()`**:
+    - การจำ `seen_app_version_<empId>` เฉพาะใน `localStorage` ทำให้บันทึกไม่เข้าเมื่อ `cached_dashboard_data` เต็มโควต้าเบราว์เซอร์ และไม่จำข้ามเครื่อง/มือถือ/LINE → ต้องเก็บแบบ **3 ชั้น** (ตัวแปรในหน่วยความจำ + `localStorage` ที่ล้างแคชตารางออกก่อนเมื่อเต็ม + `PropertiesService` บน Server แยกรหัสพนักงานโดยห้ามนำสถานะรายคนไปเก็บใน Gzip Cache กลาง) และใช้ `ackVersion` แยกจาก `version` เพื่อไม่บังคับคนที่รับทราบแล้วซ้ำอีก
+    - การใช้ `setTimeout(checkAndShowWhatsNewOnLogin, 600)` ใน `showDashboard()` ทำให้หน้าต่างประกาศเด้งขึ้นมาใต้ `#loadingOverlay` ตั้งแต่รอบแรกที่โหลดช้า → ต้องย้ายไปเรียกใน `finally` ของ `fetchDashboardWithRetry()` หลัง `hideLoading()` เสร็จ และเช็ก `_loadingCount > 0` ก่อนเปิดเสมอ
+    - `formatTime24()` เรียก `getSpreadsheet()` (`SpreadsheetApp.openById()`) ซ้ำทุกเซลล์เวลาในตารางเวลาอ่านข้อมูล cold read (~1,000 แถว) → ต้อง memoize `getSpreadsheet()` และ `SpreadsheetApp.getSpreadsheetTimeZone()` ต่อรอบการทำงาน และข้าม `ensureRequestHeaders()` เมื่อจำนวนและหัวคอลัมน์ท้ายสุดตรงกับ `REQUEST_HEADERS` แล้ว
 
 ---
 
@@ -166,11 +170,31 @@ git push -u origin main
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
-24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`)**: ตรวจ Syntax, VM Unit Tests, Deploy `@219` ทั้ง 2 ตัว และตรวจหน้าเว็บจริงแล้ว — **สำคัญ: เจ้าของบัญชี Apps Script ต้องกด Run `authorizeDrivePhotosFolder()` ใน Apps Script Editor และกด Allow สิทธิ์ Google Drive 1 ครั้งก่อนผู้ใช้เริ่มส่งรูปจริง, และรอทดสอบถ่าย/อัปโหลดรูปจริงจากมือถือ**
+24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`)**: ตรวจ Syntax, VM Unit Tests, Deploy `@219` ทั้ง 2 ตัว, ตรวจหน้าเว็บจริง และผู้ใช้กดรัน `authorizeDrivePhotosFolder()` เชื่อมสิทธิ์ Google Drive เสร็จแล้ว — **รอผู้ใช้ทดสอบถ่าย/อัปโหลดรูปจริงจากมือถือ + กดดูรูปจากใบงานจริง**
+25. **แก้หน้าต่างรับทราบเด้งซ้ำ (บันทึกลง Server) + เร่งโหลดหน้าแรกไม่ให้วงกลมหมุนบังประกาศ (`v201`)**: ตรวจ Syntax (`vm.Script`), Server & Client VM Tests, Deploy `@220` ทั้ง 2 ตัว, ยิง `?action=debug_version` และตรวจหน้าเว็บจริงผ่าน Chrome (`verify-v201-f2`, `0` console error, cold load ~11.8s / cached ~3.8s สำหรับ `997` แถว, ไม่มี spinner บัง modal) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดสอบล็อกอินบัญชี User จริง, กดรับทราบครั้งเดียว, รีเฟรช/สลับเครื่อง และเปิดทดสอบจากมือถือ**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-11 12:38 — แก้หน้าต่างรับทราบเด้งซ้ำ (จดลง Server) + โหลดหน้าแรกไวขึ้นไม่ให้วงกลมบังประกาศ (`v201`) — Deploy @220 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - แก้ปัญหาที่ User ทั่วไปกดรับทราบกติกา `v200` แล้วเด้งขึ้นมาให้กดซ้ำ และแก้ปัญหารอบแรกหลังอัปเดตที่ค้าง `กำลังโหลด...` นานจนทับหน้าต่างประกาศ
+- **รายละเอียดการแก้ไข:**
+  1. **[`Code.gs`](file:///d:/Project%20report/CorrectiveRequestApp/Code.gs):** Memoize `getSpreadsheet()` ต่อรอบการทำงาน เพื่อไม่ให้เปิด `SpreadsheetApp.openById()` ซ้ำหลายร้อยครั้งในการโหลดหน้าเดียว
+  2. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - อัปเดต `APP_VERSION_INFO` เป็น `v201` โดยคง `ackVersion: 'v200'` เพื่อไม่ให้คนที่กดรับทราบ `v200` แล้วต้องกดใหม่
+     - เพิ่มระบบจดสถานะรับทราบรายบุคคลลง `PropertiesService` (`APP_VER_ACK_<ver>` + `LockService`) ผ่าน `acknowledgeAppVersion()`, `hasEmployeeAckedVersion_()` และคืนค่า `ackedVersion` ใน `login()` + `userAckedVersion` ใน `getDashboardData()` (คำนวณแยกนอก Shared Gzip Cache เพื่อไม่ให้ข้อมูลผู้ใช้ปนกัน)
+     - เพิ่ม `getSpreadsheetTimeZoneCached_()` ใน `formatTime24()` และข้าม `ensureRequestHeaders()` เมื่อจำนวนคอลัมน์และหัวท้ายสุดตรงกับ `REQUEST_HEADERS` แล้ว
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - อัปเดตป้าย version fallback ใน `#appWhatsNewModal` เป็น `v201` และคง `@media print` / `PmEmbeddedTemplates.html` เดิม 100%
+     - บันทึกสถานะรับทราบแบบ 3 ชั้น (`_ackedVersionInMemory` + `localStorage` พร้อมลบ `cached_dashboard_data` อัตโนมัติเมื่อเต็มโควต้า + `acknowledgeAppVersion` บน Server) และ backfill ขึ้น Server อัตโนมัติให้คนที่รับทราบ `v200` ไปก่อนหน้า
+     - ย้าย `checkAndShowWhatsNewOnLogin()` จาก `setTimeout 600ms` ใน `showDashboard()` ไปรันหลัง `hideLoading()` ใน `fetchDashboardWithRetry()` (พร้อมเช็ก `_loadingCount > 0`) และล้าง `allRequests = []` ใน `handleLogout()`
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Deploy `@220`, Lessons Learned (#20), Known Issues (#24–#25) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `index.html`, `JavaScript.html`) 0 errors, Zero native `confirm`/`alert`, `PmEmbeddedTemplates.html` & `@media print` diff `0` บรรทัด
+  - Node VM Tests: `openById=1`, `tzCalls=1` ต่อ cold read + 200 calls `formatTime24`, ไม่รั่ว `userAckedVersion` ข้าม user ใน cache hit, `QuotaExceededError`/`SecurityError` fallback + `checkAndShowWhatsNewOnLogin()` รอ `_loadingCount === 0` ผ่านครบ
+  - `?action=debug_version` ทั้ง 2 URL คืน `version: v201, ackVersion: v200` และ Live Chrome test (`webcmd`) บน Deployment หลัก (`997` แถว: cold `11.87s`, cached `3.84s`, `0` console/page error, กดรับทราบแล้วเปิดใบแจ้งซ่อมได้ทันทีไม่เด้งซ้ำ) ผ่านครบ
 
 ### 2026-12-11 12:04 — บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (`N/A` อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User ทั่วไป (`v200`) — Deploy @219 (หลัก & รอง)
 - **คำขอผู้ใช้:**

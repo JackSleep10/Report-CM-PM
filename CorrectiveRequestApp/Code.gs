@@ -210,10 +210,14 @@ function include(filename) {
 }
 
 /**
- * getSpreadsheet - เปิด Google Sheet
+ * getSpreadsheet - เปิด Google Sheet (memoize ต่อ 1 รอบการทำงานเพื่อลดการเปิดไฟล์ซ้ำ)
  */
+let _cachedMainSpreadsheet = null;
 function getSpreadsheet() {
-  return SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (!_cachedMainSpreadsheet) {
+    _cachedMainSpreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+  }
+  return _cachedMainSpreadsheet;
 }
 
 /**

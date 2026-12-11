@@ -15,13 +15,14 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v200',
+  version: 'v201',
+  ackVersion: 'v200',
   releaseDate: '11/12/2026',
   targetRoles: ['admin', 'supervisor', 'manager', 'technician', 'user'],
   requireAckRoles: ['user'],
   silentWhatsNew: false,
   silentBannerForNonTargets: false,
-  title: 'อัปเดตระบบเป็น v200 (กติกาแจ้งซ่อม CM ใหม่: บังคับแนบรูป + กรอก HR/KM)',
+  title: 'อัปเดตระบบเป็น v201 (กติกาแจ้งซ่อม CM ใหม่: บังคับแนบรูป + กรอก HR/KM)',
   summary: 'ปรับปรุงแบบฟอร์มแจ้งซ่อม (CM) เพื่อความชัดเจนหน้างาน: บังคับแนบรูปจุดชำรุดอย่างน้อย 1 รูป และบังคับกรอกเลขชั่วโมง/กิโลเมตร (อุปกรณ์พ่วงใส่ N/A ให้อัตโนมัติ)',
   highlights: [
     'บังคับแนบรูปก่อนซ่อมอย่างน้อย 1 รูป (สูงสุด 3 รูป) สำหรับใบแจ้งซ่อม CM ใหม่ — ระบบย่อรูปให้อัตโนมัติบนมือถือ (ใบงานเก่าไม่โดนบังคับ)',
@@ -29,7 +30,7 @@ const APP_VERSION_INFO = {
     'อุปกรณ์ไม่มีเครื่องยนต์ (BC, TB, PS, ES, N2, LT) ใส่ N/A ให้อัตโนมัติ ยกเว้น TLM-PS-072 และ TLM-PS-073 ที่ยังต้องกรอกเลขชั่วโมง',
     'พนักงานทุกคนและช่างสามารถกดปุ่ม "ดูรูป" ในตาราง CM, สถานะ GSE, หน้าซ่อม และหน้าอนุมัติ Sup/Mgr ได้ทันที'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v200 — กรุณาอ่านกติกาการแจ้งซ่อม CM ใหม่',
+  publicTitle: 'อัปเดตระบบเป็น v201 — กรุณาอ่านกติกาการแจ้งซ่อม CM ใหม่',
   publicSummary: 'ตั้งแต่วันนี้เป็นต้นไป การแจ้งซ่อม CM ใหม่จะต้องแนบรูปและกรอกเลขชั่วโมงตามเงื่อนไขด้านล่างครับ',
   publicHighlights: [
     'บังคับแนบรูปภาพจุดเสียอย่างน้อย 1 รูป (สูงสุด 3 รูป) ก่อนกดส่งแจ้งซ่อม — มือถือถ่าย/เลือกรูปได้เลย ระบบย่อรูปให้เองอัตโนมัติ',
@@ -46,6 +47,7 @@ function getAppVersionInfo() {
   } catch (e) {}
   return {
     version: APP_VERSION_INFO.version,
+    ackVersion: APP_VERSION_INFO.ackVersion || APP_VERSION_INFO.version,
     releaseDate: APP_VERSION_INFO.releaseDate,
     targetRoles: APP_VERSION_INFO.targetRoles ? APP_VERSION_INFO.targetRoles.slice() : [],
     requireAckRoles: APP_VERSION_INFO.requireAckRoles ? APP_VERSION_INFO.requireAckRoles.slice() : [],
@@ -59,6 +61,72 @@ function getAppVersionInfo() {
     publicHighlights: APP_VERSION_INFO.publicHighlights ? APP_VERSION_INFO.publicHighlights.slice() : [],
     appUrl: appUrl
   };
+}
+
+const APP_VER_ACK_PROP_PREFIX_ = 'APP_VER_ACK_';
+
+function getEffectiveAppAckVersion_(verOverride) {
+  const fallback = String((APP_VERSION_INFO && (APP_VERSION_INFO.ackVersion || APP_VERSION_INFO.version)) || '').trim();
+  const raw = String(verOverride || fallback || '').trim();
+  return /^v\d{1,5}$/i.test(raw) ? raw.toLowerCase() : fallback.toLowerCase();
+}
+
+function getAckedEmployeeIdsSet_(ackVersion) {
+  const set = new Set();
+  try {
+    const ver = getEffectiveAppAckVersion_(ackVersion);
+    if (!ver) return set;
+    const raw = PropertiesService.getScriptProperties().getProperty(APP_VER_ACK_PROP_PREFIX_ + ver) || '';
+    if (!raw) return set;
+    raw.split(',').forEach(function(item) {
+      const id = String(item || '').trim().toUpperCase();
+      if (id) set.add(id);
+    });
+  } catch (e) {
+    Logger.log('getAckedEmployeeIdsSet_ warning: ' + e.message);
+  }
+  return set;
+}
+
+function hasEmployeeAckedVersion_(employeeId, ackVersion) {
+  const empId = String(employeeId || '').trim().toUpperCase();
+  if (!empId) return false;
+  return getAckedEmployeeIdsSet_(ackVersion).has(empId);
+}
+
+function acknowledgeAppVersion(employeeId, ackVersion) {
+  try {
+    const empId = String(employeeId || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!empId || !isRegisteredSystemUser_(empId)) {
+      return { success: false, message: 'ไม่พบสิทธิ์ผู้ใช้งาน' };
+    }
+    const ver = getEffectiveAppAckVersion_(ackVersion);
+    if (!ver) {
+      return { success: false, message: 'ไม่พบเวอร์ชันอ้างอิง' };
+    }
+    if (hasEmployeeAckedVersion_(empId, ver)) {
+      return { success: true, ackVersion: ver, alreadyAcked: true };
+    }
+    const lock = LockService.getScriptLock();
+    const locked = lock.tryLock(5000);
+    if (!locked) {
+      return { success: false, busy: true, message: 'เซิร์ฟเวอร์กำลังบันทึกข้อมูล กรุณาลองอีกครั้ง' };
+    }
+    try {
+      const set = getAckedEmployeeIdsSet_(ver);
+      if (set.has(empId)) {
+        return { success: true, ackVersion: ver, alreadyAcked: true };
+      }
+      set.add(empId);
+      PropertiesService.getScriptProperties().setProperty(APP_VER_ACK_PROP_PREFIX_ + ver, Array.from(set).join(','));
+      return { success: true, ackVersion: ver, alreadyAcked: false };
+    } finally {
+      try { lock.releaseLock(); } catch (le) {}
+    }
+  } catch (e) {
+    Logger.log('acknowledgeAppVersion error: ' + e.message);
+    return { success: false, message: e.message };
+  }
 }
 
 // รายชื่อและข้อมูลผู้จัดการ (Manager Profile)
@@ -574,6 +642,9 @@ function login(employeeId) {
       };
     }
 
+    const currentAckVer = getEffectiveAppAckVersion_();
+    const userAcked = hasEmployeeAckedVersion_(empId, currentAckVer) ? currentAckVer : '';
+
     if (existingUser) {
       if (sheet && userRowIndex > 0) {
         if (expectedRole !== 'user' && existingUser.role !== expectedRole && BUILTIN_KNOWN_IDS.has(empId)) {
@@ -590,6 +661,7 @@ function login(employeeId) {
           sheet.getRange(userRowIndex, 4).setValue(expectedDept);
         }
       }
+      existingUser.ackedVersion = userAcked;
       return {
         success: true,
         user: existingUser
@@ -602,7 +674,8 @@ function login(employeeId) {
       fullName: expectedName || empId,
       role: expectedRole,
       department: expectedDept,
-      tel: ''
+      tel: '',
+      ackedVersion: userAcked
     };
 
     if (sheet) {
@@ -1824,7 +1897,9 @@ function getDashboardData(employeeId, role, forceRefresh) {
     if (!forceRefresh) {
       const cachedObj = getChunkedGzipCache_(DASHBOARD_CACHE_PREFIX);
       if (cachedObj) {
-        cachedObj.appVersionInfo = getAppVersionInfo();
+        const verInfo = getAppVersionInfo();
+        cachedObj.appVersionInfo = verInfo;
+        cachedObj.userAckedVersion = hasEmployeeAckedVersion_(employeeId, verInfo.ackVersion || verInfo.version);
         return cachedObj;
       }
     } else {
@@ -1833,11 +1908,23 @@ function getDashboardData(employeeId, role, forceRefresh) {
 
     // 2. ถ้าไม่มีแคช ให้อ่านจากชีตแบบประหยัดรอบ (Lean Read)
     const sheet = getRequestsSheet();
-    ensureRequestHeaders(sheet);
-    const data = sheet.getDataRange().getValues();
+    let data = sheet.getDataRange().getValues();
+    if (
+      data.length === 0 ||
+      data[0].length < REQUEST_HEADERS.length ||
+      data[0][REQUEST_HEADERS.length - 1] !== REQUEST_HEADERS[REQUEST_HEADERS.length - 1]
+    ) {
+      ensureRequestHeaders(sheet);
+      data = sheet.getDataRange().getValues();
+    }
 
     if (data.length <= 1) {
-      return { requests: [], counts: { total: 0, pending: 0, inProgress: 0, waitingReview: 0, completed: 0 } };
+      return {
+        requests: [],
+        counts: { total: 0, pending: 0, inProgress: 0, waitingReview: 0, completed: 0 },
+        appVersionInfo: getAppVersionInfo(),
+        userAckedVersion: hasEmployeeAckedVersion_(employeeId, getEffectiveAppAckVersion_())
+      };
     }
 
     const headers = data[0];
@@ -1885,16 +1972,18 @@ function getDashboardData(employeeId, role, forceRefresh) {
       requests.push(request);
     }
 
+    const verInfo = getAppVersionInfo();
     const result = {
       requests: requests.reverse(), // ใหม่สุดก่อน
       counts: { total: total, pending: pending, inProgress: inProgress, waitingReview: waitingReview, completed: completed },
       customPmConfig: getCustomPmTemplatesConfig(),
-      appVersionInfo: getAppVersionInfo()
+      appVersionInfo: verInfo
     };
 
-    // 3. บันทึกลง Server Cache แบบ Gzip + Chunked (รองรับข้อมูลเกิน 100 KB)
+    // 3. บันทึกลง Server Cache แบบ Gzip + Chunked (รองรับข้อมูลเกิน 100 KB) — ห้ามเก็บสถานะ ack รายบุคคลลงแคชกลาง
     putChunkedGzipCache_(DASHBOARD_CACHE_PREFIX, result, 60);
 
+    result.userAckedVersion = hasEmployeeAckedVersion_(employeeId, verInfo.ackVersion || verInfo.version);
     return result;
   } catch (error) {
     Logger.log('Error in getDashboardData: ' + error.message);
@@ -1906,6 +1995,19 @@ function getDashboardData(employeeId, role, forceRefresh) {
 // Helper Functions
 // ============================================================
 
+let _cachedSpreadsheetTz = null;
+function getSpreadsheetTimeZoneCached_() {
+  if (!_cachedSpreadsheetTz) {
+    try {
+      const ss = getSpreadsheet();
+      _cachedSpreadsheetTz = (ss && ss.getSpreadsheetTimeZone()) || 'Asia/Bangkok';
+    } catch (e) {
+      _cachedSpreadsheetTz = 'Asia/Bangkok';
+    }
+  }
+  return _cachedSpreadsheetTz;
+}
+
 /**
  * formatTime24 - แปลงค่าเวลาใดๆ (Date object, "5:30 PM", "17:30:00", etc.) เป็นรูปแบบ 24 ชม. (HH:mm)
  */
@@ -1915,8 +2017,7 @@ function formatTime24(val) {
   if (val instanceof Date) {
     if (isNaN(val.getTime())) return '';
     try {
-      const ss = getSpreadsheet();
-      const tz = ss.getSpreadsheetTimeZone() || 'Asia/Bangkok';
+      const tz = getSpreadsheetTimeZoneCached_();
       return Utilities.formatDate(val, tz, 'HH:mm');
     } catch(e) {
       return Utilities.formatDate(val, 'Asia/Bangkok', 'HH:mm');
