@@ -5574,6 +5574,341 @@ canvas.pm-print-page-bg,
     }
   }
 
+  /* ============================================================
+     CM HR/KM LOCK, BEFORE-REPAIR PHOTOS & LIGHTBOX (v200)
+     ============================================================ */
+  .cm-hrkm-locked {
+    background: #F1F5F9 !important;
+    color: #475569 !important;
+    font-weight: 700 !important;
+    border-color: #CBD5E1 !important;
+    cursor: not-allowed !important;
+  }
+  .cm-hrkm-auto-hint {
+    margin-top: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #92400E;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 6px;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cm-hrkm-broken-wrap {
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #9A3412;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cm-hrkm-broken-wrap input {
+    width: 16px;
+    height: 16px;
+    accent-color: #D97706;
+    cursor: pointer;
+  }
+  .cm-photo-field-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .cm-photo-req-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #FEE2E2;
+    color: #B91C1C;
+    border: 1px solid #FCA5A5;
+  }
+  .cm-photo-req-pill.is-optional {
+    background: #E2E8F0;
+    color: #334155;
+    border-color: #CBD5E1;
+  }
+  .cm-photo-upload-zone {
+    border: 2px dashed #94A3B8;
+    border-radius: 10px;
+    background: #F8FAFC;
+    padding: 12px;
+  }
+  .cm-photo-thumb-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .cm-photo-thumb {
+    width: 112px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background: #FFFFFF;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .cm-photo-thumb img {
+    width: 100%;
+    height: 78px;
+    object-fit: cover;
+    display: block;
+    background: #E2E8F0;
+    cursor: pointer;
+  }
+  .cm-photo-thumb-meta {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 3px 4px;
+    color: #166534;
+    background: #F0FDF4;
+    border-top: 1px solid #E2E8F0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cm-photo-remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(15, 23, 42, 0.82);
+    color: #FFFFFF;
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 24px;
+    text-align: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .cm-photo-remove-btn:hover {
+    background: #DC2626;
+  }
+  .cm-photo-add-btn {
+    width: 120px;
+    min-height: 102px;
+    border: 2px dashed #2563EB;
+    border-radius: 8px;
+    background: #EFF6FF;
+    color: #1D4ED8;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px;
+    text-align: center;
+    font-family: inherit;
+  }
+  .cm-photo-add-btn:hover {
+    background: #DBEAFE;
+    border-color: #1D4ED8;
+  }
+  .btn-row-photo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid #7DD3FC;
+    background: #E0F2FE;
+    color: #0369A1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .btn-row-photo:hover {
+    background: #BAE6FD;
+    border-color: #0284C7;
+  }
+  .cm-photo-viewer-summary {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    color: #1E293B;
+  }
+  .cm-photo-viewer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .cm-photo-view-card {
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+  .cm-photo-view-img-wrap {
+    position: relative;
+    height: 145px;
+    background: #0F172A;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .cm-photo-view-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+  }
+  .cm-photo-view-img-wrap:hover img {
+    transform: scale(1.03);
+  }
+  .cm-photo-zoom-tag {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #FFFFFF;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .cm-photo-view-cap {
+    padding: 6px 8px;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    font-size: 0.73rem;
+    color: #475569;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .endorse-photo-card {
+    border-color: #93C5FD;
+    background: #F8FAFC;
+  }
+  .endorse-photo-card .endorse-card-header {
+    color: #1E3A8A;
+  }
+  .cm-photo-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    background: rgba(15, 23, 42, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .cm-lightbox-stage {
+    max-width: 92vw;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .cm-lightbox-stage img {
+    max-width: 100%;
+    max-height: 76vh;
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    background: #0F172A;
+  }
+  .cm-lightbox-caption {
+    color: #E2E8F0;
+    font-size: 0.85rem;
+    text-align: center;
+    max-width: 90vw;
+  }
+  .cm-lightbox-close {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: rgba(15, 23, 42, 0.85);
+    color: #FFFFFF;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 10062;
+  }
+  .cm-lightbox-close:hover {
+    background: #E31837;
+  }
+  .cm-lightbox-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    background: rgba(15, 23, 42, 0.78);
+    color: #FFFFFF;
+    font-size: 1.7rem;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 10061;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cm-lightbox-nav.prev { left: 12px; }
+  .cm-lightbox-nav.next { right: 12px; }
+  .whats-new-ack-box {
+    margin-top: 12px;
+    background: #FFFBEB;
+    border: 1.5px solid #F59E0B;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .whats-new-ack-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #78350F;
+    cursor: pointer;
+    line-height: 1.45;
+    margin: 0;
+  }
+  .whats-new-ack-label input {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: #16A34A;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  @media (max-width: 600px) {
+    .cm-photo-thumb { width: calc(50% - 5px); }
+    .cm-photo-add-btn { width: 100%; min-height: 76px; }
+    .cm-photo-viewer-grid { grid-template-columns: 1fr; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

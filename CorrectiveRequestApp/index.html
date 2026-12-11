@@ -876,8 +876,15 @@
      </div>
      <div class="form-grid">
       <div class="form-group">
-       <label for="fHrKm">ชม./กม. <span class="label-en">(Hr./Km.)</span></label>
-       <input type="text" id="fHrKm" placeholder="กรอก ชม./กม.">
+       <label for="fHrKm">ชม./กม. <span class="label-en">(Hr./Km.)</span> <span class="required" id="fHrKmReqStar">*</span></label>
+       <input type="text" id="fHrKm" inputmode="decimal" placeholder="กรอกเลข ชม./กม. เช่น 1485">
+       <div id="fHrKmAutoHint" class="cm-hrkm-auto-hint" style="display:none;">
+        <i class="fas fa-lock"></i> อุปกรณ์ไม่มีเครื่องยนต์ (BC, TB, PS, ES, N2, LT) ใส่ N/A อัตโนมัติ
+       </div>
+       <label id="fHrKmBrokenWrap" class="cm-hrkm-broken-wrap" style="display:none;">
+        <input type="checkbox" id="fHrKmBrokenChk" onchange="onCmHrKmBrokenToggle(this.checked)">
+        <span>หน้าปัดชั่วโมงเสีย / อ่านค่าไม่ได้</span>
+       </label>
       </div>
       <div class="form-group">
        <label for="fDueDate">วันที่ต้องการใช้ <span class="label-en">(Due Date)</span></label>
@@ -887,6 +894,19 @@
      <div class="form-group full-width">
       <label for="fDamageAppearance">อาการเสีย <span class="label-en">(Damage Appearance)</span> <span class="required">*</span></label>
       <textarea id="fDamageAppearance" rows="4" placeholder="อธิบายอาการเสียโดยละเอียด..." required></textarea>
+     </div>
+     <div id="cmBeforePhotoGroup" class="form-group full-width">
+      <div class="cm-photo-field-hdr">
+       <label for="cmBeforePhotoInput" style="margin:0;">รูปภาพอาการเสีย / ก่อนซ่อม <span class="label-en">(Before-Repair Photos)</span> <span class="required" id="cmPhotoReqStar">*</span></label>
+       <span id="cmPhotoReqBadge" class="cm-photo-req-pill">บังคับอย่างน้อย 1 รูป • สูงสุด 3 รูป</span>
+      </div>
+      <input type="file" id="cmBeforePhotoInput" accept="image/*" multiple style="display:none;" onchange="handleCmPhotoFilesSelected(event)">
+      <div class="cm-photo-upload-zone">
+       <div id="cmBeforePhotoList" class="cm-photo-thumb-row"></div>
+       <small class="field-hint" style="margin-top:8px; display:block;">
+        <i class="fas fa-compress-arrows-alt"></i> กดถ่ายรูปจากกล้องหรือเลือกจากคลังภาพได้เลย — เว็บย่อขนาดให้อัตโนมัติบนมือถือ (~100 KB) ไม่ต้องย่อเอง
+       </small>
+      </div>
      </div>
      <div class="form-divider">
       <span>Requester Signed</span>
@@ -1034,6 +1054,10 @@
       <div class="tech-info-card full-width">
        <span class="tech-info-label">อาการเสีย (Damage Appearance)</span>
        <div id="tViewDamageAppearance" class="tech-damage-box">-</div>
+      </div>
+      <div id="techBeforePhotosCard" class="tech-info-card full-width" style="display:none;">
+       <span class="tech-info-label"><i class="fas fa-camera" style="color:var(--accent);"></i> รูปภาพอาการเสียจากผู้แจ้งซ่อม (Before Photos)</span>
+       <div id="techBeforePhotosGrid" class="cm-photo-viewer-grid" style="margin-top:8px;"></div>
       </div>
       <div class="tech-info-card">
        <span class="tech-info-label">ผู้แจ้ง</span>
@@ -1612,8 +1636,13 @@
       <div><strong>เลขที่ W/O:</strong> <span id="endWoNo" class="badge-wo"></span></div>
       <div><strong>วันที่แจ้งเสีย:</strong> <span id="endInformDate"></span></div>
       <div><strong>ผู้แจ้ง:</strong> <span id="endRequester"></span></div>
+      <div><strong>ชม./กม. (Hr./Km.):</strong> <span id="endHrKm">-</span></div>
       <div style="grid-column: 1 / -1;"><strong>อาการเสียที่แจ้ง:</strong> <span id="endDamage"></span></div>
      </div>
+    </div>
+    <div id="endBeforePhotosCard" class="endorse-card endorse-photo-card u-mb-14" style="display:none;">
+     <div class="endorse-card-header"><i class="fas fa-camera"></i> รูปภาพอาการเสียจากผู้แจ้งซ่อม (ก่อนซ่อม)</div>
+     <div id="endBeforePhotosGrid" class="cm-photo-viewer-grid"></div>
     </div>
     <div class="endorse-card u-mb-14">
      <div class="endorse-card-header"><i class="fas fa-tools"></i> รายละเอียดการซ่อมบำรุงและอะไหล่ที่เปลี่ยน</div>
@@ -2624,27 +2653,64 @@
    </div>
   </div>
  </div>
+ <div id="cmPhotoViewerModal" class="modal no-print" role="dialog" aria-modal="true" aria-labelledby="cmPhotoViewerTitle" style="display:none; z-index:10040;">
+  <div class="modal-content m-dlg-lg m-dlg-flex" style="max-width:760px;">
+   <div class="modal-header m-hdr" style="background:#0F172A; color:#FFFFFF;">
+    <div class="m-hdr-left">
+     <div class="m-hdr-icon" style="background:#0284C7; color:#FFFFFF;"><i class="fas fa-images"></i></div>
+     <div>
+      <h3 id="cmPhotoViewerTitle" class="m-hdr-title" style="color:#FFFFFF;">รูปภาพหลักฐานใบแจ้งซ่อม (CM)</h3>
+      <p id="cmPhotoViewerSub" class="m-hdr-sub" style="color:#CBD5E1;"></p>
+     </div>
+    </div>
+    <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="closeCmPhotoViewerModal()" aria-label="ปิดหน้าต่าง">&times;</button>
+   </div>
+   <div class="modal-body m-body">
+    <div id="cmPhotoViewerSummary" class="cm-photo-viewer-summary"></div>
+    <div id="cmPhotoViewerGrid" class="cm-photo-viewer-grid"></div>
+   </div>
+   <div class="modal-footer m-ftr m-ftr-between">
+    <span class="u-text-sm u-text-muted"><i class="fas fa-hdd"></i> เก็บใน Google Drive • คลิกที่รูปเพื่อขยายเต็มจอ</span>
+    <button type="button" class="btn btn-secondary" onclick="closeCmPhotoViewerModal()"><i class="fas fa-times"></i> ปิดหน้าต่าง</button>
+   </div>
+  </div>
+ </div>
+ <div id="cmPhotoLightbox" class="cm-photo-lightbox no-print" role="dialog" aria-modal="true" aria-label="ขยายรูปภาพเต็มจอ" style="display:none;" onclick="handlePhotoLightboxBackdropClick(event)">
+  <button type="button" class="cm-lightbox-close" onclick="closePhotoLightbox()" aria-label="ปิดรูปขยาย">&times;</button>
+  <button type="button" id="cmLightboxPrevBtn" class="cm-lightbox-nav prev" onclick="stepPhotoLightbox(-1)" aria-label="รูปก่อนหน้า">&#8249;</button>
+  <div class="cm-lightbox-stage">
+   <img id="cmLightboxImg" src="" alt="รูปภาพอาการเสีย">
+   <div id="cmLightboxCaption" class="cm-lightbox-caption"></div>
+  </div>
+  <button type="button" id="cmLightboxNextBtn" class="cm-lightbox-nav next" onclick="stepPhotoLightbox(1)" aria-label="รูปถัดไป">&#8250;</button>
+ </div>
  <div id="appWhatsNewModal" class="modal no-print" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle" style="display:none; z-index:10045;">
-  <div class="modal-content m-dlg-md" style="max-width:520px;">
+  <div class="modal-content m-dlg-md" style="max-width:540px;">
    <div class="modal-header u-flex" style="justify-content:space-between; border-bottom:1px solid var(--border-subtle); padding-bottom:12px;">
     <div class="m-hdr-left">
      <div class="m-hdr-icon" style="background:var(--accent); color:#FFFFFF;"><i class="fas fa-bullhorn"></i></div>
      <div>
       <div class="u-flex-wrap u-gap-8">
        <h3 id="whatsNewTitle" class="m-hdr-title">มีอะไรใหม่ในระบบ</h3>
-       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v199</span>
+       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v200</span>
       </div>
       <div id="whatsNewDate" class="u-text-sm u-text-muted"></div>
      </div>
     </div>
-    <button type="button" class="modal-close" onclick="closeWhatsNewModal()" title="ปิดหน้าต่าง" aria-label="ปิดหน้าต่าง">&times;</button>
+    <button type="button" id="btnWhatsNewCloseX" class="modal-close" onclick="closeWhatsNewModal(false)" title="ปิดหน้าต่าง" aria-label="ปิดหน้าต่าง">&times;</button>
    </div>
    <div class="modal-body" style="padding:0;">
     <p id="whatsNewSummary" class="u-bold u-mb-10" style="font-size:0.9rem; line-height:1.5;"></p>
     <ul id="whatsNewHighlightsList" class="whats-new-list"></ul>
+    <div id="whatsNewAckBox" class="whats-new-ack-box" style="display:none;">
+     <label class="whats-new-ack-label">
+      <input type="checkbox" id="whatsNewAckCheckbox" onchange="onWhatsNewAckCheckboxChange(this.checked)">
+      <span>ข้าพเจ้าได้อ่านและรับทราบกติกาการแจ้งซ่อมใหม่แล้ว (บังคับแนบรูปก่อนซ่อม + กรอกเลขชั่วโมง HR/KM)</span>
+     </label>
+    </div>
    </div>
    <div class="modal-footer m-ftr" style="background:transparent; padding:12px 0 0 0; margin-top:14px;">
-    <button type="button" class="btn btn-accent" onclick="closeWhatsNewModal()"><i class="fas fa-check"></i> รับทราบ / เริ่มใช้งาน</button>
+    <button type="button" id="btnWhatsNewConfirm" class="btn btn-accent" onclick="confirmWhatsNewModal()"><i class="fas fa-check"></i> รับทราบ / เริ่มใช้งาน</button>
    </div>
   </div>
  </div>

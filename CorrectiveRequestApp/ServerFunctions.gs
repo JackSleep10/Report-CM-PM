@@ -15,23 +15,27 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v199',
-  releaseDate: '09/12/2026',
-  targetRoles: ['admin', 'supervisor', 'manager'],
-  silentWhatsNew: true,
-  silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v199 (เพิ่มใบพิมพ์แผน PM แปะบอร์ดรายเดือน A4 + Overdue)',
-  summary: 'เพิ่มหน้าพิมพ์ใบแผนบำรุงรักษา (PM) แบบแปะบอร์ดรายเดือนขนาด A4 พร้อมดึงงาน Overdue ค้างจากเดือนก่อนมาวางด้านบนสุด คลิกติด/เอาออก U/S เฉพาะใบพิมพ์ได้ และรองรับอัปโหลด/ส่งออก Excel',
+  version: 'v200',
+  releaseDate: '11/12/2026',
+  targetRoles: ['admin', 'supervisor', 'manager', 'technician', 'user'],
+  requireAckRoles: ['user'],
+  silentWhatsNew: false,
+  silentBannerForNonTargets: false,
+  title: 'อัปเดตระบบเป็น v200 (กติกาแจ้งซ่อม CM ใหม่: บังคับแนบรูป + กรอก HR/KM)',
+  summary: 'ปรับปรุงแบบฟอร์มแจ้งซ่อม (CM) เพื่อความชัดเจนหน้างาน: บังคับแนบรูปจุดชำรุดอย่างน้อย 1 รูป และบังคับกรอกเลขชั่วโมง/กิโลเมตร (อุปกรณ์พ่วงใส่ N/A ให้อัตโนมัติ)',
   highlights: [
-    'เพิ่มปุ่ม "พิมพ์แผน PM แปะบอร์ด (A4)" ในหน้าแผน PM (เฉพาะ Admin / Supervisor / Manager)',
-    'ดึงงาน Overdue ค้างจากเดือนก่อนๆ มาแสดงในตารางบนสุด (เรียงเดือนเก่าสุดก่อน) เพื่อเรียกรถทำก่อน',
-    'คลิกที่ช่อง HR / KM เพื่อติดหรือเอาออก U/S เฉพาะหน้ากระดาษพิมพ์ได้ทันทีโดยไม่แก้ข้อมูลในชีต',
-    'รองรับเลือกเดือน/ปีจากชีต W/O สด หรืออัปโหลดไฟล์ Excel (.xlsx) และกด Export Excel ได้'
+    'บังคับแนบรูปก่อนซ่อมอย่างน้อย 1 รูป (สูงสุด 3 รูป) สำหรับใบแจ้งซ่อม CM ใหม่ — ระบบย่อรูปให้อัตโนมัติบนมือถือ (ใบงานเก่าไม่โดนบังคับ)',
+    'บังคับกรอกเลข ชม./กม. (HR/KM) — หากหน้าปัดเสียมีช่องให้ติ๊กแจ้งได้',
+    'อุปกรณ์ไม่มีเครื่องยนต์ (BC, TB, PS, ES, N2, LT) ใส่ N/A ให้อัตโนมัติ ยกเว้น TLM-PS-072 และ TLM-PS-073 ที่ยังต้องกรอกเลขชั่วโมง',
+    'พนักงานทุกคนและช่างสามารถกดปุ่ม "ดูรูป" ในตาราง CM, สถานะ GSE, หน้าซ่อม และหน้าอนุมัติ Sup/Mgr ได้ทันที'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v199',
-  publicSummary: 'ปรับปรุงประสิทธิภาพและความเสถียรของระบบให้ใช้งานได้ดียิ่งขึ้น',
+  publicTitle: 'อัปเดตระบบเป็น v200 — กรุณาอ่านกติกาการแจ้งซ่อม CM ใหม่',
+  publicSummary: 'ตั้งแต่วันนี้เป็นต้นไป การแจ้งซ่อม CM ใหม่จะต้องแนบรูปและกรอกเลขชั่วโมงตามเงื่อนไขด้านล่างครับ',
   publicHighlights: [
-    'ปรับปรุงความเสถียรและประสิทธิภาพการทำงานของระบบโดยรวม'
+    'บังคับแนบรูปภาพจุดเสียอย่างน้อย 1 รูป (สูงสุด 3 รูป) ก่อนกดส่งแจ้งซ่อม — มือถือถ่าย/เลือกรูปได้เลย ระบบย่อรูปให้เองอัตโนมัติ',
+    'บังคับกรอกเลข ชม./กม. (HR/KM) สำหรับรถมีเครื่องยนต์ (ถ้าหน้าปัดเสียสามารถติ๊กช่องแจ้งหน้าปัดเสียได้)',
+    'อุปกรณ์พ่วงไม่มีเครื่องยนต์ (BC, TB, PS, ES, N2, LT) ระบบจะใส่ N/A ให้อัตโนมัติ (ยกเว้น TLM-PS-072 และ TLM-PS-073 ต้องใส่เลขชั่วโมง)',
+    'สามารถกดปุ่ม "ดูรูป" ของแต่ละใบงานในตารางได้ทุกคน (ใบงานเก่าก่อนอัปเดตนี้ไม่ต้องแนบย้อนหลัง)'
   ]
 };
 
@@ -44,6 +48,7 @@ function getAppVersionInfo() {
     version: APP_VERSION_INFO.version,
     releaseDate: APP_VERSION_INFO.releaseDate,
     targetRoles: APP_VERSION_INFO.targetRoles ? APP_VERSION_INFO.targetRoles.slice() : [],
+    requireAckRoles: APP_VERSION_INFO.requireAckRoles ? APP_VERSION_INFO.requireAckRoles.slice() : [],
     silentWhatsNew: !!APP_VERSION_INFO.silentWhatsNew,
     silentBannerForNonTargets: !!APP_VERSION_INFO.silentBannerForNonTargets,
     title: APP_VERSION_INFO.title,
@@ -790,95 +795,140 @@ function generateNextRequestId(sheet) {
  * @returns {Object} { success: boolean, message?: string }
  */
 function createRequest(data) {
+  ensureDynamicUserProfilesLoaded();
+  const safeData = data || {};
+  const eqCode = (safeData.equipmentCode || '').toString().trim();
+  if (!eqCode || !isEquipmentInMaster(eqCode)) {
+    return {
+      success: false,
+      message: 'รหัสอุปกรณ์ ' + (eqCode || '-') + ' ไม่มีในระบบ ไม่สามารถแจ้งซ่อมอุปกรณ์ดังกล่าวได้'
+    };
+  }
+
+  if (isEquipmentInactive(eqCode)) {
+    return {
+      success: false,
+      message: 'อุปกรณ์รหัส ' + eqCode + ' มีสถานะ Inactive ไม่สามารถแจ้งซ่อมได้'
+    };
+  }
+
+  // ซิงค์รหัสและชื่อทางการจาก GSE MASTER
+  const matchedEq = getEquipmentItemFromMaster(eqCode);
+  if (matchedEq) {
+    safeData.equipmentCode = matchedEq.gseNo;
+    if (!safeData.equipmentName || safeData.equipmentName === eqCode) {
+      safeData.equipmentName = matchedEq.description || eqCode;
+    }
+  }
+
+  // ตรวจสอบคนกดสร้างจริง (กรณี Admin เปิดใบงานแทน User)
+  const actorEmpId = (safeData.createdByEmpId || safeData.requesterId || '').toString().trim().toUpperCase();
+  const isActorAdmin = ADMIN_IDS.includes(actorEmpId);
+
+  // ตรวจสอบ HR / KM (อุปกรณ์พ่วง BC, TB, PS*, ES, N2, LT บังคับ N/A; รถมีเครื่องยนต์บังคับเลข >= 0 หรือแจ้งหน้าปัดเสีย)
+  const hrCheck = validateAndNormalizeCmHrKm_(safeData.hrKm, safeData.equipmentCode);
+  if (!hrCheck.valid) {
+    return { success: false, message: hrCheck.message };
+  }
+  safeData.hrKm = hrCheck.value;
+
+  // ตรวจสอบและอัปโหลดรูปภาพลง Google Drive ก่อนถือ LockService เพื่อไม่ให้บล็อกคนอื่นที่กำลังบันทึกพร้อมกัน
+  const incomingPhotos = Array.isArray(safeData.beforePhotos) ? safeData.beforePhotos : [];
+  if (!isActorAdmin && incomingPhotos.length < 1) {
+    return {
+      success: false,
+      message: 'กรุณาแนบรูปภาพอาการเสียอย่างน้อย 1 รูปก่อนแจ้งซ่อม (หากหน้าเว็บไม่มีช่องแนบรูป กรุณารีเฟรชเป็นเวอร์ชัน v200)'
+    };
+  }
+  if (incomingPhotos.length > 3) {
+    return { success: false, message: 'แนบรูปภาพก่อนซ่อมได้สูงสุด 3 รูปต่อใบงาน' };
+  }
+
+  let uploadedMetas = [];
+  let uploadedFileIds = [];
+  const nowPre = new Date();
+  if (incomingPhotos.length > 0) {
+    const upRes = uploadBeforePhotosToDrive_(incomingPhotos, {
+      equipmentCode: safeData.equipmentCode,
+      uploadedBy: safeData.requesterName || actorEmpId,
+      uploadedById: actorEmpId,
+      dateObj: nowPre
+    });
+    if (!upRes.success) {
+      return { success: false, message: upRes.message };
+    }
+    uploadedMetas = upRes.metas || [];
+    uploadedFileIds = upRes.fileIds || [];
+  }
+
   const lock = LockService.getScriptLock();
   try {
     // รอคิว lock สูงสุด 20 วินาที ป้องกันคนกดส่งพร้อมกันในเสี้ยววินาทีเดียวกัน
     lock.waitLock(20000);
   } catch (e) {
+    trashDriveFileIdsSafe_(uploadedFileIds);
     return { success: false, message: 'ระบบกำลังมีผู้ใช้งานพร้อมกันจำนวนมาก กรุณากดบันทึกใหม่อีกครั้ง' };
   }
 
   try {
-    const eqCode = (data.equipmentCode || '').toString().trim();
-    if (!eqCode || !isEquipmentInMaster(eqCode)) {
-      try { lock.releaseLock(); } catch(e){}
-      return {
-        success: false,
-        message: 'รหัสอุปกรณ์ ' + (eqCode || '-') + ' ไม่มีในระบบ ไม่สามารถแจ้งซ่อมอุปกรณ์ดังกล่าวได้'
-      };
-    }
-
-    if (isEquipmentInactive(eqCode)) {
-      try { lock.releaseLock(); } catch(e){}
-      return {
-        success: false,
-        message: 'อุปกรณ์รหัส ' + eqCode + ' มีสถานะ Inactive ไม่สามารถแจ้งซ่อมได้'
-      };
-    }
-
-    // ซิงค์รหัสและชื่อทางการจาก GSE MASTER
-    const matchedEq = getEquipmentItemFromMaster(eqCode);
-    if (matchedEq) {
-      data.equipmentCode = matchedEq.gseNo;
-      if (!data.equipmentName || data.equipmentName === eqCode) {
-        data.equipmentName = matchedEq.description || eqCode;
-      }
-    }
-
     const sheet = getRequestsSheet();
+    ensureRequestHeaders(sheet);
     const uuid = Utilities.getUuid();
     const now = new Date();
     const timestamp = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
 
     // เลขที่ใบแจ้งซ่อมรันอัตโนมัติ (auto-run) ปลอดภัย 100% จาก lock
-    const requestId = (data.requestId && data.requestId.toString().trim())
-      ? data.requestId.toString().trim()
+    const requestId = (safeData.requestId && safeData.requestId.toString().trim())
+      ? safeData.requestId.toString().trim()
       : generateNextRequestId(sheet);
 
     // วันที่และเวลาแจ้งซ่อม - ถ้าไม่ได้กรอกมาให้ใช้วันที่และเวลาปัจจุบันอัตโนมัติ (ใช้ yyyy-MM-dd เพื่อไม่ให้ชีตตีความวัน/เดือนสลับ)
-    const informDate = (data.informDate && data.informDate.toString().trim())
-      ? data.informDate.toString().trim()
+    const informDate = (safeData.informDate && safeData.informDate.toString().trim())
+      ? safeData.informDate.toString().trim()
       : Utilities.formatDate(now, 'Asia/Bangkok', 'yyyy-MM-dd');
 
     const informTime = formatTime24(
-      (data.informTime && data.informTime.toString().trim())
-        ? data.informTime.toString().trim()
+      (safeData.informTime && safeData.informTime.toString().trim())
+        ? safeData.informTime.toString().trim()
         : Utilities.formatDate(now, 'Asia/Bangkok', 'HH:mm')
     );
 
-    const rowData = [
-      uuid,                                            // A - UUID
-      toSheetPlainTextValue(requestId),                // B - เลขที่ใบแจ้งซ่อม (auto)
-      toSheetPlainTextValue(informDate),               // C - วันที่แจ้งซ่อม
-      informTime,                                      // D - เวลา
-      toSheetPlainTextValue(data.equipmentName || ''), // E - ชื่ออุปกรณ์
-      toSheetPlainTextValue(data.equipmentCode || ''), // F - รหัสอุปกรณ์
-      toSheetPlainTextValue(data.hrKm || ''),          // G - ชม./กม.
-      toSheetPlainTextValue(data.dueDate || ''),       // H - วันที่ต้องการใช้
-      toSheetPlainTextValue(data.damageAppearance || ''), // I - อาการเสีย
-      toSheetPlainTextValue(data.requesterName || ''), // J - ผู้แจ้ง
-      toSheetPlainTextValue(data.requesterId || ''),   // K - รหัสพนักงานผู้แจ้ง
-      toSheetPlainTextValue(data.approverName || ''),  // L - ผู้อนุมัติ
-      toSheetPlainTextValue(data.approverTel || ''),   // M - Tel. ผู้อนุมัติ
-      'กำลังซ่อม',                                      // N - สถานะ (default)
-      '',                                              // O - วันที่รับแจ้ง
-      '',                                              // P - เวลารับแจ้ง
-      '',                                              // Q - ผู้รับแจ้ง
-      '',                                              // R - เลขที่ใบสั่งงาน
-      timestamp,                                       // S - Timestamp
-      timestamp                                        // T - LastModified
-    ];
+    const beforePhotoJson = uploadedMetas.length > 0 ? JSON.stringify(uploadedMetas) : '';
+    const beforeColIdx = REQUEST_HEADERS.indexOf('BeforePhotoIds');
+    const rowData = new Array(REQUEST_HEADERS.length).fill('');
+    rowData[0] = uuid;                                                // A - UUID
+    rowData[1] = toSheetPlainTextValue(requestId);                    // B - เลขที่ใบแจ้งซ่อม (auto)
+    rowData[2] = toSheetPlainTextValue(informDate);                   // C - วันที่แจ้งซ่อม
+    rowData[3] = informTime;                                          // D - เวลา
+    rowData[4] = toSheetPlainTextValue(safeData.equipmentName || ''); // E - ชื่ออุปกรณ์
+    rowData[5] = toSheetPlainTextValue(safeData.equipmentCode || ''); // F - รหัสอุปกรณ์
+    rowData[6] = toSheetPlainTextValue(safeData.hrKm || '');          // G - ชม./กม.
+    rowData[7] = toSheetPlainTextValue(safeData.dueDate || '');       // H - วันที่ต้องการใช้
+    rowData[8] = toSheetPlainTextValue(safeData.damageAppearance || ''); // I - อาการเสีย
+    rowData[9] = toSheetPlainTextValue(safeData.requesterName || ''); // J - ผู้แจ้ง
+    rowData[10] = toSheetPlainTextValue(safeData.requesterId || '');  // K - รหัสพนักงานผู้แจ้ง
+    rowData[11] = toSheetPlainTextValue(safeData.approverName || ''); // L - ผู้อนุมัติ
+    rowData[12] = toSheetPlainTextValue(safeData.approverTel || '');  // M - Tel. ผู้อนุมัติ
+    rowData[13] = 'กำลังซ่อม';                                        // N - สถานะ (default)
+    rowData[18] = timestamp;                                          // S - Timestamp
+    rowData[19] = timestamp;                                          // T - LastModified
+    if (beforeColIdx !== -1 && beforePhotoJson) {
+      rowData[beforeColIdx] = beforePhotoJson;                        // BeforePhotoIds
+    }
 
     sheet.appendRow(rowData);
 
     // บังคับให้ช่องข้อความ/เวลา/เบอร์โทร เก็บเป็น Plain Text (@STRING@) เพื่อไม่ให้ Sheets ตีความเป็นสูตรหรือตัดเลข 0 นำหน้า
     const newRow = sheet.getLastRow();
     sheet.getRange(newRow, 4).setNumberFormat('@STRING@').setValue(informTime);
-    setPlainTextCell(sheet, newRow, 9, data.damageAppearance || '');
-    setPlainTextCell(sheet, newRow, 13, data.approverTel || '');
+    setPlainTextCell(sheet, newRow, 9, safeData.damageAppearance || '');
+    setPlainTextCell(sheet, newRow, 13, safeData.approverTel || '');
+    if (beforeColIdx !== -1 && beforePhotoJson) {
+      setPlainTextCell(sheet, newRow, beforeColIdx + 1, beforePhotoJson);
+    }
 
     // ซิงค์ข้อมูลไปยัง Sheet "บันทึกการเปิด W/O"
-    syncToWoSheetOnCreate(uuid, data);
+    syncToWoSheetOnCreate(uuid, safeData);
 
     // ปิดการส่งข้อความอัตโนมัติผ่าน LINE Messaging API Bot (เนื่องจากโควต้าข้อความฟรีรายเดือนของบอทหมด)
     // เปลี่ยนเป็นให้ผู้แจ้งกดปุ่ม "แชร์เข้ากลุ่ม LINE / คัดลอกข้อความ" ในหน้าเว็บแอปแทน
@@ -886,12 +936,12 @@ function createRequest(data) {
     try {
       sendLineFlexNotification({
         requestId: requestId,
-        equipmentCode: data.equipmentCode || '',
-        equipmentName: data.equipmentName || '',
-        damageAppearance: data.damageAppearance || '',
-        requesterName: data.requesterName || '',
-        requesterId: data.requesterId || '',
-        approverTel: data.approverTel || '',
+        equipmentCode: safeData.equipmentCode || '',
+        equipmentName: safeData.equipmentName || '',
+        damageAppearance: safeData.damageAppearance || '',
+        requesterName: safeData.requesterName || '',
+        requesterId: safeData.requesterId || '',
+        approverTel: safeData.approverTel || '',
         informDate: informDate,
         informTime: informTime,
         uuid: uuid
@@ -903,10 +953,17 @@ function createRequest(data) {
 
     SpreadsheetApp.flush();
     clearDashboardCache();
-    return { success: true, message: 'บันทึกใบแจ้งซ่อมเลขที่ ' + requestId + ' เรียบร้อยแล้ว', uuid: uuid, requestId: requestId };
-
-
+    return {
+      success: true,
+      message: 'บันทึกใบแจ้งซ่อมเลขที่ ' + requestId + ' เรียบร้อยแล้ว',
+      uuid: uuid,
+      requestId: requestId,
+      hrKm: safeData.hrKm || '',
+      beforePhotoCount: uploadedMetas.length,
+      beforePhotoIds: beforePhotoJson
+    };
   } catch (error) {
+    trashDriveFileIdsSafe_(uploadedFileIds);
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + error.message };
   } finally {
     try {
@@ -924,20 +981,54 @@ function createRequest(data) {
  * @returns {Object} { success: boolean, message?: string }
  */
 function updateRequest(uuid, data, role, currentAdminId) {
+  ensureDynamicUserProfilesLoaded();
+  const safeData = data || {};
+  const normRole = (role || 'user').toString().trim().toLowerCase();
+  const actorEmpId = (currentAdminId || safeData.createdByEmpId || safeData.requesterId || '').toString().trim().toUpperCase();
+  const isActorAdmin = normRole === 'admin' || ADMIN_IDS.includes(actorEmpId);
+
+  // อัปโหลดรูปใหม่ (ถ้ามี) ลง Google Drive ก่อนถือ ScriptLock
+  const newUploadList = (safeData.photoUpdateProvided && Array.isArray(safeData.newBeforePhotos))
+    ? safeData.newBeforePhotos
+    : [];
+  if (newUploadList.length > 3) {
+    return { success: false, message: 'แนบรูปภาพก่อนซ่อมได้สูงสุด 3 รูปต่อใบงาน' };
+  }
+  let uploadedNewMetas = [];
+  let uploadedNewFileIds = [];
+  if (newUploadList.length > 0) {
+    const upRes = uploadBeforePhotosToDrive_(newUploadList, {
+      equipmentCode: safeData.equipmentCode || '',
+      uploadedBy: safeData.requesterName || actorEmpId,
+      uploadedById: actorEmpId,
+      dateObj: new Date()
+    });
+    if (!upRes.success) {
+      return { success: false, message: upRes.message };
+    }
+    uploadedNewMetas = upRes.metas || [];
+    uploadedNewFileIds = upRes.fileIds || [];
+  }
+
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
   } catch (e) {
+    trashDriveFileIdsSafe_(uploadedNewFileIds);
     return { success: false, message: 'ระบบกำลังมีการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง' };
   }
 
   try {
-    const targetId = (uuid && uuid !== 'undefined') ? uuid.toString().trim() : (data && data.requestId ? data.requestId.toString().trim() : '');
+    const targetId = (uuid && uuid !== 'undefined') ? uuid.toString().trim() : (safeData.requestId ? safeData.requestId.toString().trim() : '');
     if (!targetId) {
+      trashDriveFileIdsSafe_(uploadedNewFileIds);
       return { success: false, message: 'ไม่พบรหัสใบแจ้งซ่อม' };
     }
     const sheet = getRequestsSheet();
+    ensureRequestHeaders(sheet);
     const allData = sheet.getDataRange().getValues();
+    const headers = allData[0] || [];
+    const beforePhotoColIdx = headers.indexOf('BeforePhotoIds');
     let rowIndex = -1;
 
     // หาแถวที่ต้องการแก้ไขจาก UUID หรือ RequestID
@@ -951,27 +1042,31 @@ function updateRequest(uuid, data, role, currentAdminId) {
     }
 
     if (rowIndex === -1) {
+      trashDriveFileIdsSafe_(uploadedNewFileIds);
       return { success: false, message: 'ไม่พบใบแจ้งซ่อมที่ต้องการแก้ไข' };
     }
 
     // ตรวจสอบสิทธิ์: ถ้าไม่ใช่ admin จะแก้ไขได้เฉพาะใบแจ้งซ่อมของตัวเองเท่านั้น
     const existingRequesterId = (allData[rowIndex - 1][10] || '').toString().trim().toUpperCase();
-    const editorId = (data.requesterId || '').toString().trim().toUpperCase();
-    if (role !== 'admin' && existingRequesterId !== editorId) {
+    const editorId = (safeData.requesterId || '').toString().trim().toUpperCase();
+    if (!isActorAdmin && existingRequesterId !== editorId) {
+      trashDriveFileIdsSafe_(uploadedNewFileIds);
       return { success: false, message: 'คุณไม่มีสิทธิ์แก้ไขใบแจ้งซ่อมของผู้อื่น (สามารถดูและพิมพ์ได้เท่านั้น)' };
     }
 
-    const updatedEqCode = (data.equipmentCode || '').toString().trim();
-    if (updatedEqCode) {
+    const oldEquipmentCode = (allData[rowIndex - 1][5] || '').toString().trim();
+    const effectiveEqCode = (safeData.equipmentCode || oldEquipmentCode || '').toString().trim();
+    if (safeData.equipmentCode && safeData.equipmentCode.toString().trim()) {
+      const updatedEqCode = safeData.equipmentCode.toString().trim();
       if (!isEquipmentInMaster(updatedEqCode)) {
-        try { lock.releaseLock(); } catch(e){}
+        trashDriveFileIdsSafe_(uploadedNewFileIds);
         return {
           success: false,
           message: 'รหัสอุปกรณ์ ' + updatedEqCode + ' ไม่มีในระบบ ไม่สามารถแจ้งซ่อมอุปกรณ์ดังกล่าวได้'
         };
       }
-      if (role !== 'admin' && isEquipmentInactive(updatedEqCode)) {
-        try { lock.releaseLock(); } catch(e){}
+      if (!isActorAdmin && isEquipmentInactive(updatedEqCode)) {
+        trashDriveFileIdsSafe_(uploadedNewFileIds);
         return {
           success: false,
           message: 'อุปกรณ์รหัส ' + updatedEqCode + ' มีสถานะ Inactive ไม่สามารถแจ้งซ่อมได้'
@@ -979,62 +1074,112 @@ function updateRequest(uuid, data, role, currentAdminId) {
       }
       const matchedEq = getEquipmentItemFromMaster(updatedEqCode);
       if (matchedEq) {
-        data.equipmentCode = matchedEq.gseNo;
-        if (!data.equipmentName || data.equipmentName === updatedEqCode) {
-          data.equipmentName = matchedEq.description || updatedEqCode;
+        safeData.equipmentCode = matchedEq.gseNo;
+        if (!safeData.equipmentName || safeData.equipmentName === updatedEqCode) {
+          safeData.equipmentName = matchedEq.description || updatedEqCode;
         }
       }
+    }
+
+    // ตรวจสอบ HR / KM: รถพ่วงปรับเป็น N/A เสมอ; รถมีเครื่องยนต์เช็กตามกติกา (ผ่อนผันกรณี Admin แก้ใบงานเก่าที่ HR/KM เดิมว่างและไม่ได้เปลี่ยนรหัสรถ)
+    const oldHrKmRaw = (allData[rowIndex - 1][6] != null) ? allData[rowIndex - 1][6].toString().trim() : '';
+    const eqCodeAfterMatch = (safeData.equipmentCode || oldEquipmentCode || '').toString().trim();
+    const isNonEngineNow = isCmNonEngineEquipment_(eqCodeAfterMatch);
+    const hrCheck = validateAndNormalizeCmHrKm_(safeData.hrKm, eqCodeAfterMatch);
+    if (isNonEngineNow) {
+      safeData.hrKm = 'N/A';
+    } else if (!hrCheck.valid) {
+      const legacyBlankByAdmin = isActorAdmin && oldHrKmRaw === '' && !(safeData.hrKm && safeData.hrKm.toString().trim()) && eqCodeAfterMatch === oldEquipmentCode;
+      if (!legacyBlankByAdmin) {
+        trashDriveFileIdsSafe_(uploadedNewFileIds);
+        return { success: false, message: hrCheck.message };
+      }
+    } else {
+      safeData.hrKm = hrCheck.value;
+    }
+
+    // จัดการรูปภาพเดิม + รูปภาพใหม่ (รักษาของเดิมไว้หากไม่ได้สั่งแก้ และห้ามใบที่มีรูปอยู่แล้วลดเหลือ 0 รูปถ้าไม่ใช่ Admin)
+    let fileIdsToTrashAfterSave = [];
+    let finalBeforePhotoJson = null;
+    if (safeData.photoUpdateProvided && beforePhotoColIdx !== -1) {
+      const existingMetas = parsePhotoMetaList_(allData[rowIndex - 1][beforePhotoColIdx]);
+      const keptIdsArr = Array.isArray(safeData.keptBeforePhotoIds)
+        ? safeData.keptBeforePhotoIds.map(function(id) { return String(id || '').trim(); }).filter(Boolean)
+        : [];
+      const keptSet = {};
+      keptIdsArr.forEach(function(id) { keptSet[id] = true; });
+      const keptMetas = [];
+      for (let m = 0; m < existingMetas.length; m++) {
+        const em = existingMetas[m];
+        if (em && em.id && keptSet[em.id]) {
+          keptMetas.push(em);
+        } else if (em && em.id) {
+          fileIdsToTrashAfterSave.push(em.id);
+        }
+      }
+      const combinedMetas = keptMetas.concat(uploadedNewMetas);
+      if (combinedMetas.length > 3) {
+        trashDriveFileIdsSafe_(uploadedNewFileIds);
+        return { success: false, message: 'แนบรูปภาพก่อนซ่อมได้สูงสุด 3 รูปต่อใบงาน' };
+      }
+      if (!isActorAdmin && existingMetas.length > 0 && combinedMetas.length < 1) {
+        trashDriveFileIdsSafe_(uploadedNewFileIds);
+        return { success: false, message: 'ใบแจ้งซ่อมนี้ต้องมีรูปภาพอย่างน้อย 1 รูป' };
+      }
+      finalBeforePhotoJson = combinedMetas.length > 0 ? JSON.stringify(combinedMetas) : '';
     }
 
     const now = new Date();
     const timestamp = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
     const oldInformDate = allData[rowIndex - 1][2];
-    const oldEquipmentCode = (allData[rowIndex - 1][5] || '').toString().trim();
 
     // อัพเดตส่วนที่ 1 (user fields) — ใช้ setPlainTextCell ป้องกัน Google Sheets ตีความเป็นสูตร
-    if (data.informDate && data.informDate.toString().trim()) {
-      setPlainTextCell(sheet, rowIndex, 3, data.informDate.toString().trim());      // C - วันที่แจ้งซ่อม
+    if (safeData.informDate && safeData.informDate.toString().trim()) {
+      setPlainTextCell(sheet, rowIndex, 3, safeData.informDate.toString().trim());      // C - วันที่แจ้งซ่อม
     }
-    if (data.informTime && data.informTime.toString().trim()) {
-      const normInformTime = formatTime24(data.informTime);
+    if (safeData.informTime && safeData.informTime.toString().trim()) {
+      const normInformTime = formatTime24(safeData.informTime);
       sheet.getRange(rowIndex, 4).setNumberFormat('@STRING@').setValue(normInformTime); // D - เวลา (24 ชม.)
     }
-    setPlainTextCell(sheet, rowIndex, 5, data.equipmentName || '');   // E - ชื่ออุปกรณ์
-    setPlainTextCell(sheet, rowIndex, 6, data.equipmentCode || '');   // F - รหัสอุปกรณ์
-    setPlainTextCell(sheet, rowIndex, 7, data.hrKm || '');            // G - ชม./กม.
-    setPlainTextCell(sheet, rowIndex, 8, data.dueDate || '');         // H - วันที่ต้องการใช้
-    setPlainTextCell(sheet, rowIndex, 9, data.damageAppearance || '');// I - อาการเสีย
-    setPlainTextCell(sheet, rowIndex, 12, data.approverName || '');   // L - ผู้อนุมัติ
-    setPlainTextCell(sheet, rowIndex, 13, data.approverTel || '');    // M - Tel. (text เพื่อรักษาเลข 0 นำหน้า)
+    setPlainTextCell(sheet, rowIndex, 5, safeData.equipmentName || '');   // E - ชื่ออุปกรณ์
+    setPlainTextCell(sheet, rowIndex, 6, safeData.equipmentCode || '');   // F - รหัสอุปกรณ์
+    setPlainTextCell(sheet, rowIndex, 7, safeData.hrKm || '');            // G - ชม./กม.
+    setPlainTextCell(sheet, rowIndex, 8, safeData.dueDate || '');         // H - วันที่ต้องการใช้
+    setPlainTextCell(sheet, rowIndex, 9, safeData.damageAppearance || '');// I - อาการเสีย
+    setPlainTextCell(sheet, rowIndex, 12, safeData.approverName || '');   // L - ผู้อนุมัติ
+    setPlainTextCell(sheet, rowIndex, 13, safeData.approverTel || '');    // M - Tel. (text เพื่อรักษาเลข 0 นำหน้า)
+    if (finalBeforePhotoJson !== null && beforePhotoColIdx !== -1) {
+      setPlainTextCell(sheet, rowIndex, beforePhotoColIdx + 1, finalBeforePhotoJson);
+    }
 
     // อัพเดตส่วนที่ 2 (admin fields) - เฉพาะ admin
     if (role === 'admin') {
-      if (data.requestId && data.requestId.toString().trim()) {
-        setPlainTextCell(sheet, rowIndex, 2, data.requestId.toString().trim());     // B - เลขที่ใบแจ้งซ่อม
+      if (safeData.requestId && safeData.requestId.toString().trim()) {
+        setPlainTextCell(sheet, rowIndex, 2, safeData.requestId.toString().trim());     // B - เลขที่ใบแจ้งซ่อม
       }
 
-      const woVal = (data.workOrderNo != null) ? data.workOrderNo.toString().trim().replace(/\D/g, '') : '';
-      data.workOrderNo = woVal;
-      let statusToSet = data.status || 'กำลังซ่อม';
+      const woVal = (safeData.workOrderNo != null) ? safeData.workOrderNo.toString().trim().replace(/\D/g, '') : '';
+      safeData.workOrderNo = woVal;
+      let statusToSet = safeData.status || 'กำลังซ่อม';
       if (statusToSet === 'รอดำเนินการ') {
         statusToSet = 'กำลังซ่อม';
-        data.status = 'กำลังซ่อม';
+        safeData.status = 'กำลังซ่อม';
       }
 
       sheet.getRange(rowIndex, 14).setValue(statusToSet);                     // N - สถานะ
-      setPlainTextCell(sheet, rowIndex, 15, data.receivedDate || '');         // O - วันที่รับแจ้ง
-      const normReceivedTime = formatTime24(data.receivedTime || '');
+      setPlainTextCell(sheet, rowIndex, 15, safeData.receivedDate || '');         // O - วันที่รับแจ้ง
+      const normReceivedTime = formatTime24(safeData.receivedTime || '');
       sheet.getRange(rowIndex, 16).setNumberFormat('@STRING@').setValue(normReceivedTime); // P - เวลารับแจ้ง (24 ชม.)
-      if ((!data.receivedBy || !data.receivedBy.toString().trim()) && currentAdminId && woVal) {
-        data.receivedBy = ADMIN_PROFILES[currentAdminId] || currentAdminId;
+      if ((!safeData.receivedBy || !safeData.receivedBy.toString().trim()) && currentAdminId && woVal) {
+        safeData.receivedBy = ADMIN_PROFILES[currentAdminId] || currentAdminId;
       }
-      setPlainTextCell(sheet, rowIndex, 17, data.receivedBy || '');           // Q - ผู้รับแจ้ง
+      setPlainTextCell(sheet, rowIndex, 17, safeData.receivedBy || '');           // Q - ผู้รับแจ้ง
       setPlainTextCell(sheet, rowIndex, 18, woVal);                           // R - เลขที่ใบสั่งงาน
-      if (data.estimateDate !== undefined) {
-        sheet.getRange(rowIndex, 31).setValue(formatDateDMY(data.estimateDate));       // AE - กำหนดวันเสร็จ
+      if (safeData.estimateDate !== undefined) {
+        sheet.getRange(rowIndex, 31).setValue(formatDateDMY(safeData.estimateDate));       // AE - กำหนดวันเสร็จ
       }
-      if (data.estimateTime !== undefined) {
-        const normEstTime = formatTime24(data.estimateTime || '');
+      if (safeData.estimateTime !== undefined) {
+        const normEstTime = formatTime24(safeData.estimateTime || '');
         sheet.getRange(rowIndex, 32).setNumberFormat('@STRING@').setValue(normEstTime); // AF - เวลากำหนดเสร็จ
       }
     }
@@ -1044,17 +1189,22 @@ function updateRequest(uuid, data, role, currentAdminId) {
 
     // ซิงค์ข้อมูลไปยัง Sheet "บันทึกการเปิด W/O" (ส่งค่าเดิมไปด้วยเพื่อไม่ให้สร้างแถวซ้ำเมื่อเปลี่ยนรหัสอุปกรณ์หรือวันที่)
     const actualUuid = (allData[rowIndex - 1][0] != null) ? allData[rowIndex - 1][0].toString().trim() : targetId;
-    if (!data.completeDate && (allData[rowIndex - 1][25] || allData[rowIndex - 1][28])) {
-      data.completeDate = allData[rowIndex - 1][25] || allData[rowIndex - 1][28];
+    if (!safeData.completeDate && (allData[rowIndex - 1][25] || allData[rowIndex - 1][28])) {
+      safeData.completeDate = allData[rowIndex - 1][25] || allData[rowIndex - 1][28];
     }
-    syncToWoSheetOnUpdate(actualUuid, data, currentAdminId, role, {
+    syncToWoSheetOnUpdate(actualUuid, safeData, currentAdminId, role, {
       oldEquipmentCode: oldEquipmentCode,
       oldInformDate: oldInformDate
     });
 
+    SpreadsheetApp.flush();
+    if (fileIdsToTrashAfterSave.length > 0) {
+      trashDriveFileIdsSafe_(fileIdsToTrashAfterSave);
+    }
     clearDashboardCache();
     return { success: true, message: 'แก้ไขใบแจ้งซ่อมเรียบร้อยแล้ว' };
   } catch (error) {
+    trashDriveFileIdsSafe_(uploadedNewFileIds);
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + error.message };
   } finally {
     try {
@@ -1097,6 +1247,8 @@ function deleteRequest(uuid, requestId) {
     const informDateCol = headers.indexOf('InformDate');
     const eqCodeCol = headers.indexOf('EquipmentCode');
     const woCol = headers.indexOf('WorkOrderNo');
+    const beforePhotoCol = headers.indexOf('BeforePhotoIds');
+    const afterPhotoCol = headers.indexOf('AfterPhotoIds');
 
     const colU = uuidCol >= 0 ? uuidCol : 0;
     const colR = reqIdCol >= 0 ? reqIdCol : 1;
@@ -1132,14 +1284,18 @@ function deleteRequest(uuid, requestId) {
       }
 
       if (isMatch) {
-        // ดึงข้อมูลแถวนี้ไว้ก่อนลบ เพื่อไปลบใน Sheet W/O ด้วย
+        // ดึงข้อมูลแถวนี้ไว้ก่อนลบ เพื่อไปลบใน Sheet W/O และย้ายรูปลงถังขยะ Drive ด้วย
         const informDate = row[colD];
         const eqCode = row[colE];
         const woNo = row[colW];
         const matchUuid = rowUuid || targetUuid;
+        const photoIdsToTrash = collectPhotoIdsFromRow_(row, beforePhotoCol, afterPhotoCol);
 
         sheet.deleteRow(i + 1);
         SpreadsheetApp.flush();
+        if (photoIdsToTrash.length > 0) {
+          trashDriveFileIdsSafe_(photoIdsToTrash);
+        }
 
         // ลบออกจาก Sheet "บันทึกการเปิด W/O" ด้วย และตรวจสอบผลลัพธ์ไม่ให้กลืน error เงียบๆ
         let woRes = { success: false, error: 'ไม่สามารถเรียก deleteFromWoSheet' };
@@ -1211,6 +1367,8 @@ function deleteMultipleRequests(items, adminEmpId) {
     const colD = headers.indexOf('InformDate') >= 0 ? headers.indexOf('InformDate') : 2;
     const colE = headers.indexOf('EquipmentCode') >= 0 ? headers.indexOf('EquipmentCode') : 5;
     const colW = headers.indexOf('WorkOrderNo') >= 0 ? headers.indexOf('WorkOrderNo') : 17;
+    const colBeforePh = headers.indexOf('BeforePhotoIds');
+    const colAfterPh = headers.indexOf('AfterPhotoIds');
 
     // เตรียม Set ของ UUID และ RequestID ที่ต้องการลบ
     const targetSet = new Set();
@@ -1233,6 +1391,7 @@ function deleteMultipleRequests(items, adminEmpId) {
 
     const rowsToDelete = []; // 1-based row numbers in Requests sheet
     const deletedItemsInfo = [];
+    const bulkPhotoIdsToTrash = [];
 
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
@@ -1250,6 +1409,8 @@ function deleteMultipleRequests(items, adminEmpId) {
           eqCode: row[colE],
           woNo: row[colW]
         });
+        const rowPids = collectPhotoIdsFromRow_(row, colBeforePh, colAfterPh);
+        for (let p = 0; p < rowPids.length; p++) bulkPhotoIdsToTrash.push(rowPids[p]);
       }
     }
 
@@ -1263,6 +1424,9 @@ function deleteMultipleRequests(items, adminEmpId) {
       sheet.deleteRow(rowsToDelete[d]);
     }
     SpreadsheetApp.flush();
+    if (bulkPhotoIdsToTrash.length > 0) {
+      trashDriveFileIdsSafe_(bulkPhotoIdsToTrash);
+    }
 
     // ลบออกจากชีต "บันทึกการเปิด W/O" ด้วย พร้อมเก็บ error หากมีรายการที่ลบในชีต W/O ไม่สำเร็จ
     const woErrors = [];
@@ -3693,7 +3857,7 @@ const REQUEST_HEADERS = [
   'ReworkReason',
   'WoSheetStatus', 'WoClosedDate',
   'Priority', 'PmCheckLevel', 'PmTaskCardTemplate', 'PmChecklistData',
-  'WoScanDoc'
+  'WoScanDoc', 'BeforePhotoIds', 'AfterPhotoIds'
 ];
 
 /**
@@ -9389,5 +9553,318 @@ function fixManagerApprovalByWo_(woList, targetManagerId, dryRun) {
     if (lock) {
       try { lock.releaseLock(); } catch (le) {}
     }
+  }
+}
+
+// ============================================================
+// ระบบจัดเก็บและดึงรูปภาพก่อนซ่อม CM ลง Google Drive (v200)
+// ============================================================
+const GSE_PHOTOS_ROOT_PROP_KEY_ = 'GSE_PHOTOS_ROOT_FOLDER_ID';
+const GSE_PHOTOS_ROOT_NAME_ = 'GSE_Photos';
+const CM_NON_ENGINE_PREFIXES_ = ['BC', 'TB', 'PS', 'ES', 'N2', 'LT'];
+const CM_MOTORIZED_PS_CODES_ = ['TLM-PS-072', 'TLM-PS-073'];
+const CM_HRKM_BROKEN_LABEL_ = 'หน้าปัดเสีย / อ่านค่าไม่ได้';
+const GSE_PHOTO_ALLOWED_MIMES_ = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
+function isCmNonEngineEquipment_(eqCode) {
+  const code = (eqCode || '').toString().trim().toUpperCase();
+  if (!code) return false;
+  if (CM_MOTORIZED_PS_CODES_.indexOf(code) !== -1) return false;
+  const parts = code.split('-');
+  const prefix = parts.length >= 2 ? parts[1] : '';
+  return CM_NON_ENGINE_PREFIXES_.indexOf(prefix) !== -1;
+}
+
+function validateAndNormalizeCmHrKm_(rawHrKm, eqCode) {
+  if (isCmNonEngineEquipment_(eqCode)) {
+    return { valid: true, value: 'N/A', message: '' };
+  }
+  const s = (rawHrKm == null ? '' : rawHrKm.toString()).trim();
+  if (!s || /^N\/A$/i.test(s) || s === '-') {
+    return {
+      valid: false,
+      value: '',
+      message: 'กรุณากรอกค่า ชม./กม. (HR/KM) เป็นตัวเลข (หรือติ๊กช่องหน้าปัดชั่วโมงเสีย)'
+    };
+  }
+  if (s === CM_HRKM_BROKEN_LABEL_) {
+    return { valid: true, value: CM_HRKM_BROKEN_LABEL_, message: '' };
+  }
+  const normalizedNumStr = s.replace(/,/g, '');
+  if (!/^\d+(\.\d+)?$/.test(normalizedNumStr)) {
+    return {
+      valid: false,
+      value: '',
+      message: 'ช่อง ชม./กม. (HR/KM) ต้องกรอกเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0 เท่านั้น (หรือติ๊กช่องหน้าปัดชั่วโมงเสีย)'
+    };
+  }
+  const numVal = parseFloat(normalizedNumStr);
+  if (isNaN(numVal) || numVal < 0) {
+    return {
+      valid: false,
+      value: '',
+      message: 'ค่า ชม./กม. (HR/KM) ต้องมากกว่าหรือเท่ากับ 0'
+    };
+  }
+  return { valid: true, value: s, message: '' };
+}
+
+function isRegisteredSystemUser_(empId) {
+  const id = (empId || '').toString().trim().toUpperCase();
+  if (!id) return false;
+  ensureDynamicUserProfilesLoaded();
+  const deletedSet = getDeletedUserIdsSet();
+  if (deletedSet && deletedSet.has(id)) return false;
+  return ADMIN_IDS.includes(id) ||
+         SUPERVISOR_IDS.includes(id) ||
+         MANAGER_IDS.includes(id) ||
+         TECHNICIAN_IDS.includes(id) ||
+         USER_IDS.includes(id);
+}
+
+function getOrCreateChildFolder_(parentFolder, name) {
+  const it = parentFolder.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parentFolder.createFolder(name);
+}
+
+function getOrCreatePhotosRootFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const savedId = (props.getProperty(GSE_PHOTOS_ROOT_PROP_KEY_) || '').trim();
+  if (savedId) {
+    try {
+      const f = DriveApp.getFolderById(savedId);
+      if (f && !f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const it = DriveApp.getFoldersByName(GSE_PHOTOS_ROOT_NAME_);
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!f.isTrashed()) {
+      props.setProperty(GSE_PHOTOS_ROOT_PROP_KEY_, f.getId());
+      return f;
+    }
+  }
+  const created = DriveApp.createFolder(GSE_PHOTOS_ROOT_NAME_);
+  props.setProperty(GSE_PHOTOS_ROOT_PROP_KEY_, created.getId());
+  return created;
+}
+
+function getOrCreatePhotosMonthFolder_(dateObj) {
+  const d = dateObj || new Date();
+  const yearStr = Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy');
+  const monthStr = Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy-MM');
+  const rootFolder = getOrCreatePhotosRootFolder_();
+  const yearFolder = getOrCreateChildFolder_(rootFolder, yearStr);
+  return getOrCreateChildFolder_(yearFolder, monthStr);
+}
+
+/**
+ * authorizeDrivePhotosFolder - รันฟังก์ชันนี้ 1 ครั้งใน Apps Script Editor เพื่อกด Allow สิทธิ์ Google Drive และสร้างโฟลเดอร์หลัก
+ */
+function authorizeDrivePhotosFolder() {
+  const monthFolder = getOrCreatePhotosMonthFolder_(new Date());
+  return {
+    success: true,
+    rootFolderId: PropertiesService.getScriptProperties().getProperty(GSE_PHOTOS_ROOT_PROP_KEY_) || '',
+    monthFolderId: monthFolder.getId(),
+    monthFolderName: monthFolder.getName()
+  };
+}
+
+function parsePhotoMetaList_(rawVal) {
+  if (!rawVal) return [];
+  try {
+    const parsed = (typeof rawVal === 'string') ? JSON.parse(rawVal) : rawVal;
+    return Array.isArray(parsed) ? parsed.filter(function(x) { return x && x.id; }) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function collectPhotoIdsFromRow_(row, beforeColIdx, afterColIdx) {
+  const ids = [];
+  if (beforeColIdx >= 0 && row && row.length > beforeColIdx) {
+    parsePhotoMetaList_(row[beforeColIdx]).forEach(function(m) {
+      if (m && m.id) ids.push(m.id);
+    });
+  }
+  if (afterColIdx >= 0 && row && row.length > afterColIdx) {
+    parsePhotoMetaList_(row[afterColIdx]).forEach(function(m) {
+      if (m && m.id) ids.push(m.id);
+    });
+  }
+  return ids;
+}
+
+function trashDriveFileIdsSafe_(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return;
+  for (let i = 0; i < ids.length; i++) {
+    const fid = (ids[i] || '').toString().trim();
+    if (!fid) continue;
+    try {
+      DriveApp.getFileById(fid).setTrashed(true);
+    } catch (e) {
+      Logger.log('Warning trashing photo file ' + fid + ': ' + e.message);
+    }
+  }
+}
+
+function uploadBeforePhotosToDrive_(photoPayloads, metaCtx) {
+  const list = Array.isArray(photoPayloads) ? photoPayloads : [];
+  if (list.length === 0) return { success: true, metas: [], fileIds: [] };
+  if (list.length > 3) {
+    return { success: false, message: 'แนบรูปภาพได้สูงสุด 3 รูปต่อใบงาน' };
+  }
+
+  let folder = null;
+  try {
+    folder = getOrCreatePhotosMonthFolder_((metaCtx && metaCtx.dateObj) || new Date());
+  } catch (driveErr) {
+    const errTxt = (driveErr && driveErr.message) ? driveErr.message : String(driveErr || '');
+    if (/permission|authoriz|access|DriveApp/i.test(errTxt)) {
+      return {
+        success: false,
+        message: 'ระบบยังไม่ได้อนุญาตสิทธิ์ Google Drive — กรุณาแจ้ง Admin ให้กด Run ฟังก์ชัน authorizeDrivePhotosFolder ใน Apps Script 1 ครั้ง (' + errTxt + ')'
+      };
+    }
+    return { success: false, message: 'ไม่สามารถเข้าถึงโฟลเดอร์ Google Drive ได้: ' + errTxt };
+  }
+
+  const createdMetas = [];
+  const createdIds = [];
+  const now = (metaCtx && metaCtx.dateObj) || new Date();
+  const stamp = Utilities.formatDate(now, 'Asia/Bangkok', 'yyyyMMdd_HHmmss');
+  const uploadedAt = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
+  const eqSafe = ((metaCtx && metaCtx.equipmentCode) || 'GSE').toString().replace(/[^A-Za-z0-9_-]/g, '');
+
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i] || {};
+      let rawMime = (p.mimeType || 'image/jpeg').toString().trim().toLowerCase();
+      let b64 = (p.base64 || '').toString().trim();
+      const dataUrlMatch = b64.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+      if (dataUrlMatch) {
+        rawMime = dataUrlMatch[1].toLowerCase();
+        b64 = dataUrlMatch[2];
+      }
+      if (GSE_PHOTO_ALLOWED_MIMES_.indexOf(rawMime) === -1) {
+        trashDriveFileIdsSafe_(createdIds);
+        return { success: false, message: 'อนุญาตเฉพาะไฟล์รูปภาพ JPG / PNG / WebP เท่านั้น (รูปที่ ' + (i + 1) + ')' };
+      }
+      if (!b64 || b64.length > 900000) {
+        trashDriveFileIdsSafe_(createdIds);
+        return { success: false, message: 'รูปภาพที่ ' + (i + 1) + ' มีขนาดใหญ่เกินกำหนดหลังย่อ หรือไฟล์ไม่สมบูรณ์' };
+      }
+      const bytes = Utilities.base64Decode(b64);
+      if (!bytes || bytes.length === 0 || bytes.length > 650000) {
+        trashDriveFileIdsSafe_(createdIds);
+        return { success: false, message: 'ขนาดรูปภาพที่ ' + (i + 1) + ' เกิน 650 KB กรุณาเลือกรูปใหม่อีกครั้ง' };
+      }
+      const ext = (rawMime === 'image/png') ? 'png' : ((rawMime === 'image/webp') ? 'webp' : 'jpg');
+      const finalName = eqSafe + '_BEFORE_' + stamp + '_' + (i + 1) + '.' + ext;
+      const blob = Utilities.newBlob(bytes, rawMime, finalName);
+      const file = folder.createFile(blob);
+      const fileId = file.getId();
+      const sizeKb = Math.max(1, Math.round(bytes.length / 1024));
+      createdIds.push(fileId);
+      createdMetas.push({
+        id: fileId,
+        name: finalName,
+        sizeKb: sizeKb,
+        uploadedBy: (metaCtx && metaCtx.uploadedBy) || '',
+        uploadedById: (metaCtx && metaCtx.uploadedById) || '',
+        uploadedAt: uploadedAt
+      });
+    }
+    return { success: true, metas: createdMetas, fileIds: createdIds };
+  } catch (err) {
+    trashDriveFileIdsSafe_(createdIds);
+    return { success: false, message: 'บันทึกรูปภาพลง Google Drive ไม่สำเร็จ: ' + err.message };
+  }
+}
+
+function getRequestPhotos(uuid, requesterEmpId) {
+  try {
+    if (!isRegisteredSystemUser_(requesterEmpId)) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: กรุณาเข้าสู่ระบบด้วยรหัสพนักงานที่ลงทะเบียนก่อนดูรูปภาพ' };
+    }
+    const targetId = (uuid || '').toString().trim();
+    if (!targetId) {
+      return { success: false, message: 'ไม่พบรหัสใบแจ้งซ่อม' };
+    }
+    const sheet = getRequestsSheet();
+    const data = sheet.getDataRange().getValues();
+    if (data.length <= 1) {
+      return { success: false, message: 'ไม่พบข้อมูลใบแจ้งซ่อม' };
+    }
+    const headers = data[0] || [];
+    const beforeIdx = headers.indexOf('BeforePhotoIds');
+    const afterIdx = headers.indexOf('AfterPhotoIds');
+
+    let matchedRow = null;
+    for (let i = 1; i < data.length; i++) {
+      const rUuid = (data[i][0] != null) ? data[i][0].toString().trim() : '';
+      const rReqId = (data[i][1] != null) ? data[i][1].toString().trim() : '';
+      if ((rUuid && rUuid === targetId) || (rReqId && rReqId === targetId)) {
+        matchedRow = data[i];
+        break;
+      }
+    }
+    if (!matchedRow) {
+      return { success: false, message: 'ไม่พบใบแจ้งซ่อมในระบบ' };
+    }
+
+    const loadListFromMetas = function(metas) {
+      const out = [];
+      for (let i = 0; i < metas.length; i++) {
+        const m = metas[i];
+        try {
+          const f = DriveApp.getFileById(m.id);
+          if (f && !f.isTrashed()) {
+            const blob = f.getBlob();
+            const mime = blob.getContentType() || 'image/jpeg';
+            const b64 = Utilities.base64Encode(blob.getBytes());
+            out.push({
+              id: m.id,
+              name: m.name || f.getName(),
+              sizeKb: m.sizeKb || Math.max(1, Math.round(blob.getBytes().length / 1024)),
+              uploadedBy: m.uploadedBy || '',
+              uploadedAt: m.uploadedAt || '',
+              dataUrl: 'data:' + mime + ';base64,' + b64
+            });
+          } else {
+            out.push({
+              id: m.id,
+              name: m.name || 'missing',
+              missing: true,
+              uploadedBy: m.uploadedBy || '',
+              uploadedAt: m.uploadedAt || ''
+            });
+          }
+        } catch (fe) {
+          out.push({
+            id: m.id,
+            name: m.name || 'unavailable',
+            missing: true,
+            error: fe.message,
+            uploadedBy: m.uploadedBy || '',
+            uploadedAt: m.uploadedAt || ''
+          });
+        }
+      }
+      return out;
+    };
+
+    const beforeMetas = (beforeIdx !== -1) ? parsePhotoMetaList_(matchedRow[beforeIdx]) : [];
+    const afterMetas = (afterIdx !== -1) ? parsePhotoMetaList_(matchedRow[afterIdx]) : [];
+    return {
+      success: true,
+      beforePhotos: loadListFromMetas(beforeMetas),
+      afterPhotos: loadListFromMetas(afterMetas)
+    };
+  } catch (err) {
+    Logger.log('Error in getRequestPhotos: ' + err.message);
+    return { success: false, message: 'โหลดรูปภาพไม่สำเร็จ: ' + err.message };
   }
 }

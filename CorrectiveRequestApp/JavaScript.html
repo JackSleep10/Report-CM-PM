@@ -17,7 +17,9 @@ let _rowMoreActions = [];
 const MODAL_CLOSE_HANDLERS = {
  appPromptModal: function() { closeAppPromptModal(); },
  appConfirmModal: function() { closeAppConfirmModal(); },
- appWhatsNewModal: function() { closeWhatsNewModal(); },
+ appWhatsNewModal: function() { closeWhatsNewModal(false); },
+ cmPhotoViewerModal: function() { closeCmPhotoViewerModal(); },
+ cmPhotoLightbox: function() { closePhotoLightbox(); },
  pmWeeklySummaryModal: function() { closePmWeeklySummaryModal(); },
  userManagerModal: function() { closeUserManagerModal(); },
  pmFormManagerModal: function() { closePmFormManagerModal(); },
@@ -218,7 +220,21 @@ function initGlobalUiManagers() {
   });
  }
  document.addEventListener('keydown', function(e) {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+   const lbNav = document.getElementById('cmPhotoLightbox');
+   if (lbNav && lbNav.style.display !== 'none') {
+    e.preventDefault();
+    stepPhotoLightbox(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+   }
+  }
   if (e.key !== 'Escape') return;
+  const lbEsc = document.getElementById('cmPhotoLightbox');
+  if (lbEsc && lbEsc.style.display !== 'none') {
+   e.preventDefault();
+   closePhotoLightbox();
+   return;
+  }
   const rowMenu = document.getElementById('floatingRowMoreMenu');
   if (rowMenu && rowMenu.classList.contains('open')) {
    e.preventDefault();
@@ -262,6 +278,10 @@ function initGlobalUiManagers() {
   }
   if (e.target && e.target.classList && e.target.classList.contains('modal')) {
    const id = e.target.id;
+   if (id === 'appWhatsNewModal' && typeof isWhatsNewForceAckLocked === 'function' && isWhatsNewForceAckLocked()) {
+    if (typeof showToast === 'function') showToast('กรุณาอ่านและติ๊กช่องรับทราบกติกาใหม่ก่อนเริ่มใช้งาน', 'warning');
+    return;
+   }
    if (id && id !== 'appConfirmModal' && id !== 'appPromptModal') {
     if (MODAL_CLOSE_HANDLERS[id]) MODAL_CLOSE_HANDLERS[id]();
     else e.target.style.display = 'none';
@@ -721,6 +741,7 @@ function handleLogout() {
  const tabKpi = document.getElementById('tabNavKpi');
  if (tabKpi) tabKpi.style.display = 'none';
  if (typeof resetKpiStateOnLogout === 'function') resetKpiStateOnLogout();
+ if (typeof resetCmPhotosAndAckStateOnLogout === 'function') resetCmPhotosAndAckStateOnLogout();
  showPage('loginPage');
 }
 function showDashboard() {
@@ -1321,6 +1342,10 @@ function renderTable(requests, hasActiveFilter) {
    html += '<button type="button" class="btn btn-row-primary btn-edit" title="แก้ไข" onclick="showEditForm(\'' + uuidEsc + '\')"><i class="fas fa-edit"></i><span>แก้ไข</span></button>';
   }
   html += '<button type="button" class="btn btn-row-print" title="พิมพ์เอกสาร A4" onclick="showPrintView(\'' + uuidEsc + '\')"><i class="fas fa-print"></i><span class="btn-text">พิมพ์</span></button>';
+  const photoCountCm = (typeof getRequestBeforePhotoCount === 'function') ? getRequestBeforePhotoCount(r) : 0;
+  if (photoCountCm > 0) {
+   html += '<button type="button" class="btn-row-photo" title="ดูรูปภาพอาการเสียที่แจ้งซ่อม (' + photoCountCm + ' รูป)" onclick="openCmPhotoViewer(\'' + uuidEsc + '\')"><i class="fas fa-camera"></i><span>ดูรูป (' + photoCountCm + ')</span></button>';
+  }
   const hasMore = (f.canViewEndorsement && f.primaryType === 'repair') || f.canResetWorkOrder || (f.canEdit && f.primaryType !== 'edit') || f.isAdmin;
   if (hasMore) {
    html += '<button type="button" class="btn-row-more" aria-haspopup="menu" aria-label="คำสั่งเพิ่มเติม" title="คำสั่งเพิ่มเติม" onclick="openCmRowMoreMenu(this, \'' + uuidEsc + '\', event)"><i class="fas fa-ellipsis-h"></i></button>';
@@ -1951,6 +1976,10 @@ function renderGseDashboard() {
     html += '<td>' + statusBadge + '</td>';
     html += '<td><div class="actions-cell">';
     html += '<button class="btn btn-icon btn-print" title="ดู/พิมพ์ใบแจ้งซ่อม" onclick=\'showPrintView("' + r.UUID + '")\'><i class="fas fa-print"></i></button>';
+    const gseActivePhotoCnt = (typeof getRequestBeforePhotoCount === 'function') ? getRequestBeforePhotoCount(r) : 0;
+    if (gseActivePhotoCnt > 0) {
+     html += '<button class="btn btn-icon btn-row-photo" title="ดูรูปภาพที่แจ้งซ่อม (' + gseActivePhotoCnt + ' รูป)" onclick=\'openCmPhotoViewer("' + r.UUID + '")\'><i class="fas fa-camera"></i><span style="font-size:0.7rem;">' + gseActivePhotoCnt + '</span></button>';
+    }
     if (canRepair) {
      html += '<button class="btn btn-icon btn-repair" title="บันทึกผลการซ่อมบำรุง" onclick=\'showTechnicianForm("' + r.UUID + '")\'><i class="fas fa-wrench"></i></button>';
     }
@@ -1997,6 +2026,10 @@ function renderGseDashboard() {
     html += '<td><span class="status-badge status-completed"><i class="fas fa-check"></i> Return to Service</span></td>';
     html += '<td><div class="actions-cell">';
     html += '<button class="btn btn-icon btn-print" title="ดู/พิมพ์ใบแจ้งซ่อม" onclick=\'showPrintView("' + r.UUID + '")\'><i class="fas fa-print"></i></button>';
+    const gseDonePhotoCnt = (typeof getRequestBeforePhotoCount === 'function') ? getRequestBeforePhotoCount(r) : 0;
+    if (gseDonePhotoCnt > 0) {
+     html += '<button class="btn btn-icon btn-row-photo" title="ดูรูปภาพที่แจ้งซ่อม (' + gseDonePhotoCnt + ' รูป)" onclick=\'openCmPhotoViewer("' + r.UUID + '")\'><i class="fas fa-camera"></i><span style="font-size:0.7rem;">' + gseDonePhotoCnt + '</span></button>';
+    }
     html += '<button class="btn btn-icon btn-endorse-info" title="ดูรายละเอียดผลการซ่อมและการลงนาม" onclick=\'showEndorsementModal("' + r.UUID + '")\'><i class="fas fa-info-circle"></i></button>';
     if (isAdmin) {
      if (r.WoSheetStatus === 'CLOSED') {
@@ -2024,14 +2057,20 @@ function applyCmDraftFields(draft) {
  if (eqNameEl && draft.fields.fEquipmentName !== undefined) {
   eqNameEl.value = draft.fields.fEquipmentName;
  }
+ if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState();
  _formDirty.cm = true;
  setDraftBadge('formDraftBadge', 'กู้คืนฉบับร่าง ' + (draft.timeLabel || ''), true);
 }
 function showCreateForm() {
+ if (typeof ensureWhatsNewAckBeforeCreateCm === 'function' && ensureWhatsNewAckBeforeCreateCm()) {
+  return;
+ }
  document.getElementById('formTitle').textContent = 'สร้างใบแจ้งซ่อมใหม่';
  document.getElementById('formMode').value = 'create';
  document.getElementById('formUUID').value = '';
  document.getElementById('requestForm').reset();
+ _pendingSaveData = null;
+ if (typeof resetCmFormPhotos === 'function') resetCmFormPhotos();
  _formDirty.cm = false;
  setDraftBadge('formDraftBadge', '', false);
  document.getElementById('equipmentDropdown').style.display = 'none';
@@ -2048,6 +2087,7 @@ function showCreateForm() {
   document.getElementById('fStatus').value = 'กำลังซ่อม';
  }
  setFormFieldsEditable(true);
+ if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState({ initialValue: '' });
  const eqInput = document.getElementById('fEquipmentCode');
  if (eqInput) {
   eqInput.style.borderColor = '';
@@ -2108,6 +2148,8 @@ function showEditForm(uuid) {
     return;
    }
    setFormFieldsEditable(true);
+   if (typeof loadCmFormExistingPhotos === 'function') loadCmFormExistingPhotos(request);
+   if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState({ initialValue: request.HrKm || '', isEditMode: true });
    if (isAdmin) {
     document.getElementById('section2').style.display = 'block';
     document.getElementById('fRequestId').value = request.RequestID || '';
@@ -2262,11 +2304,37 @@ function handleSaveRequest() {
    codeInput.style.boxShadow = '';
    codeInput.value = matchedEquipment.gseNo;
   }
-  equipmentName = matchedEquipment.description || matchedEquipment.gseNo;
-  document.getElementById('fEquipmentName').value = equipmentName;
+  const equipmentNameFinal = matchedEquipment.description || matchedEquipment.gseNo;
+  document.getElementById('fEquipmentName').value = equipmentNameFinal;
+  equipmentName = equipmentNameFinal;
+  const mode = document.getElementById('formMode').value;
+  const uuid = document.getElementById('formUUID').value;
+  const isUserAdmin = currentUser && (currentUser.role || '').toLowerCase() === 'admin';
+  const brokenChk = document.getElementById('fHrKmBrokenChk');
+  const isHrBroken = !!(brokenChk && brokenChk.checked);
+  const rawHrKm = document.getElementById('fHrKm') ? document.getElementById('fHrKm').value.trim() : '';
+  const hrValidation = (typeof validateCmHrKmValue === 'function')
+   ? validateCmHrKmValue(rawHrKm, matchedEquipment.gseNo, isHrBroken)
+   : { valid: true, value: rawHrKm, message: '' };
+  if (!hrValidation.valid) {
+   showToast(hrValidation.message, 'error');
+   const hrEl = document.getElementById('fHrKm');
+   if (hrEl && !hrEl.readOnly) hrEl.focus();
+   return;
+  }
+  const normalizedHrKm = hrValidation.value;
   if (!damageAppearance) {
    showToast('กรุณากรอกอาการเสีย', 'error');
    document.getElementById('fDamageAppearance').focus();
+   return;
+  }
+  const photoCheck = (typeof validateAndBuildCmFormPhotoPayload === 'function')
+   ? validateAndBuildCmFormPhotoPayload(mode, isUserAdmin)
+   : { valid: true, beforePhotos: [] };
+  if (!photoCheck.valid) {
+   showToast(photoCheck.message, 'error');
+   const photoZone = document.getElementById('cmBeforePhotoGroup');
+   if (photoZone && photoZone.scrollIntoView) photoZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
    return;
   }
   const data = {
@@ -2274,14 +2342,22 @@ function handleSaveRequest() {
    informTime: informTime,
    equipmentName: equipmentName,
    equipmentCode: matchedEquipment.gseNo,
-   hrKm: document.getElementById('fHrKm').value.trim(),
+   hrKm: normalizedHrKm,
    dueDate: document.getElementById('fDueDate').value,
    damageAppearance: damageAppearance,
    requesterName: document.getElementById('fRequesterName').value.trim(),
    requesterId: document.getElementById('fRequesterId').value.trim(),
+   createdByEmpId: currentUser ? currentUser.employeeId : '',
    approverName: document.getElementById('fApproverName').value.trim(),
    approverTel: document.getElementById('fApproverTel').value.trim()
   };
+  if (mode === 'create') {
+   data.beforePhotos = photoCheck.beforePhotos || [];
+  } else {
+   data.photoUpdateProvided = true;
+   data.keptBeforePhotoIds = photoCheck.keptBeforePhotoIds || [];
+   data.newBeforePhotos = photoCheck.newBeforePhotos || [];
+  }
   if (currentUser.role === 'admin') {
    data.requestId = document.getElementById('fRequestId').value.trim();
    data.status = document.getElementById('fStatus').value;
@@ -2305,8 +2381,8 @@ function handleSaveRequest() {
     data.status = 'กำลังซ่อม';
    }
   }
-  const mode = document.getElementById('formMode').value;
-  const uuid = document.getElementById('formUUID').value;
+  const modeVal = document.getElementById('formMode').value;
+  const uuidVal = document.getElementById('formUUID').value;
   const isInactive = isEquipmentInactive(matchedEquipment.gseNo) || matchedEquipment.isInactive;
   if (currentUser.role !== 'admin' && isInactive) {
    showToast('อุปกรณ์รหัส ' + matchedEquipment.gseNo + ' มีสถานะ Inactive ไม่สามารถแจ้งซ่อมได้', 'error');
@@ -2317,7 +2393,7 @@ function handleSaveRequest() {
    if (codeInput) codeInput.focus();
    return;
   }
-  if (mode === 'create' && matchedEquipment.gseNo) {
+  if (modeVal === 'create' && matchedEquipment.gseNo) {
    showLoading();
    setSaveButtonLoading(true);
    google.script.run
@@ -2325,19 +2401,19 @@ function handleSaveRequest() {
      hideLoading();
      setSaveButtonLoading(false);
      if (result && result.hasDuplicate) {
-      showDuplicateModal(equipmentCode, result.existingRequests, data, mode, uuid);
+      showDuplicateModal(equipmentCode, result.existingRequests, data, modeVal, uuidVal);
      } else {
-      doSaveRequest(data, mode, uuid);
+      doSaveRequest(data, modeVal, uuidVal);
      }
     })
     .withFailureHandler(function() {
      hideLoading();
      setSaveButtonLoading(false);
-     doSaveRequest(data, mode, uuid); // ถ้า check ไม่ได้ก็ save เลย
+     doSaveRequest(data, modeVal, uuidVal); // ถ้า check ไม่ได้ก็ save เลย
     })
     .checkDuplicateEquipment(equipmentCode, '');
   } else {
-   doSaveRequest(data, mode, uuid);
+   doSaveRequest(data, modeVal, uuidVal);
   }
  } catch (err) {
   hideLoading();
@@ -2356,6 +2432,7 @@ function doSaveRequest(data, mode, uuid) {
     setSaveButtonLoading(false);
     if (result && result.success) {
      clearLocalDraft('cm', 'create');
+     if (typeof resetCmFormPhotos === 'function') resetCmFormPhotos();
      showToast(result.message, 'success');
      if (currentUser && currentUser.fullName) {
       const navEl = document.getElementById('navUserName');
@@ -2367,6 +2444,8 @@ function doSaveRequest(data, mode, uuid) {
       requestId: result.requestId || '',
       equipmentCode: data.equipmentCode || '',
       equipmentName: data.equipmentName || '',
+      hrKm: result.hrKm || data.hrKm || '',
+      beforePhotoCount: result.beforePhotoCount || (data.beforePhotos ? data.beforePhotos.length : 0),
       damageAppearance: data.damageAppearance || '',
       requesterName: data.requesterName || (currentUser ? currentUser.fullName : ''),
       requesterId: data.requesterId || (currentUser ? currentUser.employeeId : '')
@@ -2388,6 +2467,8 @@ function doSaveRequest(data, mode, uuid) {
     setSaveButtonLoading(false);
     if (result && result.success) {
      clearLocalDraft('cm', 'edit_' + uuid);
+     if (typeof _cmPhotoMemCache === 'object' && _cmPhotoMemCache) delete _cmPhotoMemCache[uuid];
+     if (typeof resetCmFormPhotos === 'function') resetCmFormPhotos();
      showToast(result.message, 'success');
      showPage('dashboardPage');
      loadDashboardData(true);
@@ -2409,8 +2490,11 @@ function openShareLineModal(info) {
  if (reqIdEl) reqIdEl.textContent = info.requestId ? 'เลขที่: ' + info.requestId : '';
  const eqDesc = (info.equipmentCode || '') + (info.equipmentName && info.equipmentName !== info.equipmentCode ? ' (' + info.equipmentName + ')' : '');
  const reqDesc = (info.requesterName || '') + (info.requesterId ? ' (' + info.requesterId + ')' : '');
- const msg = 'แจ้งซ่อม GSE: ' + eqDesc.trim() + '\n' +
-       'อาการ: ' + (info.damageAppearance || '-').trim() + '\n' +
+ const hrPart = info.hrKm ? ('\nชม./กม.: ' + String(info.hrKm).trim()) : '';
+ const photoCnt = parseInt(info.beforePhotoCount, 10) || 0;
+ const photoPart = photoCnt > 0 ? ('\nแนบรูปก่อนซ่อม: ' + photoCnt + ' รูป (ดูรูปในเว็บ)') : '';
+ const msg = 'แจ้งซ่อม GSE: ' + eqDesc.trim() + hrPart + '\n' +
+       'อาการ: ' + (info.damageAppearance || '-').trim() + photoPart + '\n' +
        'เลขที่ใบแจ้ง: ' + (info.requestId || '-').trim() + '\n' +
        'ผู้แจ้ง: ' + reqDesc.trim();
  currentShareLineMessage = msg;
@@ -3488,9 +3572,13 @@ function onEquipmentCodeInput(val) {
  if (!query) {
   const nameEl = document.getElementById('fEquipmentName');
   if (nameEl) nameEl.value = '';
+  if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState();
   dropdown.style.display = 'none';
   if (codeInput) codeInput.setAttribute('aria-expanded', 'false');
   return;
+ }
+ if (typeof isCmNonEngineCode === 'function' && query.length >= 6 && query.indexOf('-') !== -1) {
+  if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState();
  }
  if (query.length < 2) {
   dropdown.style.display = 'none';
@@ -3589,6 +3677,7 @@ function selectEquipment(gseNo, description) {
  if (nameInput) nameInput.value = description;
  document.getElementById('equipmentDropdown').style.display = 'none';
  _eqDropdownActiveIdx = -1;
+ if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState();
  _formDirty.cm = true;
  debouncedSaveCmDraft();
  const warnEl = document.getElementById('equipmentInactiveWarning');
@@ -3625,6 +3714,7 @@ function onEquipmentCodeBlur() {
    if (nameInput) nameInput.value = match.description || '';
    codeInput.style.borderColor = '';
    codeInput.style.boxShadow = '';
+   if (typeof syncCmHrKmFieldState === 'function') syncCmHrKmFieldState();
    const isInactive = isEquipmentInactive(match.gseNo) || match.isInactive;
    if (isInactive) {
     if (warnEl) {
@@ -3764,6 +3854,9 @@ function showTechnicianForm(uuid) {
    setText('tViewInformDateTime', (formatDateDMY(request.InformDate) || '-') + ' ' + (cleanDisplayTime(request.InformTime) || ''));
    setText('tViewHrKm', request.HrKm || '-');
    setText('tViewDamageAppearance', request.DamageAppearance || '-');
+   if (typeof loadCmInlinePhotosForSlot === 'function') {
+    loadCmInlinePhotosForSlot(request.UUID || uuid, request.BeforePhotoIds, 'techBeforePhotosGrid', 'techBeforePhotosCard', 'tech_' + (request.UUID || uuid));
+   }
    setText('tViewRequester', (request.RequesterName || '-') + (request.RequesterID ? ' (' + request.RequesterID + ')' : ''));
    setText('tViewReceiver', (request.ReceivedBy || '-') + (request.ReceivedDate ? ' (' + formatDateDMY(request.ReceivedDate) + ' ' + cleanDisplayTime(request.ReceivedTime) + ')' : ''));
    setText('tViewEstimateDateTime', (formatDateDMY(request.EstimateDate) || '-') + (request.EstimateTime ? ' ' + cleanDisplayTime(request.EstimateTime) : ''));
@@ -4072,7 +4165,11 @@ function showEndorsementModal(uuid) {
    setText('endWoNo', request.WorkOrderNo || '-');
    setText('endInformDate', formatDateDMY(request.InformDate) || '-');
    setText('endRequester', (request.RequesterName || '') + (request.RequesterID ? ' (' + request.RequesterID + ')' : ''));
+   setText('endHrKm', request.HrKm || '-');
    setText('endDamage', request.DamageAppearance || '-');
+   if (typeof loadCmInlinePhotosForSlot === 'function') {
+    loadCmInlinePhotosForSlot(request.UUID || uuid, request.BeforePhotoIds, 'endBeforePhotosGrid', 'endBeforePhotosCard', 'end_' + (request.UUID || uuid));
+   }
    setText('endMaintenanceDetails', request.MaintenanceDetails || '(ยังไม่มีรายละเอียด)');
    setText('endActionBy1', request.ActionBy1 || '-');
    setText('endActionBy2', request.ActionBy2 || '-');
@@ -6239,10 +6336,14 @@ function resolvePmTemplateKey(modelKey, checkLvl) {
 function isNonEngineGse(eqCode, modelKey) {
  const norm = (eqCode || '').toUpperCase().trim();
  const mk = (modelKey || '').toUpperCase().trim();
+ if (norm === 'TLM-PS-072' || norm === 'TLM-PS-073') {
+  return false;
+ }
  if (norm.indexOf('TLM-TB-') === 0 || mk.indexOf('TB-') === 0 ||
    norm.indexOf('TLM-BC-') === 0 || mk.indexOf('BC-') === 0 ||
    norm.indexOf('TLM-ES-') === 0 || mk.indexOf('ES-') === 0 ||
-   norm.indexOf('TLM-N2-') === 0 || mk.indexOf('N2-') === 0) {
+   norm.indexOf('TLM-N2-') === 0 || mk.indexOf('N2-') === 0 ||
+   norm.indexOf('TLM-LT-') === 0 || mk.indexOf('LT-') === 0) {
   return true;
  }
  if ((norm.indexOf('TLM-PS-') === 0 && EXACT_GSE_MODEL_MAP[norm] !== 'PS-TLD-404-TLM') ||
@@ -11000,32 +11101,66 @@ function reloadAppToLatestVersion() {
   window.location.reload();
  }
 }
+let _whatsNewForceAckActive = false;
+let _openCreateFormAfterWhatsNewAck = false;
+
+function getWhatsNewSeenStorageKey(empId) {
+ const id = String(empId || '').trim().toUpperCase();
+ return id ? ('seen_app_version_' + id) : 'seen_app_version';
+}
+function isWhatsNewAckRequiredForRole(info, role) {
+ if (!info || !Array.isArray(info.requireAckRoles) || info.requireAckRoles.length === 0) return false;
+ const roleNorm = String(role || 'user').trim().toLowerCase();
+ return info.requireAckRoles.some(function(r) {
+  return String(r || '').trim().toLowerCase() === roleNorm;
+ });
+}
+function isWhatsNewForceAckLocked() {
+ return !!_whatsNewForceAckActive;
+}
+function hasCurrentUserSeenCurrentVersion() {
+ if (!currentUser || !currentUser.employeeId) return true;
+ try {
+  const key = getWhatsNewSeenStorageKey(currentUser.employeeId);
+  return localStorage.getItem(key) === CLIENT_APP_VERSION;
+ } catch (e) {
+  return false;
+ }
+}
+function ensureWhatsNewAckBeforeCreateCm() {
+ if (!currentUser || !currentUser.employeeId) return false;
+ const rawInfo = window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || {};
+ if (!isWhatsNewAckRequiredForRole(rawInfo, currentUser.role)) return false;
+ if (hasCurrentUserSeenCurrentVersion()) return false;
+ _openCreateFormAfterWhatsNewAck = true;
+ openWhatsNewModal(false, true);
+ return true;
+}
 function checkAndShowWhatsNewOnLogin() {
  if (hasCheckedWhatsNewThisSession) return;
  hasCheckedWhatsNewThisSession = true;
  if (!currentUser || !currentUser.employeeId) return;
- let seenVer = '';
- try {
-  seenVer = localStorage.getItem('seen_app_version') || '';
- } catch (e) {}
- if (seenVer === CLIENT_APP_VERSION) return;
+ if (hasCurrentUserSeenCurrentVersion()) return;
  if (latestServerVersionInfo && latestServerVersionInfo.version && latestServerVersionInfo.version !== CLIENT_APP_VERSION) {
   return;
  }
  const rawInfo = window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || {};
  if (rawInfo.silentWhatsNew || (rawInfo.silentBannerForNonTargets && !isUserInVersionTargetRoles(rawInfo))) {
-  try { localStorage.setItem('seen_app_version', CLIENT_APP_VERSION); } catch (e) {}
+  try { localStorage.setItem(getWhatsNewSeenStorageKey(currentUser.employeeId), CLIENT_APP_VERSION); } catch (e) {}
   return;
  }
- openWhatsNewModal(false);
+ const requireAck = isWhatsNewAckRequiredForRole(rawInfo, currentUser.role);
+ openWhatsNewModal(false, requireAck);
 }
-function openWhatsNewModal(isManualClick) {
+function openWhatsNewModal(isManualClick, forceAckMode) {
  const modal = document.getElementById('appWhatsNewModal');
  if (!modal) return;
  const rawInfo = (isManualClick && latestServerVersionInfo && latestServerVersionInfo.version === CLIENT_APP_VERSION)
   ? latestServerVersionInfo
   : (window.CLIENT_APP_VERSION_INFO || latestServerVersionInfo || { version: CLIENT_APP_VERSION });
  const info = getEffectiveVersionInfoForCurrentUser(rawInfo);
+ const shouldForce = !isManualClick && (!!forceAckMode || (isWhatsNewAckRequiredForRole(rawInfo, currentUser ? currentUser.role : 'user') && !hasCurrentUserSeenCurrentVersion()));
+ _whatsNewForceAckActive = shouldForce;
  const titleEl = document.getElementById('whatsNewTitle');
  const pillEl = document.getElementById('whatsNewVersionPill');
  const dateEl = document.getElementById('whatsNewDate');
@@ -11046,14 +11181,59 @@ function openWhatsNewModal(isManualClick) {
    listEl.appendChild(li);
   });
  }
+ const closeXBtn = document.getElementById('btnWhatsNewCloseX');
+ const ackBox = document.getElementById('whatsNewAckBox');
+ const ackChk = document.getElementById('whatsNewAckCheckbox');
+ const confirmBtn = document.getElementById('btnWhatsNewConfirm');
+ if (shouldForce) {
+  if (closeXBtn) closeXBtn.style.display = 'none';
+  if (ackBox) ackBox.style.display = 'block';
+  if (ackChk) ackChk.checked = false;
+  if (confirmBtn) confirmBtn.disabled = true;
+ } else {
+  if (closeXBtn) closeXBtn.style.display = '';
+  if (ackBox) ackBox.style.display = 'none';
+  if (ackChk) ackChk.checked = false;
+  if (confirmBtn) confirmBtn.disabled = false;
+ }
  modal.style.display = 'flex';
 }
-function closeWhatsNewModal() {
+function onWhatsNewAckCheckboxChange(checked) {
+ const confirmBtn = document.getElementById('btnWhatsNewConfirm');
+ if (confirmBtn && _whatsNewForceAckActive) {
+  confirmBtn.disabled = !checked;
+ }
+}
+function confirmWhatsNewModal() {
+ if (_whatsNewForceAckActive) {
+  const ackChk = document.getElementById('whatsNewAckCheckbox');
+  if (!ackChk || !ackChk.checked) {
+   showToast('กรุณาติ๊กช่องยืนยันว่าได้อ่านกติกาการแจ้งซ่อมใหม่แล้วก่อนดำเนินการต่อ', 'warning');
+   return;
+  }
+ }
+ _whatsNewForceAckActive = false;
+ const continueToCreate = _openCreateFormAfterWhatsNewAck;
+ _openCreateFormAfterWhatsNewAck = false;
+ closeWhatsNewModal(true);
+ if (continueToCreate && typeof showCreateForm === 'function') {
+  showCreateForm();
+ }
+}
+function closeWhatsNewModal(forceAllow) {
+ if (!forceAllow && _whatsNewForceAckActive) {
+  showToast('กรุณาอ่านและติ๊กช่องรับทราบกติกาการแจ้งซ่อมใหม่ก่อนเริ่มใช้งาน', 'warning');
+  return;
+ }
+ _whatsNewForceAckActive = false;
+ _openCreateFormAfterWhatsNewAck = false;
  const modal = document.getElementById('appWhatsNewModal');
  if (modal) modal.style.display = 'none';
- try {
-  localStorage.setItem('seen_app_version', CLIENT_APP_VERSION);
- } catch (e) {}
+ if (currentUser && currentUser.employeeId) {
+  try {
+   localStorage.setItem(getWhatsNewSeenStorageKey(currentUser.employeeId), CLIENT_APP_VERSION);
+  } catch (e) {}
+ }
 }
 
 // ============================================================
@@ -12646,5 +12826,621 @@ function exportPmPlanBoardExcel() {
   hideLoading();
   showToast(errMsg, 'error');
  });
+}
+
+// ============================================================================
+// CM HR/KM AUTO N/A + MANDATORY BEFORE-REPAIR PHOTOS + LIGHTBOX VIEWER (v200)
+// ============================================================================
+const CM_NON_ENGINE_PREFIXES = ['BC', 'TB', 'PS', 'ES', 'N2', 'LT'];
+const CM_MOTORIZED_PS_CODES = ['TLM-PS-072', 'TLM-PS-073'];
+const CM_HRKM_BROKEN_LABEL = 'หน้าปัดเสีย / อ่านค่าไม่ได้';
+const CM_MAX_BEFORE_PHOTOS = 3;
+
+let _cmFormPhotos = { existing: [], added: [], initialExistingCount: 0 };
+let _cmPhotoMemCache = {};
+let _cmPhotoLoadTokens = {};
+let _cmLightboxState = { items: [], index: 0 };
+
+function resetCmPhotosAndAckStateOnLogout() {
+ _cmFormPhotos = { existing: [], added: [], initialExistingCount: 0 };
+ _cmPhotoMemCache = {};
+ _cmPhotoLoadTokens = {};
+ _cmLightboxState = { items: [], index: 0 };
+ _whatsNewForceAckActive = false;
+ _openCreateFormAfterWhatsNewAck = false;
+ hasCheckedWhatsNewThisSession = false;
+ const inp = document.getElementById('cmBeforePhotoInput');
+ if (inp) inp.value = '';
+ const lb = document.getElementById('cmPhotoLightbox');
+ if (lb) lb.style.display = 'none';
+ const vm = document.getElementById('cmPhotoViewerModal');
+ if (vm) vm.style.display = 'none';
+ renderCmFormPhotoThumbs();
+}
+
+function isCmNonEngineCode(eqCode) {
+ const code = String(eqCode || '').trim().toUpperCase();
+ if (!code) return false;
+ if (CM_MOTORIZED_PS_CODES.indexOf(code) !== -1) return false;
+ const parts = code.split('-');
+ const prefix = parts.length >= 2 ? parts[1] : '';
+ return CM_NON_ENGINE_PREFIXES.indexOf(prefix) !== -1;
+}
+
+function validateCmHrKmValue(rawVal, eqCode, isBrokenChecked) {
+ if (isCmNonEngineCode(eqCode)) {
+  return { valid: true, value: 'N/A', message: '' };
+ }
+ if (isBrokenChecked) {
+  return { valid: true, value: CM_HRKM_BROKEN_LABEL, message: '' };
+ }
+ const s = (rawVal == null ? '' : String(rawVal)).trim();
+ if (!s || /^N\/A$/i.test(s) || s === '-') {
+  return {
+   valid: false,
+   value: '',
+   message: 'กรุณากรอกเลข ชม./กม. (HR/KM) เป็นตัวเลข (หรือติ๊กช่องหน้าปัดชั่วโมงเสีย)'
+  };
+ }
+ if (s === CM_HRKM_BROKEN_LABEL) {
+  return { valid: true, value: CM_HRKM_BROKEN_LABEL, message: '' };
+ }
+ const cleanNum = s.replace(/,/g, '');
+ if (!/^\d+(\.\d+)?$/.test(cleanNum)) {
+  return {
+   valid: false,
+   value: '',
+   message: 'ช่อง ชม./กม. (HR/KM) ต้องกรอกเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0 เท่านั้น'
+  };
+ }
+ const n = parseFloat(cleanNum);
+ if (isNaN(n) || n < 0) {
+  return { valid: false, value: '', message: 'ค่า ชม./กม. (HR/KM) ต้องมากกว่าหรือเท่ากับ 0' };
+ }
+ return { valid: true, value: s, message: '' };
+}
+
+function syncCmHrKmFieldState(opts) {
+ const options = opts || {};
+ const codeEl = document.getElementById('fEquipmentCode');
+ const hrEl = document.getElementById('fHrKm');
+ const hintEl = document.getElementById('fHrKmAutoHint');
+ const brokenWrap = document.getElementById('fHrKmBrokenWrap');
+ const brokenChk = document.getElementById('fHrKmBrokenChk');
+ const reqStar = document.getElementById('fHrKmReqStar');
+ if (!hrEl) return;
+
+ const eqCode = codeEl ? codeEl.value.trim().toUpperCase() : '';
+ const isNonEngine = isCmNonEngineCode(eqCode);
+
+ if (options.initialValue !== undefined) {
+  hrEl.value = options.initialValue || '';
+ }
+
+ if (isNonEngine) {
+  hrEl.value = 'N/A';
+  hrEl.readOnly = true;
+  hrEl.classList.add('cm-hrkm-locked');
+  if (hintEl) hintEl.style.display = 'flex';
+  if (brokenWrap) brokenWrap.style.display = 'none';
+  if (brokenChk) brokenChk.checked = false;
+  if (reqStar) reqStar.style.display = '';
+  return;
+ }
+
+ hrEl.classList.remove('cm-hrkm-locked');
+ if (hintEl) hintEl.style.display = 'none';
+ if (reqStar) reqStar.style.display = '';
+
+ const curVal = String(hrEl.value || '').trim();
+ const isBroken = (curVal === CM_HRKM_BROKEN_LABEL);
+ if (brokenWrap) brokenWrap.style.display = eqCode ? 'inline-flex' : 'none';
+ if (brokenChk) brokenChk.checked = isBroken;
+
+ if (isBroken) {
+  hrEl.readOnly = true;
+  hrEl.classList.add('cm-hrkm-locked');
+ } else {
+  hrEl.readOnly = false;
+  if (/^N\/A$/i.test(curVal)) {
+   hrEl.value = '';
+  }
+ }
+}
+
+function onCmHrKmBrokenToggle(checked) {
+ const hrEl = document.getElementById('fHrKm');
+ if (!hrEl) return;
+ if (checked) {
+  hrEl.value = CM_HRKM_BROKEN_LABEL;
+  hrEl.readOnly = true;
+  hrEl.classList.add('cm-hrkm-locked');
+ } else {
+  if (hrEl.value === CM_HRKM_BROKEN_LABEL) hrEl.value = '';
+  hrEl.readOnly = false;
+  hrEl.classList.remove('cm-hrkm-locked');
+  hrEl.focus();
+ }
+ _formDirty.cm = true;
+ debouncedSaveCmDraft();
+}
+
+function parseRequestPhotoMetaList(rawVal) {
+ if (!rawVal) return [];
+ try {
+  const parsed = (typeof rawVal === 'string') ? JSON.parse(rawVal) : rawVal;
+  return Array.isArray(parsed) ? parsed.filter(function(x) { return x && x.id; }) : [];
+ } catch (e) {
+  return [];
+ }
+}
+
+function getRequestBeforePhotoCount(req) {
+ if (!req) return 0;
+ return parseRequestPhotoMetaList(req.BeforePhotoIds).length;
+}
+
+function resetCmFormPhotos() {
+ _cmFormPhotos = { existing: [], added: [], initialExistingCount: 0 };
+ const inp = document.getElementById('cmBeforePhotoInput');
+ if (inp) inp.value = '';
+ renderCmFormPhotoThumbs();
+}
+
+function loadCmFormExistingPhotos(request) {
+ _cmFormPhotos = { existing: [], added: [], initialExistingCount: 0 };
+ const metas = parseRequestPhotoMetaList(request && request.BeforePhotoIds);
+ _cmFormPhotos.initialExistingCount = metas.length;
+ _cmFormPhotos.existing = metas.map(function(m) {
+  return {
+   id: m.id,
+   name: m.name || 'photo.jpg',
+   sizeKb: m.sizeKb || 0,
+   uploadedBy: m.uploadedBy || '',
+   uploadedAt: m.uploadedAt || '',
+   dataUrl: ''
+  };
+ });
+ const inp = document.getElementById('cmBeforePhotoInput');
+ if (inp) inp.value = '';
+ renderCmFormPhotoThumbs();
+ if (metas.length > 0 && request && (request.UUID || request.RequestID) && currentUser && currentUser.employeeId) {
+  const reqIdKey = request.UUID || request.RequestID;
+  if (_cmPhotoMemCache[reqIdKey] && Array.isArray(_cmPhotoMemCache[reqIdKey].beforePhotos)) {
+   mergeExistingPhotoUrls(_cmPhotoMemCache[reqIdKey].beforePhotos);
+   return;
+  }
+  google.script.run
+   .withSuccessHandler(function(res) {
+    if (res && res.success && Array.isArray(res.beforePhotos)) {
+     _cmPhotoMemCache[reqIdKey] = res;
+     mergeExistingPhotoUrls(res.beforePhotos);
+    }
+   })
+   .withFailureHandler(function() {})
+   .getRequestPhotos(reqIdKey, currentUser.employeeId);
+ }
+}
+
+function mergeExistingPhotoUrls(loadedPhotos) {
+ const map = {};
+ (loadedPhotos || []).forEach(function(p) {
+  if (p && p.id && p.dataUrl) map[p.id] = p.dataUrl;
+ });
+ _cmFormPhotos.existing.forEach(function(ex) {
+  if (map[ex.id]) ex.dataUrl = map[ex.id];
+ });
+ renderCmFormPhotoThumbs();
+}
+
+function renderCmFormPhotoThumbs() {
+ const listEl = document.getElementById('cmBeforePhotoList');
+ const badgeEl = document.getElementById('cmPhotoReqBadge');
+ const starEl = document.getElementById('cmPhotoReqStar');
+ if (!listEl) return;
+
+ const mode = document.getElementById('formMode') ? document.getElementById('formMode').value : 'create';
+ const isAdmin = currentUser && (currentUser.role || '').toLowerCase() === 'admin';
+ const isRequired = (mode === 'create' && !isAdmin) || (mode === 'edit' && !isAdmin && _cmFormPhotos.initialExistingCount > 0);
+ if (badgeEl) {
+  if (isRequired) {
+   badgeEl.textContent = 'บังคับอย่างน้อย 1 รูป • สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูป';
+   badgeEl.classList.remove('is-optional');
+  } else {
+   badgeEl.textContent = isAdmin ? ('ไม่บังคับสำหรับ Admin • สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูป') : ('ไม่บังคับสำหรับใบเก่า • สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูป');
+   badgeEl.classList.add('is-optional');
+  }
+ }
+ if (starEl) starEl.style.display = isRequired ? '' : 'none';
+
+ const totalCount = _cmFormPhotos.existing.length + _cmFormPhotos.added.length;
+ let html = '';
+
+ _cmFormPhotos.existing.forEach(function(ex, idx) {
+  const thumbSrc = ex.dataUrl || '';
+  html += '<div class="cm-photo-thumb">' +
+   (thumbSrc
+    ? '<img src="' + thumbSrc + '" alt="รูปเดิม" onclick="openFormPhotoPreview(\'existing\',' + idx + ')">'
+    : '<div style="height:78px; display:flex; align-items:center; justify-content:center; background:#E2E8F0; color:#475569; font-size:0.75rem;"><i class="fas fa-image"></i>&nbsp;รูปเดิม #' + (idx + 1) + '</div>') +
+   '<button type="button" class="cm-photo-remove-btn" onclick="removeCmFormPhoto(\'existing\',' + idx + ')" title="ลบรูปนี้">&times;</button>' +
+   '<div class="cm-photo-thumb-meta">' + (ex.sizeKb ? (ex.sizeKb + ' KB') : 'ใน Drive') + '</div>' +
+  '</div>';
+ });
+
+ _cmFormPhotos.added.forEach(function(ad, idx) {
+  const dataUrl = 'data:' + (ad.mimeType || 'image/jpeg') + ';base64,' + ad.base64;
+  html += '<div class="cm-photo-thumb">' +
+   '<img src="' + dataUrl + '" alt="รูปที่แนบ" onclick="openFormPhotoPreview(\'added\',' + idx + ')">' +
+   '<button type="button" class="cm-photo-remove-btn" onclick="removeCmFormPhoto(\'added\',' + idx + ')" title="ลบรูปนี้">&times;</button>' +
+   '<div class="cm-photo-thumb-meta">ย่อแล้ว ' + (ad.sizeKb || '?') + ' KB</div>' +
+  '</div>';
+ });
+
+ if (totalCount < CM_MAX_BEFORE_PHOTOS) {
+  html += '<button type="button" class="cm-photo-add-btn" onclick="triggerCmBeforePhotoPick()">' +
+   '<i class="fas fa-camera" style="font-size:1.3rem;"></i>' +
+   '<span>ถ่ายรูป / เลือกรูป<br>(' + totalCount + ' / ' + CM_MAX_BEFORE_PHOTOS + ' รูป)</span>' +
+  '</button>';
+ }
+
+ listEl.innerHTML = html;
+}
+
+function openFormPhotoPreview(kind, idx) {
+ const combined = [];
+ _cmFormPhotos.existing.forEach(function(ex, i) {
+  if (ex.dataUrl) combined.push({ dataUrl: ex.dataUrl, caption: 'รูปเดิม #' + (i + 1) + (ex.sizeKb ? ' (' + ex.sizeKb + ' KB)' : '') });
+ });
+ _cmFormPhotos.added.forEach(function(ad, i) {
+  combined.push({ dataUrl: 'data:' + (ad.mimeType || 'image/jpeg') + ';base64,' + ad.base64, caption: 'รูปใหม่ #' + (i + 1) + ' (ย่อแล้ว ' + ad.sizeKb + ' KB)' });
+ });
+ const existingUrlCount = _cmFormPhotos.existing.filter(function(ex) { return !!ex.dataUrl; }).length;
+ const targetIdx = (kind === 'added') ? (existingUrlCount + idx) : idx;
+ if (combined.length > 0) {
+  openPhotoLightbox(combined, Math.max(0, Math.min(targetIdx, combined.length - 1)));
+ }
+}
+
+function triggerCmBeforePhotoPick() {
+ const total = _cmFormPhotos.existing.length + _cmFormPhotos.added.length;
+ if (total >= CM_MAX_BEFORE_PHOTOS) {
+  showToast('แนบรูปภาพก่อนซ่อมได้สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูปครับ', 'warning');
+  return;
+ }
+ const inp = document.getElementById('cmBeforePhotoInput');
+ if (inp) inp.click();
+}
+
+function removeCmFormPhoto(kind, idx) {
+ if (kind === 'existing') {
+  _cmFormPhotos.existing.splice(idx, 1);
+ } else if (kind === 'added') {
+  _cmFormPhotos.added.splice(idx, 1);
+ }
+ _formDirty.cm = true;
+ renderCmFormPhotoThumbs();
+}
+
+function compressImageFileToJpeg(file, onDone, onError) {
+ if (!file || !file.type || file.type.indexOf('image/') !== 0) {
+  if (typeof onError === 'function') onError('กรุณาเลือกไฟล์รูปภาพ (JPG / PNG / WebP) เท่านั้น');
+  return;
+ }
+ const reader = new FileReader();
+ reader.onerror = function() {
+  if (typeof onError === 'function') onError('ไม่สามารถอ่านไฟล์รูปภาพจากอุปกรณ์ได้');
+ };
+ reader.onload = function(ev) {
+  const img = new Image();
+  img.onerror = function() {
+   if (typeof onError === 'function') onError('ไฟล์ภาพเสียหรือไม่รองรับรูปแบบนี้ กรุณาลองถ่ายใหม่อีกครั้ง');
+  };
+  img.onload = function() {
+   try {
+    const maxDim = 1200;
+    let w = img.naturalWidth || img.width || 0;
+    let h = img.naturalHeight || img.height || 0;
+    if (w <= 0 || h <= 0) {
+     if (typeof onError === 'function') onError('ไม่พบขนาดรูปภาพที่ถูกต้อง');
+     return;
+    }
+    if (w > maxDim || h > maxDim) {
+     if (w >= h) {
+      h = Math.round((h * maxDim) / w);
+      w = maxDim;
+     } else {
+      w = Math.round((w * maxDim) / h);
+      h = maxDim;
+     }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+    let b64 = dataUrl.split(',')[1] || '';
+    if (b64.length > 650000) {
+     dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+     b64 = dataUrl.split(',')[1] || '';
+    }
+    const sizeKb = Math.max(1, Math.round((b64.length * 0.75) / 1024));
+    onDone({
+     base64: b64,
+     mimeType: 'image/jpeg',
+     fileName: file.name || 'photo.jpg',
+     sizeKb: sizeKb
+    });
+   } catch (err) {
+    if (typeof onError === 'function') onError('ย่อรูปภาพไม่สำเร็จ: ' + (err && err.message ? err.message : ''));
+   }
+  };
+  img.src = ev.target.result;
+ };
+ reader.readAsDataURL(file);
+}
+
+function handleCmPhotoFilesSelected(evt) {
+ const files = (evt && evt.target && evt.target.files) ? Array.from(evt.target.files) : [];
+ if (evt && evt.target) evt.target.value = '';
+ if (files.length === 0) return;
+
+ const remainingSlots = CM_MAX_BEFORE_PHOTOS - (_cmFormPhotos.existing.length + _cmFormPhotos.added.length);
+ if (remainingSlots <= 0) {
+  showToast('แนบรูปภาพได้สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูปครับ', 'warning');
+  return;
+ }
+ const picked = files.slice(0, remainingSlots);
+ if (files.length > remainingSlots) {
+  showToast('เลือกได้เพิ่มอีก ' + remainingSlots + ' รูป (สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูป/ใบงาน)', 'info');
+ }
+
+ showLoading('กำลังย่อขนาดรูปภาพ...');
+ let idx = 0;
+ let failMsg = '';
+ const processNext = function() {
+  if (idx >= picked.length) {
+   hideLoading();
+   renderCmFormPhotoThumbs();
+   _formDirty.cm = true;
+   if (failMsg) showToast(failMsg, 'error');
+   return;
+  }
+  const f = picked[idx++];
+  compressImageFileToJpeg(f, function(compressed) {
+   _cmFormPhotos.added.push(compressed);
+   processNext();
+  }, function(errMsg) {
+   failMsg = errMsg;
+   processNext();
+  });
+ };
+ processNext();
+}
+
+function validateAndBuildCmFormPhotoPayload(mode, isAdmin) {
+ const totalCount = _cmFormPhotos.existing.length + _cmFormPhotos.added.length;
+ if (totalCount > CM_MAX_BEFORE_PHOTOS) {
+  return { valid: false, message: 'แนบรูปภาพได้สูงสุด ' + CM_MAX_BEFORE_PHOTOS + ' รูปต่อใบงาน' };
+ }
+ if (mode === 'create') {
+  if (!isAdmin && totalCount < 1) {
+   return { valid: false, message: 'กรุณาแนบรูปภาพอาการเสีย / ก่อนซ่อมอย่างน้อย 1 รูปก่อนส่งใบแจ้งซ่อม' };
+  }
+  return {
+   valid: true,
+   beforePhotos: _cmFormPhotos.added.slice()
+  };
+ }
+ if (!isAdmin && _cmFormPhotos.initialExistingCount > 0 && totalCount < 1) {
+  return { valid: false, message: 'ใบแจ้งซ่อมนี้ต้องมีรูปภาพอย่างน้อย 1 รูป' };
+ }
+ return {
+  valid: true,
+  keptBeforePhotoIds: _cmFormPhotos.existing.map(function(x) { return x.id; }),
+  newBeforePhotos: _cmFormPhotos.added.slice()
+ };
+}
+
+function buildPhotoGalleryCardsHtml(photos, gridIdToken) {
+ const list = Array.isArray(photos) ? photos : [];
+ if (list.length === 0) {
+  return '<div style="color:#64748B; font-size:0.84rem; padding:6px 0;">ไม่มีรูปภาพในรายการนี้</div>';
+ }
+ window._cmLoadedGalleryRegistry = window._cmLoadedGalleryRegistry || {};
+ const validItems = list.filter(function(p) { return p && p.dataUrl; });
+ window._cmLoadedGalleryRegistry[gridIdToken] = validItems.map(function(p, idx) {
+  return {
+   dataUrl: p.dataUrl,
+   caption: 'รูปที่ ' + (idx + 1) + (p.sizeKb ? ' (' + p.sizeKb + ' KB)' : '') + (p.uploadedAt ? ' • ' + p.uploadedAt : '') + (p.uploadedBy ? ' โดย ' + p.uploadedBy : '')
+  };
+ });
+
+ let html = '';
+ let validIdx = 0;
+ list.forEach(function(p, i) {
+  if (!p || p.missing || !p.dataUrl) {
+   html += '<div class="cm-photo-view-card">' +
+    '<div style="height:145px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#F1F5F9; color:#64748B; font-size:0.78rem; padding:8px; text-align:center;">' +
+     '<i class="fas fa-image-slash" style="font-size:1.3rem; margin-bottom:4px;"></i>ไม่พบไฟล์รูปใน Drive' +
+    '</div>' +
+    '<div class="cm-photo-view-cap"><span>รูป #' + (i + 1) + '</span><span>-</span></div>' +
+   '</div>';
+   return;
+  }
+  const curValidIdx = validIdx++;
+  html += '<div class="cm-photo-view-card">' +
+   '<div class="cm-photo-view-img-wrap" onclick="openRegisteredGalleryLightbox(\'' + escapeAttr(gridIdToken) + '\',' + curValidIdx + ')">' +
+    '<img src="' + p.dataUrl + '" alt="รูปอาการเสีย #' + (i + 1) + '">' +
+    '<span class="cm-photo-zoom-tag"><i class="fas fa-search-plus"></i> ขยายเต็มจอ</span>' +
+   '</div>' +
+   '<div class="cm-photo-view-cap">' +
+    '<span>' + escapeHtml(p.uploadedAt || ('รูป #' + (i + 1))) + '</span>' +
+    '<span>' + (p.sizeKb ? (p.sizeKb + ' KB') : '') + '</span>' +
+   '</div>' +
+  '</div>';
+ });
+ return html;
+}
+
+function openRegisteredGalleryLightbox(tokenKey, startIdx) {
+ const items = (window._cmLoadedGalleryRegistry && window._cmLoadedGalleryRegistry[tokenKey]) || [];
+ if (items.length === 0) return;
+ openPhotoLightbox(items, startIdx || 0);
+}
+
+function loadCmInlinePhotosForSlot(uuid, beforePhotoIdsRaw, gridElId, cardElId, slotKey) {
+ const gridEl = document.getElementById(gridElId);
+ const cardEl = document.getElementById(cardElId);
+ if (!gridEl || !cardEl) return;
+
+ const metas = parseRequestPhotoMetaList(beforePhotoIdsRaw);
+ if (metas.length === 0) {
+  cardEl.style.display = 'none';
+  gridEl.innerHTML = '';
+  return;
+ }
+
+ cardEl.style.display = '';
+ const token = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+ _cmPhotoLoadTokens[slotKey] = token;
+
+ const keyId = String(uuid || '').trim();
+ if (_cmPhotoMemCache[keyId] && Array.isArray(_cmPhotoMemCache[keyId].beforePhotos)) {
+  gridEl.innerHTML = buildPhotoGalleryCardsHtml(_cmPhotoMemCache[keyId].beforePhotos, slotKey);
+  return;
+ }
+
+ gridEl.innerHTML = '<div style="padding:14px; color:#475569; font-size:0.84rem;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดรูปภาพ (' + metas.length + ' รูป) จาก Google Drive...</div>';
+
+ if (!currentUser || !currentUser.employeeId) return;
+ google.script.run
+  .withSuccessHandler(function(res) {
+   if (_cmPhotoLoadTokens[slotKey] !== token) return;
+   if (!res || !res.success) {
+    gridEl.innerHTML = '<div style="padding:10px; color:#B91C1C; font-size:0.82rem;">' + escapeHtml((res && res.message) ? res.message : 'โหลดรูปภาพไม่สำเร็จ') + '</div>';
+    return;
+   }
+   _cmPhotoMemCache[keyId] = res;
+   gridEl.innerHTML = buildPhotoGalleryCardsHtml(res.beforePhotos || [], slotKey);
+  })
+  .withFailureHandler(function(err) {
+   if (_cmPhotoLoadTokens[slotKey] !== token) return;
+   gridEl.innerHTML = '<div style="padding:10px; color:#B91C1C; font-size:0.82rem;">ไม่สามารถโหลดรูปภาพได้: ' + escapeHtml(err && err.message ? err.message : '') + '</div>';
+  })
+  .getRequestPhotos(keyId, currentUser.employeeId);
+}
+
+function openCmPhotoViewer(uuid) {
+ if (window.event) window.event.stopPropagation();
+ if (!currentUser || !currentUser.employeeId) {
+  showToast('กรุณาเข้าสู่ระบบก่อนดูรูปภาพ', 'error');
+  return;
+ }
+ const req = (allRequests || []).find(function(r) {
+  return String(r.UUID || '') === String(uuid) || String(r.RequestID || '') === String(uuid);
+ });
+ const modal = document.getElementById('cmPhotoViewerModal');
+ const titleEl = document.getElementById('cmPhotoViewerTitle');
+ const subEl = document.getElementById('cmPhotoViewerSub');
+ const sumEl = document.getElementById('cmPhotoViewerSummary');
+ const gridEl = document.getElementById('cmPhotoViewerGrid');
+ if (!modal || !gridEl) return;
+
+ const eqCode = req ? (req.EquipmentCode || '-') : '-';
+ const eqName = req ? (req.EquipmentName || '') : '';
+ const woNo = req && req.WorkOrderNo ? (' • W/O ' + req.WorkOrderNo) : '';
+ if (titleEl) titleEl.textContent = 'รูปภาพอาการเสีย — ' + eqCode + woNo;
+ if (subEl) subEl.textContent = (eqName ? (eqName + ' | ') : '') + 'เลขที่ใบแจ้งซ่อม: ' + ((req && req.RequestID) || uuid);
+ if (sumEl && req) {
+  sumEl.innerHTML = '<div><strong>อาการเสียที่แจ้ง:</strong> ' + escapeHtml(req.DamageAppearance || '-') + '</div>' +
+   '<div style="margin-top:4px;"><strong>ชม./กม.:</strong> ' + escapeHtml(req.HrKm || '-') +
+   ' &nbsp;|&nbsp; <strong>ผู้แจ้ง:</strong> ' + escapeHtml(req.RequesterName || '-') +
+   ' (' + escapeHtml(formatDateDMY(req.InformDate) || '-') + ')</div>';
+ } else if (sumEl) {
+  sumEl.innerHTML = '';
+ }
+
+ modal.style.display = 'flex';
+ const slotKey = 'viewer_' + String(uuid);
+ const token = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+ _cmPhotoLoadTokens[slotKey] = token;
+
+ const keyId = String((req && req.UUID) || uuid).trim();
+ if (_cmPhotoMemCache[keyId] && Array.isArray(_cmPhotoMemCache[keyId].beforePhotos)) {
+  gridEl.innerHTML = buildPhotoGalleryCardsHtml(_cmPhotoMemCache[keyId].beforePhotos, slotKey);
+  return;
+ }
+
+ gridEl.innerHTML = '<div style="padding:20px; text-align:center; color:#475569;"><i class="fas fa-spinner fa-spin" style="font-size:1.3rem;"></i><div style="margin-top:6px;">กำลังดึงรูปภาพจาก Google Drive...</div></div>';
+ google.script.run
+  .withSuccessHandler(function(res) {
+   if (_cmPhotoLoadTokens[slotKey] !== token) return;
+   if (!res || !res.success) {
+    gridEl.innerHTML = '<div style="padding:16px; color:#B91C1C; text-align:center;">' + escapeHtml((res && res.message) ? res.message : 'โหลดรูปภาพไม่สำเร็จ') + '</div>';
+    return;
+   }
+   _cmPhotoMemCache[keyId] = res;
+   gridEl.innerHTML = buildPhotoGalleryCardsHtml(res.beforePhotos || [], slotKey);
+  })
+  .withFailureHandler(function(err) {
+   if (_cmPhotoLoadTokens[slotKey] !== token) return;
+   gridEl.innerHTML = '<div style="padding:16px; color:#B91C1C; text-align:center;">เกิดข้อผิดพลาดในการโหลดรูปภาพ: ' + escapeHtml(err && err.message ? err.message : '') + '</div>';
+  })
+  .getRequestPhotos(keyId, currentUser.employeeId);
+}
+
+function closeCmPhotoViewerModal() {
+ const modal = document.getElementById('cmPhotoViewerModal');
+ if (modal) modal.style.display = 'none';
+}
+
+function openPhotoLightbox(items, startIdx) {
+ const list = Array.isArray(items) ? items.filter(function(x) { return x && x.dataUrl; }) : [];
+ if (list.length === 0) return;
+ _cmLightboxState.items = list;
+ _cmLightboxState.index = Math.max(0, Math.min(list.length - 1, parseInt(startIdx, 10) || 0));
+ renderPhotoLightboxSlide();
+ const lb = document.getElementById('cmPhotoLightbox');
+ if (lb) lb.style.display = 'flex';
+}
+
+function renderPhotoLightboxSlide() {
+ const items = _cmLightboxState.items || [];
+ const idx = _cmLightboxState.index || 0;
+ const cur = items[idx];
+ if (!cur) return;
+ const imgEl = document.getElementById('cmLightboxImg');
+ const capEl = document.getElementById('cmLightboxCaption');
+ const prevBtn = document.getElementById('cmLightboxPrevBtn');
+ const nextBtn = document.getElementById('cmLightboxNextBtn');
+ if (imgEl) imgEl.src = cur.dataUrl;
+ if (capEl) capEl.textContent = '(' + (idx + 1) + ' / ' + items.length + ') ' + (cur.caption || '');
+ if (prevBtn) prevBtn.style.display = items.length > 1 ? 'flex' : 'none';
+ if (nextBtn) nextBtn.style.display = items.length > 1 ? 'flex' : 'none';
+}
+
+function stepPhotoLightbox(delta) {
+ const len = (_cmLightboxState.items || []).length;
+ if (len <= 1) return;
+ _cmLightboxState.index = (_cmLightboxState.index + delta + len) % len;
+ renderPhotoLightboxSlide();
+}
+
+function closePhotoLightbox() {
+ const lb = document.getElementById('cmPhotoLightbox');
+ if (lb) lb.style.display = 'none';
+ const imgEl = document.getElementById('cmLightboxImg');
+ if (imgEl) imgEl.src = '';
+}
+
+function handlePhotoLightboxBackdropClick(evt) {
+ if (!evt || !evt.target) return;
+ if (evt.target.id === 'cmPhotoLightbox' || evt.target.classList.contains('cm-lightbox-stage')) {
+  closePhotoLightbox();
+ }
 }
 </script>

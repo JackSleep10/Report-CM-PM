@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @218 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v199`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @218 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v199`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @219 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v200`) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @219 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v200`) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -166,10 +166,30 @@ git push -u origin main
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
+24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`)**: ตรวจ Syntax, VM Unit Tests, Deploy `@219` ทั้ง 2 ตัว และตรวจหน้าเว็บจริงแล้ว — **สำคัญ: เจ้าของบัญชี Apps Script ต้องกด Run `authorizeDrivePhotosFolder()` ใน Apps Script Editor และกด Allow สิทธิ์ Google Drive 1 ครั้งก่อนผู้ใช้เริ่มส่งรูปจริง, และรอทดสอบถ่าย/อัปโหลดรูปจริงจากมือถือ**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-11 12:04 — บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (`N/A` อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User ทั่วไป (`v200`) — Deploy @219 (หลัก & รอง)
+- **คำขอผู้ใช้:**
+  - บังคับผู้แจ้งซ่อม CM ใหม่ต้องแนบรูปจุดชำรุดอย่างน้อย 1 รูป (สูงสุด 3 รูป, ย่อรูปอัตโนมัติบนมือถือลง Google Drive; ผ่อนผัน Admin และใบงานเก่า), บังคับกรอก `HR/KM` โดยอุปกรณ์พ่วง `BC, TB, PS, ES, N2, LT` ใส่ `N/A` + ล็อกช่องอัตโนมัติ (**ยกเว้น `TLM-PS-072` และ `TLM-PS-073`** ต้องกรอกเลขชั่วโมง) พร้อมช่องติ๊กหน้าปัดเสีย, ทุกคนและช่าง/Sup/Mgr กดดูรูปได้, และบังคับ User ทั่วไปอ่านและติ๊กยืนยัน What's New ก่อนแจ้งซ่อม
+- **รายละเอียดการแก้ไข:**
+  1. **[`appsscript.json`](file:///d:/Project%20report/CorrectiveRequestApp/appsscript.json):** เพิ่ม OAuth scope `https://www.googleapis.com/auth/drive`
+  2. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - อัปเดต `APP_VERSION_INFO` เป็น `v200` (ตั้ง `requireAckRoles: ['user']`, แจ้งกติกาใหม่ในข้อความหลักและ `public*`)
+     - เพิ่มคอลัมน์ `BeforePhotoIds`, `AfterPhotoIds` ใน `REQUEST_HEADERS` และเพิ่มฟังก์ชัน `isCmNonEngineEquipment_`, `validateAndNormalizeCmHrKm_`, `isRegisteredSystemUser_`, `getOrCreatePhotosMonthFolder_`, `authorizeDrivePhotosFolder()`, `uploadBeforePhotosToDrive_` (รันก่อน `LockService` + เช็กชนิด/ขนาดไฟล์), `trashDriveFileIdsSafe_`, `getRequestPhotos()`
+     - อัปเดต `createRequest`, `updateRequest`, `deleteRequest`, `deleteMultipleRequests` ให้บังคับกฎ HR/KM & รูป (ตรวจ `createdByEmpId` สำหรับ Admin) และย้ายรูปลงถังขยะ Drive เมื่อลบใบงาน
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):**
+     - เพิ่มช่องติ๊กหน้าปัดเสีย + คำเตือน `N/A` อัตโนมัติ + กล่องแนบรูปก่อนซ่อมใน `#formPage`
+     - เพิ่มกล่องแสดงรูปใน `#techRepairPage` (`#techBeforePhotosCard`), `#endHrKm` + `#endBeforePhotosCard` ใน `#endorsementModal`, หน้าต่าง `#cmPhotoViewerModal`, `#cmPhotoLightbox` (ปุ่ม 44×44px สำหรับมือถือ/Desktop) และช่องติ๊กรับทราบใน `#appWhatsNewModal`
+  4. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เพิ่มการย่อภาพอัตโนมัติบน `<canvas>`, กฎ `N/A` อัตโนมัติ (`isCmNonEngineCode`, `isNonEngineGse` รวม `LT` ยกเว้น `TLM-PS-072/073`), ปุ่มดูรูปในตาราง CM และหน้าสถานะ GSE, Race-token การโหลดรูป, เพิ่มบรรทัด `ชม./กม.` และจำนวนรูปในแชร์ LINE, และระบบบังคับอ่าน What's New แยกรหัสพนักงาน (`seen_app_version_<empId>`)
+  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Deploy `@219`, Known Issues และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors, CSS Brace Balanced, `PmEmbeddedTemplates.html` & `@media print` diff `0` บรรทัด
+  - Node VM Tests (`isCmNonEngineEquipment_`/`Code`, `validateAndNormalizeCmHrKm_`, `createRequest` User vs Admin RBAC, `getWhatsNewSeenStorageKey`, `isWhatsNewAckRequiredForRole`) ผ่านครบ
 
 ### 2026-12-11 10:37 — ทำความสะอาด Repository (ลบ `_pre_pull_backup/` และรูปทดสอบที่ไม่ใช้งาน) — ไม่กระทบระบบจริง (`@218` / `v199`)
 - **คำขอผู้ใช้:**
