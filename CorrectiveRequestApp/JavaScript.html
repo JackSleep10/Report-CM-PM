@@ -4630,13 +4630,22 @@ function handleAdminCloseWo() {
   .adminCloseWorkOrder(uuid, currentUser.employeeId);
 }
 let heartbeatInterval = null;
+let _heartbeatInitialTimer = null;
 let latestActiveUsersData = null;
 const HEARTBEAT_INTERVAL_MS = 90000;
 let _lastHeartbeatSentAt = 0;
 let _heartbeatVisibilityBound = false;
 function startHeartbeat() {
  if (heartbeatInterval) clearInterval(heartbeatInterval);
- sendUserHeartbeat(); // ส่งทันทีครั้งแรก
+ if (_heartbeatInitialTimer) {
+  clearTimeout(_heartbeatInitialTimer);
+  _heartbeatInitialTimer = null;
+ }
+ // หน่วงส่ง Heartbeat ครั้งแรก 8 วินาที เพื่อไม่ให้แย่งคิว loadDashboardData / login ตอนเปิดหน้าเว็บ
+ _heartbeatInitialTimer = setTimeout(function() {
+  _heartbeatInitialTimer = null;
+  sendUserHeartbeat();
+ }, 8000);
  heartbeatInterval = setInterval(sendUserHeartbeat, HEARTBEAT_INTERVAL_MS); // ส่งซ้ำทุกๆ 90 วินาที
  if (!_heartbeatVisibilityBound && typeof document !== 'undefined') {
   _heartbeatVisibilityBound = true;
@@ -4648,6 +4657,10 @@ function startHeartbeat() {
  }
 }
 function stopHeartbeat() {
+ if (_heartbeatInitialTimer) {
+  clearTimeout(_heartbeatInitialTimer);
+  _heartbeatInitialTimer = null;
+ }
  if (heartbeatInterval) {
   clearInterval(heartbeatInterval);
   heartbeatInterval = null;
@@ -5608,6 +5621,12 @@ function openEditPmModal(index, optUuid, optReqId) {
   showToast('ไม่พบข้อมูลรายการ PM ที่ต้องการแก้ไข', 'error');
   return;
  }
+ if (req._pmDataStripped && !req.PmChecklistData && !req._pmFullFetchAttempted && typeof ensurePmFullRequestLoaded_ === 'function') {
+  ensurePmFullRequestLoaded_(req, function() {
+   openEditPmModal(index, optUuid, optReqId);
+  });
+  return;
+ }
  _editingPmUuid = (req.UUID || '').toString().trim();
  _editingPmReqId = (req.RequestID || '').toString().trim();
  setPmModalHeaderMode(true, _editingPmReqId || req.EquipmentCode);
@@ -6435,6 +6454,35 @@ function applyPmDraftFields(draft, eqCode, modelKey, cleanLvl) {
  _formDirty.pm = true;
  setDraftBadge('pmTcDraftBadge', 'กู้คืนฉบับร่าง ' + (draft.timeLabel || ''), true);
 }
+function ensurePmFullRequestLoaded_(req, onReady) {
+ if (!req || !req._pmDataStripped || req.PmChecklistData || req._pmFullFetchAttempted) {
+  if (typeof onReady === 'function') onReady(req);
+  return;
+ }
+ const lookupId = (req.UUID || req.RequestID || '').toString().trim();
+ if (!lookupId || typeof google === 'undefined' || !google.script || !google.script.run) {
+  if (typeof onReady === 'function') onReady(req);
+  return;
+ }
+ req._pmFullFetchAttempted = true;
+ showLoading('กำลังโหลดรายละเอียดใบงาน PM...');
+ google.script.run
+  .withSuccessHandler(function(fullReq) {
+   hideLoading();
+   if (fullReq) {
+    if (fullReq.PmChecklistData) req.PmChecklistData = fullReq.PmChecklistData;
+    if (fullReq.MaintenanceDetails) req.MaintenanceDetails = fullReq.MaintenanceDetails;
+    delete req._pmDataStripped;
+   }
+   if (typeof onReady === 'function') onReady(req);
+  })
+  .withFailureHandler(function(err) {
+   hideLoading();
+   console.warn('ensurePmFullRequestLoaded_ failed:', err);
+   if (typeof onReady === 'function') onReady(req);
+  })
+  .getRequestByUUID(lookupId);
+}
 function openPmTaskCard(arg1, arg2, arg3) {
  try {
   let req = null;
@@ -6464,6 +6512,12 @@ function openPmTaskCard(arg1, arg2, arg3) {
   }
   if (!req) {
    showToast('ไม่พบข้อมูลรายการ PM ในระบบ', 'error');
+   return;
+  }
+  if (req._pmDataStripped && !req.PmChecklistData && !req._pmFullFetchAttempted) {
+   ensurePmFullRequestLoaded_(req, function(fullReq) {
+    openPmTaskCard(fullReq);
+   });
    return;
   }
   currentActivePmRequest = req;
@@ -7872,6 +7926,12 @@ async function showPmPrintPreview(arg1, arg2, arg3) {
   }
   if (!req) {
    showToast('ไม่พบข้อมูลรายการ PM ในระบบ', 'error');
+   return;
+  }
+  if (req._pmDataStripped && !req.PmChecklistData && !req._pmFullFetchAttempted && typeof ensurePmFullRequestLoaded_ === 'function') {
+   ensurePmFullRequestLoaded_(req, function(fullReq) {
+    showPmPrintPreview(fullReq);
+   });
    return;
   }
   const checkLvl = req.PmCheckLevel || req.DamageAppearance || 'A';

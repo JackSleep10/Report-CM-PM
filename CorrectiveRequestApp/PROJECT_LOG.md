@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @222 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v202`) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @222 (ซิงค์โค้ดล่าสุดเท่ากับหลัก เพื่อป้องกันปัญหาเปิดแท็บเก่าค้าง / UI Badge: `v202`) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @226 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v203` — รอเจ้าของกด Deploy UI เชื่อมสิทธิ์ Drive) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @226 (ซิงค์โค้ดล่าสุดเท่ากับหลัก / UI Badge: `v203` — รอเจ้าของกด Deploy UI เชื่อมสิทธิ์ Drive) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -139,7 +139,8 @@ git push -u origin main
     - การจำ `seen_app_version_<empId>` เฉพาะใน `localStorage` ทำให้บันทึกไม่เข้าเมื่อ `cached_dashboard_data` เต็มโควต้าเบราว์เซอร์ และไม่จำข้ามเครื่อง/มือถือ/LINE → ต้องเก็บแบบ **3 ชั้น** (ตัวแปรในหน่วยความจำ + `localStorage` ที่ล้างแคชตารางออกก่อนเมื่อเต็ม + `PropertiesService` บน Server แยกรหัสพนักงานโดยห้ามนำสถานะรายคนไปเก็บใน Gzip Cache กลาง) และใช้ `ackVersion` แยกจาก `version` เพื่อไม่บังคับคนที่รับทราบแล้วซ้ำอีก
     - การใช้ `setTimeout(checkAndShowWhatsNewOnLogin, 600)` ใน `showDashboard()` ทำให้หน้าต่างประกาศเด้งขึ้นมาใต้ `#loadingOverlay` ตั้งแต่รอบแรกที่โหลดช้า → ต้องย้ายไปเรียกใน `finally` ของ `fetchDashboardWithRetry()` หลัง `hideLoading()` เสร็จ และเช็ก `_loadingCount > 0` ก่อนเปิดเสมอ
     - `formatTime24()` เรียก `getSpreadsheet()` (`SpreadsheetApp.openById()`) ซ้ำทุกเซลล์เวลาในตารางเวลาอ่านข้อมูล cold read (~1,000 แถว) → ต้อง memoize `getSpreadsheet()` และ `SpreadsheetApp.getSpreadsheetTimeZone()` ต่อรอบการทำงาน และข้าม `ensureRequestHeaders()` เมื่อจำนวนและหัวคอลัมน์ท้ายสุดตรงกับ `REQUEST_HEADERS` แล้ว
-21. **เพิ่ม OAuth Scope ใหม่ (`drive`) แล้ว Deploy ผ่าน `clasp` อย่างเดียวทำให้ Web App ยังติด Permission Error**: แม้เจ้าของบัญชีจะกด Run ฟังก์ชัน (`authorizeDrivePhotosFolder()`) ใน Apps Script Editor และกด Allow แล้ว แต่ Web App Deployment เดิมที่ Deploy ผ่าน CLI (`clasp deploy -i`) อาจยังไม่ได้ผูกการยินยอม OAuth Scope ใหม่เข้ากับ Deployment ตัวนั้น ส่งผลให้ผู้ใช้จริงยังเจอ Error `You do not have permission to call DriveApp.getFoldersByName` จนกว่าเจ้าของบัญชีจะกด **"การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → แก้ไข → ทำให้ใช้งานได้"** ใน Apps Script Editor UI 1 ครั้ง (หลังทำ 1 ครั้งแล้ว `clasp deploy -i` รอบต่อๆ ไปจะทำงานได้ทันที)
+21. **เพิ่ม OAuth Scope ใหม่ (`drive`) แล้ว Deploy ผ่าน `clasp` อย่างเดียวทำให้ Web App ยังติด Permission Error**: แม้เจ้าของบัญชีจะกด Run ฟังก์ชัน (`authorizeDrivePhotosFolder()`) ใน Apps Script Editor และกด Allow แล้ว แต่ Web App Deployment เดิมที่ Deploy ผ่าน CLI (`clasp deploy -i`) อาจยังไม่ได้ผูกการยินยอม OAuth Scope ใหม่เข้ากับ Deployment ตัวนั้น ส่งผลให้ผู้ใช้จริงยังเจอ Error `You do not have permission to call DriveApp.getFoldersByName` จนกว่าเจ้าของบัญชีจะลบการเชื่อมต่อเก่าที่ `myaccount.google.com/connections` (ถ้าเคยผูกสิทธิ์เดิมไว้) แล้วกด Run + กด Deploy ใน Apps Script Editor UI
+22. **ห้ามใช้ `clasp deploy -i` ทับ Web App Deployment เมื่อโปรเจกต์ใช้สิทธิ์ Google Drive (`DriveApp`)**: พิสูจน์สดแล้วว่าตอน `@224` ที่เจ้าของบัญชีกด Deploy เองใน Apps Script Editor UI ฟังก์ชัน `authorizeDrivePhotosFolder()` บนเว็บจริงคืน `ok: true` แต่ทันทีที่รัน `clasp deploy -i ... -V 226` ทับ สิทธิ์ Drive บน Web App หลุดกลับเป็น `ok: false` (`คุณไม่ได้รับอนุญาตให้เรียกใช้ DriveApp.getFoldersByName`) ทันที — **แนวทางปฏิบัติต่อไป: หลังแก้โค้ดให้รันแค่ `clasp push --force` (และ `clasp version`) แล้วให้เจ้าของบัญชีกด "การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → แก้ไข → เลือกเวอร์ชันล่าสุด/เวอร์ชันใหม่ → ทำให้ใช้งานได้" ใน Apps Script UI เอง และยิงเช็กสด `authorizeDrivePhotosFolder()` ยืนยัน `ok: true` เสมอ**
 
 ---
 
@@ -171,13 +172,37 @@ git push -u origin main
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
-24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200` → ปลดล็อกสิทธิ์ Drive `@221` / `v202`)**: ตรวจ Syntax, VM Unit Tests, Deploy ครบ และเจ้าของบัญชี Apps Script กดยืนยันสิทธิ์ Google Drive ในการ Deploy Web App (`@221` → `@222`) เสร็จเรียบร้อยแล้ว — **รอผู้ใช้ทดสอบถ่าย/อัปโหลดรูปจริงส่งใบแจ้งซ่อม CM และกดดูรูปบนหน้าเว็บจริง**
+24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`–`v203`)**: ทดสอบยิงเช็กสดบน `@224` ผ่าน Chrome ขึ้น `ok: true` แล้ว แต่พอดึง `clasp deploy -i` ทับเป็น `@226` พบว่าสิทธิ์ `DriveApp` หลุดกลับไปติด Error อีก — **รอเจ้าของบัญชีกด Deploy `@226` ใน Apps Script UI เพื่อคืนสิทธิ์ Drive บนเว็บจริง (จากนั้นห้ามใช้ `clasp deploy -i` ทับอีก)**
 25. **แก้หน้าต่างรับทราบเด้งซ้ำ (บันทึกลง Server) + เร่งโหลดหน้าแรกไม่ให้วงกลมหมุนบังประกาศ (`v201`)**: ตรวจ Syntax (`vm.Script`), Server & Client VM Tests, Deploy `@220` ทั้ง 2 ตัว, ยิง `?action=debug_version` และตรวจหน้าเว็บจริงผ่าน Chrome (`verify-v201-f2`, `0` console error, cold load ~11.8s / cached ~3.8s สำหรับ `997` แถว, ไม่มี spinner บัง modal) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดสอบล็อกอินบัญชี User จริง, กดรับทราบครั้งเดียว, รีเฟรช/สลับเครื่อง และเปิดทดสอบจากมือถือ**
 26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
+27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **ค้างขั้นตอนให้เจ้าของบัญชีกด Deploy `@226` ใน Apps Script Editor UI เพื่อคืนสิทธิ์ Drive (`authorizeDrivePhotosFolder`) หลัง `clasp deploy -i` รีเซ็ตสิทธิ์**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-11 20:11 — เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout) — Deploy @226 (พบ `clasp deploy -i` ทำสิทธิ์ Drive หลุด รอกด UI คืนสิทธิ์)
+- **คำขอผู้ใช้:**
+  - วิเคราะห์ปัญหาความเร็วในการโหลดเว็บแอปแล้วทำเฉพาะ **เฟส 1** ก่อน (ยังไม่ทำ Lazy-load `Chart.js`/`PDF.js`/`PmEmbeddedTemplates`)
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):**
+     - อัปเดต `APP_VERSION_INFO` เป็น `v203` (`ackVersion: 'v202'`, `silentWhatsNew: true`, `silentBannerForNonTargets: true`)
+     - ขยาย `DYNAMIC_USERS_CACHE_KEY` TTL `180s → 300s` และเพิ่ม Fast-path `_cachedUserRowsInRequest` ใน `login()` เพื่อข้าม `getUsersSheet()` เมื่อมีข้อมูลครบในแคช
+     - เพิ่ม Pure-JS `formatDateFastBkk_()` และ `formatTime24FastBkk_()` สำหรับปี `>= 1970` (Fallback `Utilities.formatDate` สำหรับค่าเวลา 1899)
+     - ย้ายแคช Dashboard เป็น `DASHBOARD_DATA_CACHE_V3` ขยายอายุเป็น `10 นาที (600 วินาที)`, ตัดช่องว่างเปล่าออกจากแถว, ถอด `PmChecklistData` & JSON `MaintenanceDetails` บนใบ PM ออกก่อนแคช (ดึง `CompleteDate` เก็บไว้ก่อนถอด + ติด `_pmDataStripped = true`), และแยก `shapeDashboardResultForCaller_()` คัดกรองใบ PM ออกจากฝั่ง `role === 'user'` หลังอ่านแคช (ไม่แก้ไขแคชกลาง)
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html) & [`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - อัปเดตป้าย version fallback ใน `#appWhatsNewModal` เป็น `v203`
+     - หน่วง `startHeartbeat()` ครั้งแรกออกไป `8 วินาที` (`_heartbeatInitialTimer`) ไม่ให้ชนคิวเปิดเว็บ (ล้างใน `stopHeartbeat()`)
+     - เพิ่ม `ensurePmFullRequestLoaded_()` พร้อม `_pmFullFetchAttempted` guard ใน `openEditPmModal()`, `openPmTaskCard()` และ `showPmPrintPreview()` ดึง `PmChecklistData` เต็มผ่าน `getRequestByUUID()` เฉพาะตอนเปิดใบ PM จริง
+  3. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** บันทึก Deploy `@226`, Lessons Learned (#22 ห้ามใช้ `clasp deploy -i` ทับเมื่อมีสิทธิ์ `DriveApp`), Known Issues (#24, #27) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `index.html`, `JavaScript.html`) 0 errors, Node VM Server & Client Unit Tests ผ่านครบ (`ALL_V203_TESTS_PASSED`), `@media print` & `PmEmbeddedTemplates.html` diff `0` บรรทัด
+  - `?action=debug_version` ทั้ง 2 URL คืน `version=v203, ackVersion=v202, silentWhatsNew=True`
+  - **ผลวัดจริงบนเว็บผ่าน Chrome (`1,002` แถว = CM `614` + PM `388`):**
+    - ขนาดข้อมูลฝั่ง User ทั่วไป: **`2,264 KB → 743 KB` (-67%)** / ฝั่ง Admin: **`2,264 KB → 1,141 KB` (-50%)**
+    - เวลาโหลดตาราง: `dashColdMs` **`11.93s → 8.29s`** / `dashAdminHitMs` **`4.15s`** / `dashUserHitMs` **`3.32s`** / `loginWarmMs` **`2.76s → 1.88s`**
+    - ดึงเช็กลิสต์ PM เมื่อเปิดใบงาน (`pmLazyFetchOk: true`), `0` console/page error
+  - **⚠️ สิ่งที่ตรวจพบ:** `authorizeDrivePhotosFolder()` หลัง `clasp deploy -i` คืน `ok: false` (ยืนยันว่า `clasp deploy -i` รีเซ็ตสิทธิ์ Drive ที่กดจาก UI) — รอเจ้าของกด Deploy `@226` ใน Apps Script UI
 
 ### 2026-12-11 17:22 — ประกาศแจ้งอัปเดต `v202` ว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว — Deploy @222 (หลัก & รอง)
 - **คำขอผู้ใช้:**

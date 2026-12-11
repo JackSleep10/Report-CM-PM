@@ -15,28 +15,25 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v202',
+  version: 'v203',
   ackVersion: 'v202',
   releaseDate: '11/12/2026',
-  targetRoles: ['admin', 'supervisor', 'manager', 'technician', 'user'],
+  targetRoles: ['admin', 'supervisor', 'manager'],
   requireAckRoles: [],
-  silentWhatsNew: false,
-  silentBannerForNonTargets: false,
-  title: 'อัปเดตระบบเป็น v202 (ระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว)',
-  summary: 'แก้ไขระบบอัปโหลดรูปภาพก่อนซ่อม (CM) เรียบร้อยแล้ว ขณะนี้สามารถถ่ายรูป/เลือกรูปส่งใบแจ้งซ่อมได้ตามปกติครับ',
+  silentWhatsNew: true,
+  silentBannerForNonTargets: true,
+  title: 'อัปเดตระบบเป็น v203 (เพิ่มความเร็วโหลดหน้าเว็บ + แยกข้อมูลตามสิทธิ์)',
+  summary: 'ปรับปรุงความเร็วในการโหลดตารางใบงาน ล็อกอิน และลดขนาดข้อมูลบนมือถือให้ลื่นขึ้น (Silent Rollout สำหรับ Admin/Supervisor/Manager)',
   highlights: [
-    'แก้ไขสิทธิ์การจัดเก็บรูปภาพบน Google Drive เสร็จสมบูรณ์ — กดแนบรูปส่งใบแจ้งซ่อม CM ได้ทันทีทั้งมือถือและคอมพิวเตอร์',
-    'กติกาแจ้งซ่อม CM: แนบรูปอย่างน้อย 1 รูป (สูงสุด 3 รูป ย่อรูปให้อัตโนมัติ) + กรอกเลข ชม./กม. (อุปกรณ์ BC, TB, PS, ES, N2, LT ใส่ N/A อัตโนมัติ ยกเว้น TLM-PS-072 และ TLM-PS-073)',
-    'ทุกคนและช่างสามารถกดปุ่ม "ดูรูป" ในตาราง CM, สถานะ GSE, หน้าซ่อม และหน้าอนุมัติ Sup/Mgr ได้ทันที',
-    'หากหน้าเว็บยังค้างเวอร์ชันเก่า แนะนำกด Ctrl+F5 (หรือปิดแล้วเปิดลิงก์ใหม่บนมือถือ) 1 ครั้งก่อนใช้งานครับ'
+    'ขยายอายุแคชตาราง Dashboard เป็น 10 นาที (พร้อมล้างอัตโนมัติทันทีเมื่อสร้าง/แก้ไข/ลบใบงาน)',
+    'ลดขนาดข้อมูลในตารางลงด้วยการจัดรูป JSON ให้กระชับ และดึงรายละเอียด PM Checklist เฉพาะตอนเปิดใบงาน',
+    'แยกฝั่ง User ทั่วไปให้โหลดเฉพาะใบแจ้งซ่อม CM ไม่ต้องโหลดใบงาน PM ลงมือถือ',
+    'แคชรายชื่อผู้ใช้งานสำหรับ Login และแปลงวันที่/เวลาแบบ Pure JS เพื่อลดเวลาอ่านชีต'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v202 — อัปโหลดรูปแจ้งซ่อม CM ใช้งานได้แล้ว',
-  publicSummary: 'แก้ไขระบบส่งรูปภาพแจ้งซ่อม (CM) เรียบร้อยแล้ว สามารถแนบรูปและส่งใบแจ้งซ่อมได้ตามปกติครับ',
+  publicTitle: 'อัปเดตระบบเป็น v203',
+  publicSummary: 'ปรับปรุงความเร็วในการโหลดข้อมูลและประสิทธิภาพของระบบให้ใช้งานได้ลื่นไหลยิ่งขึ้น',
   publicHighlights: [
-    'แก้ไขระบบส่งรูปภาพแจ้งซ่อม CM เรียบร้อยแล้ว — สามารถถ่ายรูปหรือเลือกรูปแนบส่งแจ้งซ่อมได้เลย (ระบบย่อรูปให้เองอัตโนมัติ)',
-    'บังคับแนบรูปอย่างน้อย 1 รูป (สูงสุด 3 รูป) และกรอกเลข ชม./กม. สำหรับรถมีเครื่องยนต์ (BC, TB, PS, ES, N2, LT ใส่ N/A อัตโนมัติ ยกเว้น TLM-PS-072 และ TLM-PS-073)',
-    'กดปุ่ม "ดูรูป" ของแต่ละใบงานในตารางและหน้าสถานะอุปกรณ์ได้ทุกคน',
-    'หากยังเปิดหน้าเก่าค้างไว้ แนะนำกดรีเฟรช (Ctrl+F5 หรือเปิดลิงก์ใหม่บนมือถือ) 1 ครั้งนะครับ'
+    'เพิ่มความเร็วในการโหลดหน้าเว็บและปรับปรุงประสิทธิภาพการทำงานของระบบให้ใช้งานได้ดียิ่งขึ้น'
   ]
 };
 
@@ -335,6 +332,7 @@ const WO_SPREADSHEET_ID = '1luje0x1QXrhhucSvmO6h_k5Es91X8rCcJeP2Fet7uYs';
  */
 const DYNAMIC_USERS_CACHE_KEY = 'DYNAMIC_USERS_SHEET_CACHE_V2';
 let _dynamicUsersLoadedInRequest = false;
+let _cachedUserRowsInRequest = null;
 
 /**
  * ซิงค์รายชื่อผู้ใช้งานและสิทธิ์ (Admin / Manager / Supervisor / Technician / User) จากชีต Users
@@ -375,9 +373,10 @@ function ensureDynamicUserProfilesLoaded(forceRefresh) {
         });
       }
       try {
-        cache.put(DYNAMIC_USERS_CACHE_KEY, JSON.stringify(rows), 180);
+        cache.put(DYNAMIC_USERS_CACHE_KEY, JSON.stringify(rows), 300);
       } catch(e) {}
     }
+    _cachedUserRowsInRequest = rows;
 
     rows.forEach(function(u) {
       const id = u.employeeId;
@@ -600,6 +599,33 @@ function login(employeeId) {
       expectedDept = generalUserDept || 'GSE';
     }
 
+    const currentAckVer = getEffectiveAppAckVersion_();
+    const userAcked = hasEmployeeAckedVersion_(empId, currentAckVer) ? currentAckVer : '';
+
+    // Fast path: ใช้ข้อมูล Users จากแคชในรอบนี้ได้เลยเมื่อข้อมูลครบ เพื่อไม่ต้องเปิดชีต Users ซ้ำทุกครั้งที่ล็อกอิน
+    if (Array.isArray(_cachedUserRowsInRequest)) {
+      let matchedCached = null;
+      for (let ci = 0; ci < _cachedUserRowsInRequest.length; ci++) {
+        if (_cachedUserRowsInRequest[ci] && _cachedUserRowsInRequest[ci].employeeId === empId) {
+          matchedCached = _cachedUserRowsInRequest[ci];
+          break;
+        }
+      }
+      if (matchedCached && matchedCached.fullName && matchedCached.fullName !== empId && matchedCached.role) {
+        return {
+          success: true,
+          user: {
+            employeeId: empId,
+            fullName: matchedCached.fullName,
+            role: matchedCached.role,
+            department: matchedCached.department || expectedDept || '',
+            tel: matchedCached.tel || '',
+            ackedVersion: userAcked
+          }
+        };
+      }
+    }
+
     const sheet = getUsersSheet();
     const data = sheet ? sheet.getDataRange().getValues() : [];
 
@@ -641,9 +667,6 @@ function login(employeeId) {
         message: 'รหัสพนักงาน ' + empId + ' ยังไม่มีรายชื่อในระบบ กรุณาติดต่อ User Admin เพื่อเพิ่มรหัสผู้ใช้งานก่อนเข้าสู่ระบบ'
       };
     }
-
-    const currentAckVer = getEffectiveAppAckVersion_();
-    const userAcked = hasEmployeeAckedVersion_(empId, currentAckVer) ? currentAckVer : '';
 
     if (existingUser) {
       if (sheet && userRowIndex > 0) {
@@ -1653,7 +1676,8 @@ function getStatusCounts(employeeId, role) {
   }
 }
 
-const DASHBOARD_CACHE_PREFIX = 'DASHBOARD_DATA_CACHE_V2';
+const DASHBOARD_CACHE_PREFIX = 'DASHBOARD_DATA_CACHE_V3';
+const DASHBOARD_CACHE_TTL_SEC_ = 600;
 const CACHE_CHUNK_SIZE = 90000;
 const CACHE_MAX_CHUNKS = 20;
 
@@ -1749,6 +1773,7 @@ function removeChunkedGzipCache_(baseKey) {
 function clearDashboardCache() {
   try {
     removeChunkedGzipCache_(DASHBOARD_CACHE_PREFIX);
+    removeChunkedGzipCache_('DASHBOARD_DATA_CACHE_V2');
     CacheService.getScriptCache().remove('DASHBOARD_DATA_CACHE');
   } catch(e) {
     Logger.log('Error clearing cache: ' + e.message);
@@ -1886,6 +1911,52 @@ function getPmTemplatePages(templateKey) {
   return [];
 }
 
+const BKK_OFFSET_MS_ = 7 * 3600 * 1000;
+
+function formatDateFastBkk_(date) {
+  if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+  if (date.getUTCFullYear() < 1970) return formatDate(date);
+  const bkk = new Date(date.getTime() + BKK_OFFSET_MS_);
+  const dd = String(bkk.getUTCDate()).padStart(2, '0');
+  const mm = String(bkk.getUTCMonth() + 1).padStart(2, '0');
+  return dd + '/' + mm + '/' + bkk.getUTCFullYear();
+}
+
+function formatTime24FastBkk_(val) {
+  if (!val && val !== 0) return '';
+  if (val instanceof Date) {
+    if (isNaN(val.getTime())) return '';
+    if (val.getUTCFullYear() < 1970) return formatTime24(val);
+    const bkk = new Date(val.getTime() + BKK_OFFSET_MS_);
+    return String(bkk.getUTCHours()).padStart(2, '0') + ':' + String(bkk.getUTCMinutes()).padStart(2, '0');
+  }
+  return formatTime24(val);
+}
+
+function isPmDashboardRow_(r) {
+  if (!r) return false;
+  if (r.Priority === 'PM') return true;
+  const rid = (r.RequestID || '').toString();
+  if (rid.indexOf('PM-') === 0) return true;
+  const dmg = (r.DamageAppearance || '').toString().trim();
+  return /^PM\s+/i.test(dmg);
+}
+
+function shapeDashboardResultForCaller_(baseObj, employeeId, role) {
+  const verInfo = getAppVersionInfo();
+  const roleNorm = String(role || 'user').trim().toLowerCase();
+  const isGeneralUser = (roleNorm === 'user');
+  const allReqs = Array.isArray(baseObj && baseObj.requests) ? baseObj.requests : [];
+  const reqs = isGeneralUser ? allReqs.filter(function(r) { return !isPmDashboardRow_(r); }) : allReqs;
+  return {
+    requests: reqs,
+    counts: (baseObj && baseObj.counts) || { total: 0, pending: 0, inProgress: 0, waitingReview: 0, completed: 0 },
+    customPmConfig: isGeneralUser ? null : (baseObj ? baseObj.customPmConfig : null),
+    appVersionInfo: verInfo,
+    userAckedVersion: hasEmployeeAckedVersion_(employeeId, verInfo.ackVersion || verInfo.version)
+  };
+}
+
 /**
  * getDashboardData - ดึงข้อมูล Dashboard ครบในการเรียก 1 ครั้ง พร้อมระบบ CacheService
  * ตรวจสอบแคชก่อน ถ้ามีจะตอบกลับภายในเสี้ยววินาที ลดโหลด Google Sheet ลง 90%
@@ -1893,14 +1964,11 @@ function getPmTemplatePages(templateKey) {
  */
 function getDashboardData(employeeId, role, forceRefresh) {
   try {
-    // 1. ตรวจสอบ Server Cache แบบ Gzip Chunked ก่อน (TTL 60 วินาที) - ข้ามแคชหากสั่ง forceRefresh
+    // 1. ตรวจสอบ Server Cache แบบ Gzip Chunked ก่อน (TTL 10 นาที) - ข้ามแคชหากสั่ง forceRefresh
     if (!forceRefresh) {
       const cachedObj = getChunkedGzipCache_(DASHBOARD_CACHE_PREFIX);
       if (cachedObj) {
-        const verInfo = getAppVersionInfo();
-        cachedObj.appVersionInfo = verInfo;
-        cachedObj.userAckedVersion = hasEmployeeAckedVersion_(employeeId, verInfo.ackVersion || verInfo.version);
-        return cachedObj;
+        return shapeDashboardResultForCaller_(cachedObj, employeeId, role);
       }
     } else {
       clearDashboardCache();
@@ -1944,17 +2012,46 @@ function getDashboardData(employeeId, role, forceRefresh) {
       for (let j = 0; j < headers.length; j++) {
         let value = row[j];
         const headerName = headers[j];
+        if (!headerName || value === '' || value === null || value === undefined) continue;
         if (headerName === 'InformTime' || headerName === 'ReceivedTime' || headerName === 'CompleteTime' || headerName === 'TechnicianTime' || headerName === 'EstimateTime' || headerName === 'SupervisorTime' || headerName === 'ManagerTime' || headerName === 'AcceptedTime') {
-          value = formatTime24(value);
+          value = formatTime24FastBkk_(value);
         } else if (headerName === 'EstimateDate' || headerName === 'SupervisorDate' || headerName === 'ManagerDate' || headerName === 'AcceptedDate') {
-          value = formatDateDMY(value);
+          value = (value instanceof Date) ? formatDateFastBkk_(value) : formatDateDMY(value);
         } else if (value instanceof Date) {
-          value = formatDate(value);
+          value = formatDateFastBkk_(value);
         }
-        request[headerName] = value;
+        if (value !== '' && value !== null && value !== undefined) {
+          request[headerName] = value;
+        }
       }
       request.UUID = rowUuid;
       request._rowIndex = i + 1;
+
+      if (isPmDashboardRow_(request)) {
+        const rawPmJson = request.PmChecklistData || (typeof request.MaintenanceDetails === 'string' && request.MaintenanceDetails.trim().charAt(0) === '{' ? request.MaintenanceDetails : '');
+        if (rawPmJson) {
+          if (!request.CompleteDate && !request.TechnicianDate && typeof rawPmJson === 'string' && rawPmJson.trim().charAt(0) === '{') {
+            try {
+              const parsedPm = JSON.parse(rawPmJson);
+              if (parsedPm && parsedPm.completeDate) {
+                request.CompleteDate = formatDateDMY(parsedPm.completeDate);
+              }
+            } catch (ePmDate) {}
+          }
+          let didStrip = false;
+          if (request.PmChecklistData) {
+            delete request.PmChecklistData;
+            didStrip = true;
+          }
+          if (typeof request.MaintenanceDetails === 'string' && request.MaintenanceDetails.trim().charAt(0) === '{') {
+            delete request.MaintenanceDetails;
+            didStrip = true;
+          }
+          if (didStrip) {
+            request._pmDataStripped = true;
+          }
+        }
+      }
 
       // นับสถานะไปพร้อมกันในลูปเดียว
       total++;
@@ -1972,19 +2069,16 @@ function getDashboardData(employeeId, role, forceRefresh) {
       requests.push(request);
     }
 
-    const verInfo = getAppVersionInfo();
-    const result = {
+    const baseResult = {
       requests: requests.reverse(), // ใหม่สุดก่อน
       counts: { total: total, pending: pending, inProgress: inProgress, waitingReview: waitingReview, completed: completed },
-      customPmConfig: getCustomPmTemplatesConfig(),
-      appVersionInfo: verInfo
+      customPmConfig: getCustomPmTemplatesConfig()
     };
 
-    // 3. บันทึกลง Server Cache แบบ Gzip + Chunked (รองรับข้อมูลเกิน 100 KB) — ห้ามเก็บสถานะ ack รายบุคคลลงแคชกลาง
-    putChunkedGzipCache_(DASHBOARD_CACHE_PREFIX, result, 60);
+    // 3. บันทึกลง Server Cache แบบ Gzip + Chunked (10 นาที) — ห้ามเก็บสถานะ ack หรือตัวกรองเฉพาะ Role ลงแคชกลาง
+    putChunkedGzipCache_(DASHBOARD_CACHE_PREFIX, baseResult, DASHBOARD_CACHE_TTL_SEC_);
 
-    result.userAckedVersion = hasEmployeeAckedVersion_(employeeId, verInfo.ackVersion || verInfo.version);
-    return result;
+    return shapeDashboardResultForCaller_(baseResult, employeeId, role);
   } catch (error) {
     Logger.log('Error in getDashboardData: ' + error.message);
     return { requests: [], counts: { total: 0, pending: 0, inProgress: 0, waitingReview: 0, completed: 0 } };
