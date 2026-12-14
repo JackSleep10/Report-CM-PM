@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + Drive `success: true` / พร้อมรอเจ้าของกดอัปเป็น **@233 (`v206`)** รวม `v205`+`v206` ใน Apps Script UI) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — รอเจ้าของกดอัปเป็น **@233 (`v206`)** ใน Apps Script UI) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + Drive `success: true` / พร้อมรอเจ้าของกดอัปเป็น **@234 (`v207`)** รวม `v205`–`v207` ใน Apps Script UI) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — รอเจ้าของกดอัปเป็น **@234 (`v207`)** ใน Apps Script UI) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -178,11 +178,25 @@ git push -u origin main
 27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` (เจ้าของกดคืนสิทธิ์ Drive บน UI แล้ว, ยิงเช็ก `driveOk: true` + โหลดรูป #617 ผ่าน) และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **รอผู้ใช้กด `Ctrl+F5` ทดลองใช้งานจริงทั้งมือถือและคอม**
 28. **ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุป 4 ใบ + ปุ่มนำเข้า Form PM จากไฟล์ PDF (`v204` — Silent Rollout / `@231` หลัก & `@230` สำรอง)**: เจ้าของกด Deploy ใน Apps Script UI แล้ว (`...p1H5Uk` = `@231`, `AKfycbyrs6lr...` = `@230`) และยิงเช็กสดผ่านเบราว์เซอร์จริง (`webcmd`) บนลิงก์หลักแล้ว (`version=v204`, `#cmMonthFilter` & `#cmYearFilter` & `#pmFmPdfImportInput` ครบ, `authorizeDrivePhotosFolder()` คืน `success: true`, 0 console/page errors) — **รอผู้ใช้ลองกดกรองเดือน/ปีในหน้า CM และลองนำเข้าไฟล์ PDF `TB-VNS-VNS-B-TLM.pdf` ในหน้าจัดการแม่แบบ PM จริง**
 29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / รวมอยู่ใน `@233`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V205_TESTS_PASSED`: สถานะช่างทำเสร็จ 11 เคส, `TLM-TR-049` ขึ้น / `TLM-BU-011` ไม่ขึ้นทั้งตารางเว็บและกระดาษ, รวม 2 แหล่งแบบไม่ซ้ำแถว + คง `autoUs` + `includeTowable` + `lookbackMode`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 232` (ต่อยอดเป็น `233`) แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `233` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบเปิดใบพิมพ์ PM แปะบอร์ดจริง**
-30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / เวอร์ชัน `@233`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V206_TESTS_PASSED`: Client + Server ครบเคส `PM DEC PLAN B` → `TB-VNS-VNS-B-TLM`, `PM DEC PLAN C`, `PM DEC`, `PM FEB`, `PM B`, `CHECK B`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 233` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `233` ใน Apps Script UI แล้วลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
+30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / รวมอยู่ใน `@234`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V206_TESTS_PASSED`: Client + Server ครบเคส `PM DEC PLAN B` → `TB-VNS-VNS-B-TLM`, `PM DEC PLAN C`, `PM DEC`, `PM FEB`, `PM B`, `CHECK B`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 233` (ต่อยอดเป็น `234`) แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `234` ใน Apps Script UI แล้วลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
+31. **แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ (`v207` — Silent Rollout / เวอร์ชัน `@234`)**: ตรวจ Syntax (`vm.Script`), CSS Brace (`1029/1029`), Node VM Unit Tests (`ALL_V207_TESTS_PASSED`: `getPmBoardPageGroupKey` และ `splitPmBoardModelIntoPages` แยก 4 แผ่น `MOTORIZED` [รวม `PS-072/073`], `TB`, `BC`, `PS` พ่วง ครบ + ไม่สร้างแผ่นว่าง + แก้คอลัมน์ `PLAN` ไม่ตัดคำ `MONTHLY`), `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 234` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `234` ใน Apps Script UI แล้วทดสอบติ๊ก "รวมอุปกรณ์พ่วง" + กดพิมพ์ A4 (`Ctrl+P`) และ Export Excel จริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-14 11:40 — แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ + แก้ `MONTHLY` ตัดคำ (`v207` — Silent Rollout) — Push Version @234 (รอเจ้าของกด Deploy UI)
+- **คำขอผู้ใช้:**
+  - แยกอุปกรณ์พ่วง (`TB`, `BC`, `PS` พ่วง ฯลฯ) ออกจากหน้ารถมีเครื่องยนต์ (`Motorized GSE`) เป็นหน้ากระดาษของแต่ละประเภทเอง พร้อมหัวกระดาษ/Overdue/ช่องเซ็นชื่อของตัวเอง และแก้คำว่า `MONTHLY` ที่ถูกตัดเป็น `MONTH / LY`
+- **รายละเอียดการแก้ไข:**
+  1. **[`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):** เพิ่ม `.pm-board-plan-cell` (`white-space: nowrap`), `.pm-board-page-block` + `.pm-board-page-break-badge` และกฎ `@media print` เฉพาะ `#pmPlanBoardPrintPage.active` ให้ขึ้นหน้า A4 ใหม่ทุกกลุ่มประเภท (ไม่แตะ `@media print` ของ CM / PM Task Card)
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** เพิ่ม `PM_BOARD_PAGE_ORDER`, `PM_BOARD_PAGE_LABELS`, `getPmBoardPageGroupKey()`, `splitPmBoardModelIntoPages()` (แยก `MOTORIZED` [รวม `PS-072/073`], `TB`, `BC`, `PS`, `ES`, `N2`, `LT`), อัปเดต `renderPmPlanBoardSheet()` (คอลัมน์ `PLAN` กว้าง `10%` + แยกแผ่นกระดาษ), และอัปเดต `exportPmPlanBoardExcel()` ให้แยกชีต Excel ตามแต่ละประเภทอุปกรณ์
+  3. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs) & [`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** อัปเดต `APP_VERSION_INFO` และ `#whatsNewVersionPill` เป็น `v207` (Silent Rollout)
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@234` (`v207`), Known Issues (#30, #31) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `JavaScript.html`) 0 errors, CSS Brace Balanced (`1029/1029`), `PmEmbeddedTemplates.html` diff = `0`
+  - Node VM Unit Tests (`ALL_V207_TESTS_PASSED`): ทดสอบ `getPmBoardPageGroupKey` และ `splitPmBoardModelIntoPages` (`includeTowable=false` ได้ 1 แผ่น `MOTORIZED`, `includeTowable=true` ได้ 4 แผ่น `MOTORIZED` → `TB` → `BC` → `PS` แยกค้าง/เดือนนี้/U/S ครบ)
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`234`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `234` ใน Apps Script UI)
 
 ### 2026-12-14 11:27 — แก้จับคู่แม่แบบ `PM DEC PLAN B` / `PLAN C` ให้ตรงกับ `TB-VNS-VNS-B-TLM` ทั้งหน้าเว็บและหลังบ้าน (`v206` — Silent Rollout) — Push Version @233 (รอเจ้าของกด Deploy UI)
 - **สาเหตุที่พบ:**

@@ -12553,6 +12553,103 @@ function isPmBoardTowableCode(eqCode) {
  return PM_BOARD_TOWABLE_PREFIXES.indexOf(prefix) !== -1;
 }
 
+const PM_BOARD_PAGE_ORDER = ['MOTORIZED', 'TB', 'BC', 'PS', 'ES', 'N2', 'LT', 'TOWABLE_OTHER'];
+const PM_BOARD_PAGE_LABELS = {
+ MOTORIZED: 'รถมีเครื่องยนต์ (Motorized GSE)',
+ TB: 'TOWBAR (TB)',
+ BC: 'BAGGAGE CART (BC)',
+ PS: 'PASSENGER STEP พ่วง (PS)',
+ ES: 'ENGINE STAND (ES)',
+ N2: 'NITROGEN CART (N2)',
+ LT: 'LIFT / TOWABLE (LT)',
+ TOWABLE_OTHER: 'อุปกรณ์พ่วงอื่นๆ'
+};
+
+function getPmBoardPageGroupKey(eqCode) {
+ if (!isPmBoardTowableCode(eqCode)) return 'MOTORIZED';
+ const parts = String(eqCode || '').trim().toUpperCase().split('-');
+ const prefix = parts.length >= 2 ? parts[1] : '';
+ if (['TB', 'BC', 'PS', 'ES', 'N2', 'LT'].indexOf(prefix) !== -1) return prefix;
+ return 'TOWABLE_OTHER';
+}
+
+function splitPmBoardModelIntoPages(model, includeTowable) {
+ const buckets = {};
+ for (let i = 0; i < PM_BOARD_PAGE_ORDER.length; i++) {
+  const k = PM_BOARD_PAGE_ORDER[i];
+  buckets[k] = {
+   pageKey: k,
+   titleSuffix: PM_BOARD_PAGE_LABELS[k] || k,
+   overdueMap: {},
+   overdueOrder: [],
+   overdueSections: [],
+   currentRows: [],
+   totalOverdue: 0,
+   totalCurrent: 0,
+   totalUs: 0
+  };
+ }
+
+ const overdueSecs = (model && Array.isArray(model.overdueSections)) ? model.overdueSections : [];
+ for (let s = 0; s < overdueSecs.length; s++) {
+  const sec = overdueSecs[s];
+  const rows = Array.isArray(sec.rows) ? sec.rows : [];
+  for (let r = 0; r < rows.length; r++) {
+   const row = rows[r];
+   const pgKey = getPmBoardPageGroupKey(row.eqCode);
+   const b = buckets[pgKey] || buckets.TOWABLE_OTHER;
+   const mKey = sec.monthKey || sec.label || ('S' + s);
+   if (!b.overdueMap[mKey]) {
+    b.overdueMap[mKey] = {
+     monthKey: sec.monthKey || '',
+     monthEn: sec.monthEn || '',
+     year: sec.year,
+     month: sec.month,
+     label: sec.label || '',
+     rows: []
+    };
+    b.overdueOrder.push(mKey);
+   }
+   b.overdueMap[mKey].rows.push(row);
+   b.totalOverdue++;
+   if (row.isUs) b.totalUs++;
+  }
+ }
+
+ const curRows = (model && Array.isArray(model.currentRows)) ? model.currentRows : [];
+ for (let c = 0; c < curRows.length; c++) {
+  const row = curRows[c];
+  const pgKey = getPmBoardPageGroupKey(row.eqCode);
+  const b = buckets[pgKey] || buckets.TOWABLE_OTHER;
+  b.currentRows.push(row);
+  b.totalCurrent++;
+  if (row.isUs) b.totalUs++;
+ }
+
+ const pages = [];
+ for (let i = 0; i < PM_BOARD_PAGE_ORDER.length; i++) {
+  const k = PM_BOARD_PAGE_ORDER[i];
+  const b = buckets[k];
+  if (k !== 'MOTORIZED') {
+   if (!includeTowable) continue;
+   if (b.totalOverdue === 0 && b.totalCurrent === 0) continue;
+  }
+  for (let o = 0; o < b.overdueOrder.length; o++) {
+   b.overdueSections.push(b.overdueMap[b.overdueOrder[o]]);
+  }
+  pages.push({
+   pageKey: b.pageKey,
+   titleSuffix: b.titleSuffix,
+   overdueSections: b.overdueSections,
+   currentRows: b.currentRows,
+   totalOverdue: b.totalOverdue,
+   totalCurrent: b.totalCurrent,
+   totalUs: b.totalUs
+  });
+ }
+ return pages;
+}
+
 function formatPmBoardPlanLabel(rawPlan) {
  const s = String(rawPlan || '').trim();
  if (!s) return '-';
@@ -13240,10 +13337,10 @@ function renderPmPlanBoardSheet() {
  const colgroupHtml = '<colgroup>' +
   '<col style="width:10%;">' +
   '<col style="width:16%;">' +
-  '<col style="width:8%;">' +
+  '<col style="width:10%;">' +
   '<col style="width:12%;">' +
   '<col style="width:11%;">' +
-  '<col style="width:29%;">' +
+  '<col style="width:27%;">' +
   '<col style="width:14%;">' +
  '</colgroup>';
 
@@ -13268,105 +13365,119 @@ function renderPmPlanBoardSheet() {
    '<span class="pm-board-us-ghost no-print">+ U/S</span></td>';
  };
 
- const scopeLabel = includeTowable ? 'รถเครื่องยนต์ + อุปกรณ์พ่วง (All GSE)' : 'เฉพาะรถมีเครื่องยนต์ (Motorized GSE)';
  const sourceLabel = isExcel
   ? ('Excel: ' + (_pmBoardState.excelFileName || '-') + ' [' + (_pmBoardState.excelSheetName || '-') + ']')
   : ('ชีต W/O: ' + ((live && live.tabName) || (monthEn + ' ' + yNum)));
 
- let html = '<div class="pm-board-header">' +
-  '<div>' +
-   '<div class="pm-board-title">PREVENTIVE MAINTENANCE PLAN — ' + escapeHtml(monthEn + ' ' + yNum) + '</div>' +
-   '<div class="pm-board-subtitle">THAI LION AIR — GSE MAINTENANCE (' + escapeHtml(monthTh + ' ' + yNum) + ')</div>' +
-  '</div>' +
-  '<div class="pm-board-meta">' +
-   '<div><strong>ขอบเขต:</strong> ' + escapeHtml(scopeLabel) + '</div>' +
-   '<div><strong>แหล่งข้อมูล:</strong> ' + escapeHtml(sourceLabel) + '</div>' +
-   '<div><strong>วันที่พิมพ์:</strong> ' + escapeHtml(todayDmy) +
-    ' | <strong>ค้าง:</strong> ' + model.totalOverdue +
-    ' | <strong>แผนเดือนนี้:</strong> ' + model.totalCurrent +
-    (model.totalUs > 0 ? (' | <span style="color:#DC2626; font-weight:800;">U/S: ' + model.totalUs + '</span>') : '') +
+ const pages = splitPmBoardModelIntoPages(model, includeTowable);
+ const hiddenNote = (!isExcel && hideCompleted && model.hiddenCompletedCount > 0)
+  ? (' (ซ่อนที่เสร็จแล้ว ' + model.hiddenCompletedCount + ' คัน)')
+  : '';
+
+ let html = '';
+ for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+  const pg = pages[pIdx];
+  html += '<div class="pm-board-page-block" data-page-key="' + escapeHtml(pg.pageKey) + '">';
+  if (pIdx > 0) {
+   html += '<div class="pm-board-page-break-badge no-print">' +
+    '✂️ ขึ้นหน้ากระดาษ A4 ใหม่ (แผ่นที่ ' + (pIdx + 1) + '/' + pages.length + ') — ' + escapeHtml(pg.titleSuffix) +
+   '</div>';
+  }
+
+  html += '<div class="pm-board-header">' +
+   '<div>' +
+    '<div class="pm-board-title">PREVENTIVE MAINTENANCE PLAN — ' + escapeHtml(monthEn + ' ' + yNum) + ' | ' + escapeHtml(pg.titleSuffix) + '</div>' +
+    '<div class="pm-board-subtitle">THAI LION AIR — GSE MAINTENANCE (' + escapeHtml(monthTh + ' ' + yNum) + ')</div>' +
    '</div>' +
-  '</div>' +
- '</div>';
-
- if (!isExcel && live && !live.tabFound) {
-  html += '<div class="pm-board-info-banner">' +
-   '<strong>หมายเหตุ:</strong> ยังไม่พบแท็บ <strong>' + escapeHtml((live && live.tabName) || (monthEn + ' ' + yNum)) + '</strong> ในชีต W/O ' +
-   '(ระบบยังแสดงงาน <strong>Overdue ค้างจากเดือนก่อน</strong> ด้านล่างให้ปกติ และพี่สามารถกดปุ่ม <strong>"อัปโหลด Excel แผน PM"</strong> เพื่อพิมพ์คู่กันได้ทันที)' +
+   '<div class="pm-board-meta">' +
+    '<div><strong>ประเภท:</strong> ' + escapeHtml(pg.titleSuffix) + '</div>' +
+    '<div><strong>แหล่งข้อมูล:</strong> ' + escapeHtml(sourceLabel) + '</div>' +
+    '<div><strong>วันที่พิมพ์:</strong> ' + escapeHtml(todayDmy) +
+     ' | <strong>ค้าง:</strong> ' + pg.totalOverdue +
+     ' | <strong>แผนเดือนนี้:</strong> ' + pg.totalCurrent +
+     (pg.totalUs > 0 ? (' | <span style="color:#DC2626; font-weight:800;">U/S: ' + pg.totalUs + '</span>') : '') +
+    '</div>' +
+   '</div>' +
   '</div>';
- }
 
- if (includeOverdue && model.overdueSections.length > 0) {
-  html += '<div class="pm-board-section-hdr is-overdue">' +
-   '<span>🔴 OVERDUE — งาน PM ค้างจากเดือนก่อนหน้า (ให้เรียกรถทำก่อน)</span>' +
-   '<span>รวม ' + model.totalOverdue + ' คัน</span>' +
+  if (pIdx === 0 && !isExcel && live && !live.tabFound) {
+   html += '<div class="pm-board-info-banner">' +
+    '<strong>หมายเหตุ:</strong> ยังไม่พบแท็บ <strong>' + escapeHtml((live && live.tabName) || (monthEn + ' ' + yNum)) + '</strong> ในชีต W/O ' +
+    '(ระบบยังแสดงงาน <strong>Overdue ค้างจากเดือนก่อน</strong> ด้านล่างให้ปกติ และพี่สามารถกดปุ่ม <strong>"อัปโหลด Excel แผน PM"</strong> เพื่อพิมพ์คู่กันได้ทันที)' +
+   '</div>';
+  }
+
+  if (includeOverdue && pg.overdueSections.length > 0) {
+   html += '<div class="pm-board-section-hdr is-overdue">' +
+    '<span>🔴 OVERDUE — งาน PM ค้างจากเดือนก่อนหน้า [' + escapeHtml(pg.titleSuffix) + ']</span>' +
+    '<span>รวม ' + pg.totalOverdue + ' คัน</span>' +
+   '</div>';
+   html += '<table class="pm-board-table is-overdue">' + colgroupHtml + theadHtml + '<tbody>';
+   for (let s = 0; s < pg.overdueSections.length; s++) {
+    const sec = pg.overdueSections[s];
+    html += '<tr class="pm-board-month-subrow"><td colspan="7">' +
+     escapeHtml(sec.label) + ' — ค้าง ' + sec.rows.length + ' คัน</td></tr>';
+    for (let r = 0; r < sec.rows.length; r++) {
+     const row = sec.rows[r];
+     html += '<tr>' +
+      '<td></td>' +
+      '<td class="pm-board-cell-code">' + escapeHtml(row.eqCode) + '</td>' +
+      '<td class="pm-board-plan-cell">' + escapeHtml(row.planLabel) + '</td>' +
+      '<td class="pm-board-cell-wo">' + escapeHtml(row.woNo || '') + '</td>' +
+      buildUsCellHtml(row) +
+      '<td></td>' +
+      '<td></td>' +
+     '</tr>';
+    }
+   }
+   html += '</tbody></table>';
+  }
+
+  html += '<div class="pm-board-section-hdr is-current">' +
+   '<span>📋 แผน PM ประจำเดือน ' + escapeHtml(monthEn + ' ' + yNum) + ' [' + escapeHtml(pg.titleSuffix) + ']' + escapeHtml(isExcel ? (' (จากไฟล์ Excel: ' + _pmBoardState.excelSheetName + ')') : '') + '</span>' +
+   '<span>จำนวน ' + pg.totalCurrent + ' คัน' + escapeHtml(pIdx === 0 ? hiddenNote : '') + '</span>' +
   '</div>';
-  html += '<table class="pm-board-table is-overdue">' + colgroupHtml + theadHtml + '<tbody>';
-  for (let s = 0; s < model.overdueSections.length; s++) {
-   const sec = model.overdueSections[s];
-   html += '<tr class="pm-board-month-subrow"><td colspan="7">' +
-    escapeHtml(sec.label) + ' — ค้าง ' + sec.rows.length + ' คัน</td></tr>';
-   for (let r = 0; r < sec.rows.length; r++) {
-    const row = sec.rows[r];
+
+  if (pg.currentRows.length > 0) {
+   html += '<table class="pm-board-table">' + colgroupHtml + theadHtml + '<tbody>';
+   for (let i = 0; i < pg.currentRows.length; i++) {
+    const row = pg.currentRows[i];
     html += '<tr>' +
      '<td></td>' +
      '<td class="pm-board-cell-code">' + escapeHtml(row.eqCode) + '</td>' +
-     '<td class="pm-board-cell-center">' + escapeHtml(row.planLabel) + '</td>' +
+     '<td class="pm-board-plan-cell">' + escapeHtml(row.planLabel) + '</td>' +
      '<td class="pm-board-cell-wo">' + escapeHtml(row.woNo || '') + '</td>' +
      buildUsCellHtml(row) +
      '<td></td>' +
      '<td></td>' +
     '</tr>';
    }
+   html += '</tbody></table>';
+  } else {
+   html += '<div style="border:1px solid #94A3B8; padding:16px; text-align:center; color:#475569; font-size:9pt; margin-bottom:12px;">' +
+    (isExcel
+     ? 'ไม่พบรายการรหัส GSE กลุ่ม ' + escapeHtml(pg.titleSuffix) + ' ในแท็บ Excel ที่เลือก'
+     : (!live || !live.tabFound
+      ? 'ยังไม่มีข้อมูลแท็บเดือน ' + escapeHtml(monthEn + ' ' + yNum) + ' ในชีต W/O (กดอัปโหลดไฟล์ Excel ด้านบนเพื่อเติมตารางเดือนนี้ได้)'
+      : 'ไม่มีรายการแผน PM ในกลุ่ม ' + escapeHtml(pg.titleSuffix))) +
+   '</div>';
   }
-  html += '</tbody></table>';
- }
 
- const hiddenNote = (!isExcel && hideCompleted && model.hiddenCompletedCount > 0)
-  ? (' (ซ่อนที่เสร็จแล้ว ' + model.hiddenCompletedCount + ' คัน)')
-  : '';
- html += '<div class="pm-board-section-hdr is-current">' +
-  '<span>📋 แผน PM ประจำเดือน ' + escapeHtml(monthEn + ' ' + yNum) + escapeHtml(isExcel ? (' (จากไฟล์ Excel: ' + _pmBoardState.excelSheetName + ')') : '') + '</span>' +
-  '<span>จำนวน ' + model.totalCurrent + ' คัน' + escapeHtml(hiddenNote) + '</span>' +
- '</div>';
-
- if (model.currentRows.length > 0) {
-  html += '<table class="pm-board-table">' + colgroupHtml + theadHtml + '<tbody>';
-  for (let i = 0; i < model.currentRows.length; i++) {
-   const row = model.currentRows[i];
-   html += '<tr>' +
-    '<td></td>' +
-    '<td class="pm-board-cell-code">' + escapeHtml(row.eqCode) + '</td>' +
-    '<td class="pm-board-cell-center">' + escapeHtml(row.planLabel) + '</td>' +
-    '<td class="pm-board-cell-wo">' + escapeHtml(row.woNo || '') + '</td>' +
-    buildUsCellHtml(row) +
-    '<td></td>' +
-    '<td></td>' +
-   '</tr>';
-  }
-  html += '</tbody></table>';
- } else {
-  html += '<div style="border:1px solid #94A3B8; padding:16px; text-align:center; color:#475569; font-size:9pt; margin-bottom:12px;">' +
-   (isExcel
-    ? 'ไม่พบรายการรหัส GSE ในแท็บ Excel ที่เลือก (หรือถูกกรองออกด้วยตัวเลือก "รวมอุปกรณ์พ่วง")'
-    : (!live || !live.tabFound
-     ? 'ยังไม่มีข้อมูลแท็บเดือน ' + escapeHtml(monthEn + ' ' + yNum) + ' ในชีต W/O (กดอัปโหลดไฟล์ Excel ด้านบนเพื่อเติมตารางเดือนนี้ได้)'
-     : 'ไม่มีรายการแผน PM ในเงื่อนไขที่เลือก')) +
+  html += '<div class="pm-board-signatures">' +
+   '<div class="pm-board-sig-box">' +
+    '<div class="pm-board-sig-line"></div>' +
+    '<div><strong>Checked By</strong> (Supervisor)</div>' +
+    '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
+   '</div>' +
+   '<div class="pm-board-sig-box">' +
+    '<div class="pm-board-sig-line"></div>' +
+    '<div><strong>Approved By</strong> (Manager)</div>' +
+    '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
+   '</div>' +
   '</div>';
- }
 
- html += '<div class="pm-board-signatures">' +
-  '<div class="pm-board-sig-box">' +
-   '<div class="pm-board-sig-line"></div>' +
-   '<div><strong>Checked By</strong> (Supervisor)</div>' +
-   '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
-  '</div>' +
-  '<div class="pm-board-sig-box">' +
-   '<div class="pm-board-sig-line"></div>' +
-   '<div><strong>Approved By</strong> (Manager)</div>' +
-   '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
-  '</div>' +
- '</div>';
+  html += '</div>';
+ }
 
  area.innerHTML = html;
 }
@@ -13403,24 +13514,57 @@ function exportPmPlanBoardExcel() {
    const mNum = _pmBoardState.month || (new Date().getMonth() + 1);
    const yNum = _pmBoardState.year || new Date().getFullYear();
    const monthEn = PM_BOARD_MONTHS_EN[mNum - 1] || 'PM';
-   const rows = [];
+   const includeTowableVal = includeTowableEl ? !!includeTowableEl.checked : false;
+   const pages = splitPmBoardModelIntoPages(model, includeTowableVal);
+   const wb = XLSX.utils.book_new();
+   let sheetAdded = 0;
 
-   if (model.overdueSections.length > 0) {
-    rows.push({
-     'DATE': '[OVERDUE]',
-     'GSE NO.': '=== งาน PM ค้างจากเดือนก่อนหน้า (ทำก่อน) ===',
-     'PLAN': '',
-     'W/O NO.': '',
-     'HR / KM': '',
-     'TECHNICIAN': '',
-     'CHECK': ''
-    });
-    for (let s = 0; s < model.overdueSections.length; s++) {
-     const sec = model.overdueSections[s];
-     for (let r = 0; r < sec.rows.length; r++) {
-      const item = sec.rows[r];
+   for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+    const pg = pages[pIdx];
+    if (pg.totalOverdue === 0 && pg.totalCurrent === 0) continue;
+    const rows = [];
+
+    if (pg.overdueSections.length > 0) {
+     rows.push({
+      'DATE': '[OVERDUE]',
+      'GSE NO.': '=== งาน PM ค้างจากเดือนก่อนหน้า [' + pg.titleSuffix + '] ===',
+      'PLAN': '',
+      'W/O NO.': '',
+      'HR / KM': '',
+      'TECHNICIAN': '',
+      'CHECK': ''
+     });
+     for (let s = 0; s < pg.overdueSections.length; s++) {
+      const sec = pg.overdueSections[s];
+      for (let r = 0; r < sec.rows.length; r++) {
+       const item = sec.rows[r];
+       rows.push({
+        'DATE': sec.label,
+        'GSE NO.': item.eqCode,
+        'PLAN': item.planLabel,
+        'W/O NO.': item.woNo || '',
+        'HR / KM': item.isUs ? 'U/S' : '',
+        'TECHNICIAN': '',
+        'CHECK': ''
+       });
+      }
+     }
+    }
+
+    if (pg.currentRows.length > 0) {
+     rows.push({
+      'DATE': '[' + monthEn + ' ' + yNum + ']',
+      'GSE NO.': '=== แผน PM ประจำเดือน ' + monthEn + ' ' + yNum + ' [' + pg.titleSuffix + '] ===',
+      'PLAN': '',
+      'W/O NO.': '',
+      'HR / KM': '',
+      'TECHNICIAN': '',
+      'CHECK': ''
+     });
+     for (let i = 0; i < pg.currentRows.length; i++) {
+      const item = pg.currentRows[i];
       rows.push({
-       'DATE': sec.label,
+       'DATE': '',
        'GSE NO.': item.eqCode,
        'PLAN': item.planLabel,
        'W/O NO.': item.woNo || '',
@@ -13430,44 +13574,27 @@ function exportPmPlanBoardExcel() {
       });
      }
     }
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+     { wch: 24 },
+     { wch: 18 },
+     { wch: 12 },
+     { wch: 14 },
+     { wch: 12 },
+     { wch: 24 },
+     { wch: 14 }
+    ];
+    const rawSheetName = ('PM_' + pg.pageKey + '_' + monthEn).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31);
+    XLSX.utils.book_append_sheet(wb, ws, rawSheetName);
+    sheetAdded++;
    }
 
-   if (model.currentRows.length > 0) {
-    rows.push({
-     'DATE': '[' + monthEn + ' ' + yNum + ']',
-     'GSE NO.': '=== แผน PM ประจำเดือน ' + monthEn + ' ' + yNum + ' ===',
-     'PLAN': '',
-     'W/O NO.': '',
-     'HR / KM': '',
-     'TECHNICIAN': '',
-     'CHECK': ''
-    });
-    for (let i = 0; i < model.currentRows.length; i++) {
-     const item = model.currentRows[i];
-     rows.push({
-      'DATE': '',
-      'GSE NO.': item.eqCode,
-      'PLAN': item.planLabel,
-      'W/O NO.': item.woNo || '',
-      'HR / KM': item.isUs ? 'U/S' : '',
-      'TECHNICIAN': '',
-      'CHECK': ''
-     });
-    }
+   if (sheetAdded === 0) {
+    hideLoading();
+    showToast('ยังไม่มีรายการสำหรับ Export Excel', 'warning');
+    return;
    }
-
-   const ws = XLSX.utils.json_to_sheet(rows);
-   ws['!cols'] = [
-    { wch: 24 },
-    { wch: 18 },
-    { wch: 10 },
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 24 },
-    { wch: 14 }
-   ];
-   const wb = XLSX.utils.book_new();
-   XLSX.utils.book_append_sheet(wb, ws, 'PM_PLAN_' + monthEn);
    XLSX.writeFile(wb, 'PM_Plan_Board_' + monthEn + '_' + yNum + '.xlsx');
    hideLoading();
    showToast('ดาวน์โหลดไฟล์ Excel เรียบร้อย', 'success');
