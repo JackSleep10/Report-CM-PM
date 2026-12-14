@@ -1485,6 +1485,14 @@
             <option value="all">ทั้งหมด (12 เดือน)</option>
           </select>
         </div>
+        <div class="pm-board-ctl-group">
+          <label for="pmBoardOverdueSourceSelect" style="font-size:0.78rem; color:#CBD5E1; margin:0;">แหล่ง Overdue:</label>
+          <select id="pmBoardOverdueSourceSelect" class="pm-board-select pm-board-select-sm" onchange="onPmBoardOverdueSourceChange()">
+            <option value="merged" selected>รวม W/O + ใบงานในเว็บ</option>
+            <option value="web">เฉพาะใบงานในเว็บ</option>
+            <option value="wo">เฉพาะชีต W/O (เดิม)</option>
+          </select>
+        </div>
         <label class="pm-board-chk-pill">
           <input type="checkbox" id="pmBoardIncludeTowable" onchange="renderPmPlanBoardSheet()">
           <span>รวมอุปกรณ์พ่วง (BC / TB / PS ลากจูง)</span>
@@ -2740,7 +2748,7 @@
      <div>
       <div class="u-flex-wrap u-gap-8">
        <h3 id="whatsNewTitle" class="m-hdr-title">มีอะไรใหม่ในระบบ</h3>
-       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v204</span>
+       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v205</span>
       </div>
       <div id="whatsNewDate" class="u-text-sm u-text-muted"></div>
      </div>

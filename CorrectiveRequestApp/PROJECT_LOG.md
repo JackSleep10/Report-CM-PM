@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + ยิงเช็กสด Drive `success: true`, 0 error) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — อัปเดตใน Apps Script UI แล้ว) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + Drive `success: true` / พร้อมรอเจ้าของกดอัปเป็น **@232 (`v205`)** ใน Apps Script UI) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — รอเจ้าของกดอัปเป็น **@232 (`v205`)** ใน Apps Script UI) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -177,10 +177,26 @@ git push -u origin main
 26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
 27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` (เจ้าของกดคืนสิทธิ์ Drive บน UI แล้ว, ยิงเช็ก `driveOk: true` + โหลดรูป #617 ผ่าน) และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **รอผู้ใช้กด `Ctrl+F5` ทดลองใช้งานจริงทั้งมือถือและคอม**
 28. **ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุป 4 ใบ + ปุ่มนำเข้า Form PM จากไฟล์ PDF (`v204` — Silent Rollout / `@231` หลัก & `@230` สำรอง)**: เจ้าของกด Deploy ใน Apps Script UI แล้ว (`...p1H5Uk` = `@231`, `AKfycbyrs6lr...` = `@230`) และยิงเช็กสดผ่านเบราว์เซอร์จริง (`webcmd`) บนลิงก์หลักแล้ว (`version=v204`, `#cmMonthFilter` & `#cmYearFilter` & `#pmFmPdfImportInput` ครบ, `authorizeDrivePhotosFolder()` คืน `success: true`, 0 console/page errors) — **รอผู้ใช้ลองกดกรองเดือน/ปีในหน้า CM และลองนำเข้าไฟล์ PDF `TB-VNS-VNS-B-TLM.pdf` ในหน้าจัดการแม่แบบ PM จริง**
+29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / เวอร์ชัน `@232`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V205_TESTS_PASSED`: สถานะช่างทำเสร็จ 11 เคส, `TLM-TR-049` ขึ้น / `TLM-BU-011` ไม่ขึ้นทั้งตารางเว็บและกระดาษ, รวม 2 แหล่งแบบไม่ซ้ำแถว + คง `autoUs` + `includeTowable` + `lookbackMode`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 232` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `232` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบเปิดใบพิมพ์ PM แปะบอร์ดจริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-14 10:57 — ซิงค์ Overdue กระดาษแปะบอร์ด PM (A4) กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout) — Push Version @232 (รอเจ้าของกด Deploy UI)
+- **สาเหตุที่พบจากข้อมูลจริง:**
+  - หน้าตารางแผน PM ดึงจากชีต `Requests` ขณะที่หน้า "พิมพ์แผน PM แปะบอร์ด (A4)" เดิมดึงจากชีต `บันทึกการเปิด W/O` อย่างเดียว ทำให้รถที่ในเว็บยัง `รอดำเนินการ` เช่น `TLM-TR-049` (W/O `2364485`) แต่ในชีต W/O ถูกปิดเป็น `COMPLETE` แล้วไม่ถูกดึงขึ้นกระดาษ ส่วนรถที่ช่างทำเสร็จแล้วในเว็บ (`รอ Supervisor ตรวจสอบ` / `รอ Manager อนุมัติ` เช่น `TLM-BU-011`) ยังแสดงป้ายแดง `OVERDUE` ในตารางเว็บและอาจค้างบนกระดาษถ้าในชีต W/O ยัง `OPEN`
+- **รายละเอียดการแก้ไข:**
+  1. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่มตัวเลือก `#pmBoardOverdueSourceSelect` (`รวม W/O + ใบงานในเว็บ` [ค่าเริ่มต้น] / `เฉพาะใบงานในเว็บ` / `เฉพาะชีต W/O (เดิม)`) ใน `#pmPlanBoardModal` และอัปเดต `#whatsNewVersionPill` fallback เป็น `v205`
+  2. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เพิ่ม `isPmTechnicianWorkCompleted(r)` และอัปเดต `getPmOverdueInfo()` ให้หยุดนับ/ซ่อนป้ายแดง `OVERDUE` ทันทีเมื่อช่างส่งงานแล้ว (`รอ Supervisor ตรวจสอบ`, `รอ Manager อนุมัติ`, `รอผู้รับอุปกรณ์ลงนาม`, `COMPLETE`, `เสร็จสิ้น`, `ยกเลิก`)
+     - อัปเดต `buildPmBoardRenderModel()`, `renderPmPlanBoardSheet()`, `exportPmPlanBoardExcel()`, `_pmBoardState`, `initPmBoardSelectors()`, `resetPmPlanBoardStateOnLogout()` และเพิ่ม `onPmBoardOverdueSourceChange()` เพื่อดึงงานค้างที่ช่างยังไม่ได้ทำจาก `allRequests` มารวมกับ `carryOverMonths` ของชีต W/O แบบไม่ซ้ำแถว คงค่า `autoUs` และตัดรายการที่ช่างทำเสร็จแล้วในเว็บออกจากกระดาษ Overdue อัตโนมัติ
+  3. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v205` (`ackVersion: 'v202'`, `targetRoles: ['admin', 'supervisor', 'manager', 'technician']`, `silentWhatsNew: true`, `silentBannerForNonTargets: true`)
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@232` (`v205`), Known Issues (#29) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `JavaScript.html`) 0 errors และ `Stylesheet.html` + `PmEmbeddedTemplates.html` diff = `0`
+  - Node VM Unit Tests (`ALL_V205_TESTS_PASSED`): ทดสอบ `isPmTechnicianWorkCompleted` 11 สถานะ, `getPmOverdueInfo` + `sortPmRequestsList` และ `buildPmBoardRenderModel` ครบทั้ง 3 โหมด (`merged`, `web`, `wo`) + `includeTowable` + `lookbackMode` + deduplication ผ่านครบ
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`232`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `232` ใน Apps Script UI)
 
 ### 2026-12-14 09:11 — ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุปอัปเดตตามเดือน/ปี + ปุ่มนำเข้า Form PM จาก PDF (`v204` — Silent Rollout) — Deploy จริง @231 (หลัก) / @230 (สำรอง) & ตรวจสด Drive `success: true`
 - **คำขอผู้ใช้:**

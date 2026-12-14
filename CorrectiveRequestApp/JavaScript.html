@@ -4871,6 +4871,15 @@ function isPmStatusFinished(r) {
  const st = (r.Status || 'รอดำเนินการ').toString().trim();
  return st === 'COMPLETE' || st === 'เสร็จสิ้น' || st === 'เสร็จสิ้น (Return to Service)' || r.WoSheetStatus === 'CLOSED';
 }
+function isPmTechnicianWorkCompleted(r) {
+ if (!r) return false;
+ if (isPmStatusFinished(r)) return true;
+ const st = (r.Status || 'รอดำเนินการ').toString().trim();
+ return st === 'รอ Supervisor ตรวจสอบ'
+  || st === 'รอ Manager อนุมัติ'
+  || st === 'รอผู้รับอุปกรณ์ลงนาม'
+  || st === 'ยกเลิก';
+}
 function parsePmPlanDateInfo(r) {
  if (!r) return null;
  const raw = (r.InformDate || r.TargetDate || '').toString().trim();
@@ -4901,7 +4910,7 @@ function getPmOverdueInfo(r, refNow) {
  const plan = parsePmPlanDateInfo(r);
  const planDateMs = plan ? plan.dateMs : 0;
  const emptyRes = { isOverdue: false, isDueSoon: false, level: 'none', daysOverdue: 0, daysLeft: null, planDateMs: planDateMs, planYear: plan ? plan.year : 0, planMonth: plan ? plan.month : 0, monthShortTh: '', label: '' };
- if (!plan || isPmStatusFinished(r)) return emptyRes;
+ if (!plan || isPmTechnicianWorkCompleted(r)) return emptyRes;
 
  const now = refNow ? new Date(refNow.getTime()) : new Date();
  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -12494,6 +12503,7 @@ const _pmBoardState = {
  month: 0,
  year: 0,
  lookbackMode: '3m',
+ overdueSource: 'merged', // 'merged' | 'web' | 'wo'
  sourceMode: 'live', // 'live' | 'excel'
  liveData: null,
  excelWorkbook: null,
@@ -12509,6 +12519,7 @@ function resetPmPlanBoardStateOnLogout() {
  _pmBoardState.month = 0;
  _pmBoardState.year = 0;
  _pmBoardState.lookbackMode = '3m';
+ _pmBoardState.overdueSource = 'merged';
  _pmBoardState.sourceMode = 'live';
  _pmBoardState.liveData = null;
  _pmBoardState.excelWorkbook = null;
@@ -12517,6 +12528,8 @@ function resetPmPlanBoardStateOnLogout() {
  _pmBoardState.excelItems = [];
  _pmBoardState.manualUsMap = {};
  _pmBoardState.isLoading = false;
+ const srcSel = document.getElementById('pmBoardOverdueSourceSelect');
+ if (srcSel) srcSel.value = 'merged';
  const fileInput = document.getElementById('pmBoardExcelFileInput');
  if (fileInput) fileInput.value = '';
  const sheetWrap = document.getElementById('pmBoardExcelSheetWrap');
@@ -12628,9 +12641,16 @@ function buildPmBoardRenderModel(state, opts) {
  const includeOverdue = options.includeOverdue !== false;
  const includeTowable = !!options.includeTowable;
  const hideCompleted = !!options.hideCompleted;
+ const overdueSourceRaw = options.overdueSource || (state && state.overdueSource) || 'merged';
+ const overdueSource = (overdueSourceRaw === 'web' || overdueSourceRaw === 'wo') ? overdueSourceRaw : 'merged';
+ const webRequests = Array.isArray(options.webRequests)
+  ? options.webRequests
+  : ((typeof allRequests !== 'undefined' && Array.isArray(allRequests)) ? allRequests : []);
  const manualUsMap = (state && state.manualUsMap) ? state.manualUsMap : {};
  const refDate = options.refDate || new Date();
  const live = (state && state.liveData) ? state.liveData : null;
+ const mNum = (state && state.month) || (live && live.month) || (refDate.getMonth() + 1);
+ const yNum = (state && state.year) || (live && live.year) || refDate.getFullYear();
 
  const resolveEffectiveUs = function(rowKey, autoUs) {
   if (Object.prototype.hasOwnProperty.call(manualUsMap, rowKey)) {
@@ -12643,56 +12663,156 @@ function buildPmBoardRenderModel(state, opts) {
  let totalOverdue = 0;
  let totalUsOverdue = 0;
 
- if (includeOverdue && live && Array.isArray(live.carryOverMonths)) {
-  const oldestFirstMonths = live.carryOverMonths.slice().reverse();
-  for (let m = 0; m < oldestFirstMonths.length; m++) {
-   const cm = oldestFirstMonths[m];
-   const monthRows = [];
-   const srcGroups = (cm.motorizedGroups || []).slice();
-   if (includeTowable && Array.isArray(cm.towableGroups)) {
-    for (let tg = 0; tg < cm.towableGroups.length; tg++) {
-     srcGroups.push(cm.towableGroups[tg]);
+ if (includeOverdue) {
+  const webPmByWo = {};
+  const webPmByMonthEq = {};
+  const webPmList = [];
+  for (let wi = 0; wi < webRequests.length; wi++) {
+   const wr = webRequests[wi];
+   if (!wr) continue;
+   const isPmReq = String(wr.RequestType || '').toUpperCase() === 'PM' || /^PM-/i.test(String(wr.RequestID || ''));
+   if (!isPmReq) continue;
+   webPmList.push(wr);
+
+   const wWo = String(wr.WorkOrderNo || '').trim();
+   const wEq = String(wr.EquipmentCode || '').trim().toUpperCase();
+   const plan = (typeof parsePmPlanDateInfo === 'function')
+    ? parsePmPlanDateInfo(wr)
+    : ((typeof extractDateMonthYear === 'function') ? extractDateMonthYear(wr.InformDate || wr.TargetDate) : null);
+   if (wWo) {
+    if (!webPmByWo[wWo] || !isPmTechnicianWorkCompleted(wr)) webPmByWo[wWo] = wr;
+   }
+   if (wEq && plan && plan.year && plan.month) {
+    const wMk = plan.year + '-' + String(plan.month).padStart(2, '0');
+    const mkEq = wMk + '|' + wEq;
+    if (!webPmByMonthEq[mkEq] || !isPmTechnicianWorkCompleted(wr)) webPmByMonthEq[mkEq] = wr;
+   }
+  }
+
+  const monthBuckets = {};
+  const seenWo = {};
+  const seenMonthEq = {};
+  const ensureBucket = function(mk, yr, mo, mEn) {
+   if (!monthBuckets[mk]) {
+    monthBuckets[mk] = {
+     monthKey: mk,
+     monthEn: mEn || PM_BOARD_MONTHS_EN[mo - 1] || '',
+     year: yr,
+     month: mo,
+     items: []
+    };
+   }
+   return monthBuckets[mk];
+  };
+
+  // 1) งานค้างจากชีต W/O (เฉพาะโหมด merged / wo)
+  if ((overdueSource === 'merged' || overdueSource === 'wo') && live && Array.isArray(live.carryOverMonths)) {
+   const oldestFirstMonths = live.carryOverMonths.slice().reverse();
+   for (let m = 0; m < oldestFirstMonths.length; m++) {
+    const cm = oldestFirstMonths[m];
+    const cmMonth = parseInt(cm.month, 10) || 1;
+    const cmYear = parseInt(cm.year, 10) || yNum;
+    const mk = cm.monthKey || (cmYear + '-' + String(cmMonth).padStart(2, '0'));
+    const srcGroups = (cm.motorizedGroups || []).slice();
+    if (includeTowable && Array.isArray(cm.towableGroups)) {
+     for (let tg = 0; tg < cm.towableGroups.length; tg++) {
+      srcGroups.push(cm.towableGroups[tg]);
+     }
+    }
+    const bucket = ensureBucket(mk, cmYear, cmMonth, cm.monthEn);
+    for (let g = 0; g < srcGroups.length; g++) {
+     const grp = srcGroups[g];
+     const openArr = Array.isArray(grp.openItems) ? grp.openItems : [];
+     for (let oi = 0; oi < openArr.length; oi++) {
+      const it = openArr[oi];
+      const eqCode = String(it.eqCode || '').trim().toUpperCase();
+      if (!eqCode) continue;
+      const woNo = String(it.woNo || '').trim();
+      const mkEq = mk + '|' + eqCode;
+      if (overdueSource === 'merged') {
+       const matchedWeb = (woNo && webPmByWo[woNo]) || webPmByMonthEq[mkEq] || null;
+       if (matchedWeb && isPmTechnicianWorkCompleted(matchedWeb)) {
+        // ช่างทำเสร็จแล้วในเว็บ (รอ Sup / รอ Manager / เสร็จสิ้น) — ไม่ต้องขึ้นกระดาษ Overdue
+        if (woNo) seenWo[woNo] = true;
+        seenMonthEq[mkEq] = true;
+        continue;
+       }
+      }
+      if (woNo) seenWo[woNo] = true;
+      seenMonthEq[mkEq] = true;
+      bucket.items.push({
+       eqCode: eqCode,
+       checkLevel: it.checkLevel,
+       woNo: woNo,
+       autoUs: String(it.woStatus || '').toUpperCase() === 'U/S'
+      });
+     }
     }
    }
-   const flatItems = [];
-   for (let g = 0; g < srcGroups.length; g++) {
-    const grp = srcGroups[g];
-    const openArr = Array.isArray(grp.openItems) ? grp.openItems : [];
-    for (let oi = 0; oi < openArr.length; oi++) {
-     flatItems.push(openArr[oi]);
-    }
+  }
+
+  // 2) งานค้างจากใบงาน PM ในเว็บที่ช่างยังไม่ได้ทำ (โหมด merged / web)
+  if (overdueSource === 'merged' || overdueSource === 'web') {
+   const maxLookback = (state && state.lookbackMode === 'all') ? 12 : 3;
+   for (let wi = 0; wi < webPmList.length; wi++) {
+    const wr = webPmList[wi];
+    if (isPmTechnicianWorkCompleted(wr)) continue;
+    const plan = (typeof parsePmPlanDateInfo === 'function')
+     ? parsePmPlanDateInfo(wr)
+     : ((typeof extractDateMonthYear === 'function') ? extractDateMonthYear(wr.InformDate || wr.TargetDate) : null);
+    if (!plan || !plan.year || !plan.month) continue;
+    const diffMonths = (yNum - plan.year) * 12 + (mNum - plan.month);
+    if (diffMonths < 1 || diffMonths > maxLookback) continue;
+    const eqCode = String(wr.EquipmentCode || '').trim().toUpperCase();
+    if (!eqCode) continue;
+    if (!includeTowable && isPmBoardTowableCode(eqCode)) continue;
+    const woNo = String(wr.WorkOrderNo || '').trim();
+    const mk = plan.year + '-' + String(plan.month).padStart(2, '0');
+    const mkEq = mk + '|' + eqCode;
+    if ((woNo && seenWo[woNo]) || seenMonthEq[mkEq]) continue;
+    if (woNo) seenWo[woNo] = true;
+    seenMonthEq[mkEq] = true;
+    const bucket = ensureBucket(mk, plan.year, plan.month, PM_BOARD_MONTHS_EN[plan.month - 1]);
+    bucket.items.push({
+     eqCode: eqCode,
+     checkLevel: wr.PmCheckLevel || wr.DamageAppearance || 'PM',
+     woNo: woNo,
+     autoUs: false
+    });
    }
-   flatItems.sort(function(a, b) {
+  }
+
+  const sortedMonthKeys = Object.keys(monthBuckets).sort();
+  for (let m = 0; m < sortedMonthKeys.length; m++) {
+   const bucket = monthBuckets[sortedMonthKeys[m]];
+   if (!bucket || bucket.items.length === 0) continue;
+   bucket.items.sort(function(a, b) {
     return String(a.eqCode || '').localeCompare(String(b.eqCode || ''), 'en', { numeric: true });
    });
-
-   for (let i = 0; i < flatItems.length; i++) {
-    const it = flatItems[i];
-    const eqCode = String(it.eqCode || '').trim().toUpperCase();
-    const woNo = String(it.woNo || '').trim();
-    const rowKey = 'OD|' + String(cm.monthKey || (cm.year + '-' + cm.month)) + '|' + eqCode + '|' + (woNo || ('R' + i));
-    const autoUs = String(it.woStatus || '').toUpperCase() === 'U/S';
-    const isUs = resolveEffectiveUs(rowKey, autoUs);
+   const monthRows = [];
+   for (let i = 0; i < bucket.items.length; i++) {
+    const it = bucket.items[i];
+    const rowKey = 'OD|' + bucket.monthKey + '|' + it.eqCode + '|' + (it.woNo || ('R' + i));
+    const isUs = resolveEffectiveUs(rowKey, !!it.autoUs);
     if (isUs) totalUsOverdue++;
     monthRows.push({
      rowKey: rowKey,
-     eqCode: eqCode,
+     eqCode: it.eqCode,
      planLabel: formatPmBoardPlanLabel(it.checkLevel),
-     woNo: woNo,
-     autoUs: autoUs,
+     woNo: it.woNo,
+     autoUs: !!it.autoUs,
      isUs: isUs,
      isCompleted: false
     });
    }
-
    if (monthRows.length > 0) {
     totalOverdue += monthRows.length;
     overdueSections.push({
-     monthKey: cm.monthKey || '',
-     monthEn: cm.monthEn || '',
-     year: cm.year,
-     month: cm.month,
-     label: formatPmBoardOverdueMonthLabel(cm.monthEn, cm.year, cm.month, refDate),
+     monthKey: bucket.monthKey,
+     monthEn: bucket.monthEn,
+     year: bucket.year,
+     month: bucket.month,
+     label: formatPmBoardOverdueMonthLabel(bucket.monthEn, bucket.year, bucket.month, refDate),
      rows: monthRows
     });
    }
@@ -12702,8 +12822,6 @@ function buildPmBoardRenderModel(state, opts) {
  const currentRows = [];
  let totalUsCurrent = 0;
  let hiddenCompletedCount = 0;
- const mNum = (state && state.month) || (live && live.month) || 1;
- const yNum = (state && state.year) || (live && live.year) || new Date().getFullYear();
  const mKey = (live && live.monthKey) || (yNum + '-' + String(mNum).padStart(2, '0'));
 
  if (state && state.sourceMode === 'excel') {
@@ -12873,6 +12991,8 @@ function initPmBoardSelectors() {
  if (mSel) mSel.value = String(_pmBoardState.month);
  if (ySel) ySel.value = String(_pmBoardState.year);
  if (lSel) lSel.value = _pmBoardState.lookbackMode || '3m';
+ const sSel = document.getElementById('pmBoardOverdueSourceSelect');
+ if (sSel) sSel.value = _pmBoardState.overdueSource || 'merged';
  _pmBoardState._selectorsInited = true;
 }
 
@@ -12899,6 +13019,13 @@ function onPmBoardPeriodOrLookbackChange() {
  if (ySel) _pmBoardState.year = parseInt(ySel.value, 10) || new Date().getFullYear();
  if (lSel) _pmBoardState.lookbackMode = (lSel.value === 'all') ? 'all' : '3m';
  loadPmPlanBoardData();
+}
+
+function onPmBoardOverdueSourceChange() {
+ const sel = document.getElementById('pmBoardOverdueSourceSelect');
+ const val = sel ? String(sel.value || 'merged') : 'merged';
+ _pmBoardState.overdueSource = (val === 'web' || val === 'wo') ? val : 'merged';
+ renderPmPlanBoardSheet();
 }
 
 function loadPmPlanBoardData() {
@@ -13083,15 +13210,19 @@ function renderPmPlanBoardSheet() {
  const includeOverdueEl = document.getElementById('pmBoardIncludeOverdue');
  const includeTowableEl = document.getElementById('pmBoardIncludeTowable');
  const hideCompletedEl = document.getElementById('pmBoardHideCompleted');
+ const overdueSourceEl = document.getElementById('pmBoardOverdueSourceSelect');
 
  const includeOverdue = includeOverdueEl ? !!includeOverdueEl.checked : true;
  const includeTowable = includeTowableEl ? !!includeTowableEl.checked : false;
  const hideCompleted = hideCompletedEl ? !!hideCompletedEl.checked : false;
+ const overdueSource = overdueSourceEl ? String(overdueSourceEl.value || 'merged') : (_pmBoardState.overdueSource || 'merged');
 
  const model = buildPmBoardRenderModel(_pmBoardState, {
   includeOverdue: includeOverdue,
   includeTowable: includeTowable,
-  hideCompleted: hideCompleted
+  hideCompleted: hideCompleted,
+  overdueSource: overdueSource,
+  webRequests: (typeof allRequests !== 'undefined' && Array.isArray(allRequests)) ? allRequests : []
  });
 
  const mNum = _pmBoardState.month || (new Date().getMonth() + 1);
@@ -13251,10 +13382,13 @@ function exportPmPlanBoardExcel() {
  const includeOverdueEl = document.getElementById('pmBoardIncludeOverdue');
  const includeTowableEl = document.getElementById('pmBoardIncludeTowable');
  const hideCompletedEl = document.getElementById('pmBoardHideCompleted');
+ const overdueSourceEl = document.getElementById('pmBoardOverdueSourceSelect');
  const model = buildPmBoardRenderModel(_pmBoardState, {
   includeOverdue: includeOverdueEl ? !!includeOverdueEl.checked : true,
   includeTowable: includeTowableEl ? !!includeTowableEl.checked : false,
-  hideCompleted: hideCompletedEl ? !!hideCompletedEl.checked : false
+  hideCompleted: hideCompletedEl ? !!hideCompletedEl.checked : false,
+  overdueSource: overdueSourceEl ? String(overdueSourceEl.value || 'merged') : (_pmBoardState.overdueSource || 'merged'),
+  webRequests: (typeof allRequests !== 'undefined' && Array.isArray(allRequests)) ? allRequests : []
  });
 
  if (model.totalOverdue === 0 && model.totalCurrent === 0) {
