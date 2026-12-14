@@ -6414,11 +6414,12 @@ function resolvePmModelKey(eqCode, eqName) {
 }
 function normalizePmCheckLevel(checkLvl) {
  let clean = (checkLvl || 'A').toString().trim().toUpperCase();
- clean = clean.replace(/^PM\s+/, '').replace(/^CHECK\s+/, '').trim();
+ clean = clean.replace(/\bPM\b/g, '').replace(/\bCHECK\b/g, '').replace(/\bPLAN\b/g, '').replace(/\bSCHEDULE\b/g, '').trim();
+ if (clean === 'C' || /\bC\b/.test(clean)) return 'C';
+ if (clean === 'B' || /\bB\b/.test(clean)) return 'B';
+ if (clean === 'A' || /\bA\b/.test(clean)) return 'A';
  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
  if (clean === 'MONTHLY' || clean === 'M' || months.indexOf(clean) !== -1) return 'A';
- if (clean === 'C' || clean.indexOf('CHECK C') !== -1) return 'C';
- if (clean === 'B' || clean.indexOf('CHECK B') !== -1) return 'B';
  return 'A';
 }
 function getPmDisplayCheckLabel(req) {

@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + Drive `success: true` / พร้อมรอเจ้าของกดอัปเป็น **@232 (`v205`)** ใน Apps Script UI) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — รอเจ้าของกดอัปเป็น **@232 (`v205`)** ใน Apps Script UI) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @231 (ใช้งานจริง `v204` + Drive `success: true` / พร้อมรอเจ้าของกดอัปเป็น **@233 (`v206`)** รวม `v205`+`v206` ใน Apps Script UI) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @230 (ใช้งานจริง `v204` — รอเจ้าของกดอัปเป็น **@233 (`v206`)** ใน Apps Script UI) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -177,11 +177,26 @@ git push -u origin main
 26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
 27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` (เจ้าของกดคืนสิทธิ์ Drive บน UI แล้ว, ยิงเช็ก `driveOk: true` + โหลดรูป #617 ผ่าน) และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **รอผู้ใช้กด `Ctrl+F5` ทดลองใช้งานจริงทั้งมือถือและคอม**
 28. **ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุป 4 ใบ + ปุ่มนำเข้า Form PM จากไฟล์ PDF (`v204` — Silent Rollout / `@231` หลัก & `@230` สำรอง)**: เจ้าของกด Deploy ใน Apps Script UI แล้ว (`...p1H5Uk` = `@231`, `AKfycbyrs6lr...` = `@230`) และยิงเช็กสดผ่านเบราว์เซอร์จริง (`webcmd`) บนลิงก์หลักแล้ว (`version=v204`, `#cmMonthFilter` & `#cmYearFilter` & `#pmFmPdfImportInput` ครบ, `authorizeDrivePhotosFolder()` คืน `success: true`, 0 console/page errors) — **รอผู้ใช้ลองกดกรองเดือน/ปีในหน้า CM และลองนำเข้าไฟล์ PDF `TB-VNS-VNS-B-TLM.pdf` ในหน้าจัดการแม่แบบ PM จริง**
-29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / เวอร์ชัน `@232`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V205_TESTS_PASSED`: สถานะช่างทำเสร็จ 11 เคส, `TLM-TR-049` ขึ้น / `TLM-BU-011` ไม่ขึ้นทั้งตารางเว็บและกระดาษ, รวม 2 แหล่งแบบไม่ซ้ำแถว + คง `autoUs` + `includeTowable` + `lookbackMode`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 232` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `232` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบเปิดใบพิมพ์ PM แปะบอร์ดจริง**
+29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / รวมอยู่ใน `@233`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V205_TESTS_PASSED`: สถานะช่างทำเสร็จ 11 เคส, `TLM-TR-049` ขึ้น / `TLM-BU-011` ไม่ขึ้นทั้งตารางเว็บและกระดาษ, รวม 2 แหล่งแบบไม่ซ้ำแถว + คง `autoUs` + `includeTowable` + `lookbackMode`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 232` (ต่อยอดเป็น `233`) แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `233` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบเปิดใบพิมพ์ PM แปะบอร์ดจริง**
+30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / เวอร์ชัน `@233`)**: ตรวจ Syntax (`vm.Script`), Node VM Unit Tests (`ALL_V206_TESTS_PASSED`: Client + Server ครบเคส `PM DEC PLAN B` → `TB-VNS-VNS-B-TLM`, `PM DEC PLAN C`, `PM DEC`, `PM FEB`, `PM B`, `CHECK B`), `Stylesheet.html` & `PmEmbeddedTemplates.html` diff `0`, `clasp push --force` และ `clasp version 233` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `233` ใน Apps Script UI แล้วลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-14 11:27 — แก้จับคู่แม่แบบ `PM DEC PLAN B` / `PLAN C` ให้ตรงกับ `TB-VNS-VNS-B-TLM` ทั้งหน้าเว็บและหลังบ้าน (`v206` — Silent Rollout) — Push Version @233 (รอเจ้าของกด Deploy UI)
+- **สาเหตุที่พบ:**
+  - ฝั่ง Client (`normalizePmCheckLevel`): ตรวจเฉพาะ `clean === 'B'` หรือ `clean.indexOf('CHECK B') !== -1` ทำให้ข้อความ `PM DEC PLAN B` เหลือเป็น `DEC PLAN B` แล้วตกไปเป็น `'A'` (`TB-VNS-VNS-A-TLM`)
+  - ฝั่ง Server (`createPmRequest`, `updatePmRequest`, `importPmMonthlyPlan`): ตรวจหา `explicitMonth` (`DEC`) ก่อนตรวจ `B`/`C` และสำหรับ `TLM-TB-` ถูกบังคับเขียนทับ `damageApp` เป็น `PM DEC`
+- **รายละเอียดการแก้ไข:**
+  1. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** ปรับ `normalizePmCheckLevel()` ให้ตัดคำว่า `PM`, `CHECK`, `PLAN`, `SCHEDULE` ออกและตรวจ `\bC\b` / `\bB\b` / `\bA\b` ก่อนตรวจชื่อเดือน (`JAN`–`DEC`) หรือ `MONTHLY`
+  2. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** เพิ่ม helper กลาง `parsePmCheckLevelAndDamage_()` และแทนที่โค้ดซ้ำใน `createPmRequest()`, `updatePmRequest()`, `importPmMonthlyPlan()` เพื่อให้ `PM DEC PLAN B` ได้ `checkLevel = 'B'` และ `damageApp = 'PM DEC PLAN B'` โดยคง `PM FEB` / `PM DEC` เป็น `MONTHLY` เหมือนเดิม + อัปเดต `APP_VERSION_INFO` เป็น `v206` (Silent Rollout)
+  3. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** อัปเดต `#whatsNewVersionPill` fallback เป็น `v206`
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@233` (`v206`), Known Issues (#29, #30) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `PmTaskCardTemplates.gs`, `JavaScript.html`) 0 errors และ `Stylesheet.html` + `PmEmbeddedTemplates.html` diff = `0`
+  - Node VM Unit Tests (`ALL_V206_TESTS_PASSED`): ทดสอบ Client + Server ครบทั้ง `PM DEC PLAN B` (`TB-VNS-VNS-B-TLM` / `CHECK B` / `B` / `PM DEC PLAN B`), `PM DEC PLAN C`, `PM DEC`, `PM FEB`, `PM B`, `CHECK B` ผ่านครบ
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`233`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `233` ใน Apps Script UI)
 
 ### 2026-12-14 10:57 — ซิงค์ Overdue กระดาษแปะบอร์ด PM (A4) กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout) — Push Version @232 (รอเจ้าของกด Deploy UI)
 - **สาเหตุที่พบจากข้อมูลจริง:**

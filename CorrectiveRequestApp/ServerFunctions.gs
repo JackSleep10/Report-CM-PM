@@ -15,23 +15,23 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v205',
+  version: 'v206',
   ackVersion: 'v202',
   releaseDate: '14/12/2026',
   targetRoles: ['admin', 'supervisor', 'manager', 'technician'],
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v205 (ซิงค์ Overdue กระดาษแปะบอร์ด + ซ่อนป้ายแดงเมื่องานช่างเสร็จ)',
-  summary: 'ปรับปรุงการคำนวณ PM Overdue ทั้งหน้าตารางและใบพิมพ์แผน PM แปะบอร์ด (A4) ให้ซ่อนงานที่ช่างทำเสร็จแล้ว (รอ Supervisor / รอ Manager / เสร็จสิ้น) และดึงงานค้างที่ช่างยังไม่ได้ทำจากใบงานในเว็บขึ้นกระดาษแปะบอร์ดให้ครบถ้วน',
+  title: 'อัปเดตระบบเป็น v206 (แก้จับคู่แม่แบบ PM PLAN B/C ของ TB)',
+  summary: 'แก้ไขการอ่านระดับ Check Level ที่มีชื่อเดือนและคำว่า PLAN (เช่น PM DEC PLAN B) ให้จับคู่แม่แบบ B/C (เช่น TB-VNS-VNS-B-TLM) ได้ถูกต้องทั้งตอนตรวจสอบก่อนนำเข้าและตอนบันทึกเข้าระบบ',
   highlights: [
-    'หน้าพิมพ์แผน PM แปะบอร์ด (A4): เพิ่มตัวเลือกแหล่ง Overdue (ค่าเริ่มต้น: รวมชีต W/O + ใบงานในเว็บ) เพื่อดึงรถที่ช่างยังไม่ได้ทำขึ้นกระดาษครบไม่ตกหล่น',
-    'ใบงาน PM ที่ช่างทำเสร็จแล้ว (รอ Supervisor ตรวจสอบ / รอ Manager อนุมัติ / เสร็จสิ้น) จะไม่แสดงป้าย OVERDUE ทั้งหน้าตารางเว็บและกระดาษแปะบอร์ด'
+    'รองรับข้อความแบบ PM DEC PLAN B / PLAN B / PLAN C ให้จับคู่แม่แบบ B และ C (เช่น TB-VNS-VNS-B-TLM) ถูกต้องทั้งหน้า Batch Import และหลังบ้าน',
+    'แยกคำสั่งเดือน (DEC/FEB) ออกจากตัวอักษร B/C อย่างแม่นยำ ไม่ให้ข้อความ PM FEB หรือ PM DEC ถูกตีความผิด'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v205',
-  publicSummary: 'ปรับปรุงความแม่นยำและประสิทธิภาพการทำงานของระบบให้ดียิ่งขึ้น',
+  publicTitle: 'อัปเดตระบบเป็น v206',
+  publicSummary: 'ปรับปรุงความถูกต้องในการจับคู่แม่แบบใบงานและประสิทธิภาพของระบบ',
   publicHighlights: [
-    'ปรับปรุงประสิทธิภาพและความแม่นยำของการแสดงผลข้อมูลในระบบ'
+    'ปรับปรุงความแม่นยำในการจัดการข้อมูลใบงานและแม่แบบในระบบ'
   ]
 };
 
@@ -5941,6 +5941,60 @@ function generateNextPmRequestId(sheet, targetDate) {
 }
 
 /**
+ * parsePmCheckLevelAndDamage_ - แยกแยะระดับ Check Level (A, B, C, MONTHLY) และข้อความ DamageAppearance
+ * ตรวจ C/B/A (หลังตัด PM/CHECK/PLAN/SCHEDULE) ก่อนชื่อเดือน เพื่อให้ "PM DEC PLAN B" จับคู่ B-TLM ได้ถูกต้อง
+ */
+function parsePmCheckLevelAndDamage_(rawCheckLevel, eqCode, monthStr, explicitMonth) {
+  const rawLvl = (rawCheckLevel || 'A').toString().trim().toUpperCase();
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  let detectedMonth = (explicitMonth || '').toString().trim().toUpperCase();
+  if (!detectedMonth) {
+    for (let mIdx = 0; mIdx < months.length; mIdx++) {
+      const mName = months[mIdx];
+      if (rawLvl === 'PM ' + mName || rawLvl === mName || new RegExp('\\b' + mName + '\\b').test(rawLvl)) {
+        detectedMonth = mName;
+        break;
+      }
+    }
+  }
+
+  const strippedLvl = rawLvl
+    .replace(/\bPM\b/g, '')
+    .replace(/\bCHECK\b/g, '')
+    .replace(/\bPLAN\b/g, '')
+    .replace(/\bSCHEDULE\b/g, '')
+    .trim();
+
+  let checkLevel = 'A';
+  if (strippedLvl === 'C' || /\bC\b/.test(strippedLvl)) {
+    checkLevel = 'C';
+  } else if (strippedLvl === 'B' || /\bB\b/.test(strippedLvl)) {
+    checkLevel = 'B';
+  } else if (strippedLvl === 'A' || /\bA\b/.test(strippedLvl)) {
+    checkLevel = 'A';
+  } else if (detectedMonth || rawLvl.indexOf('MONTHLY') !== -1 || strippedLvl === 'M') {
+    checkLevel = 'MONTHLY';
+  }
+
+  const isTb = (eqCode || '').toString().toUpperCase().indexOf('TLM-TB-') !== -1;
+  let damageApp = 'PM ' + checkLevel;
+  if (checkLevel === 'B' || checkLevel === 'C') {
+    damageApp = detectedMonth ? ('PM ' + detectedMonth + ' PLAN ' + checkLevel) : ('PM ' + checkLevel);
+  } else if (isTb || checkLevel === 'MONTHLY') {
+    damageApp = 'PM ' + (detectedMonth || monthStr || '');
+    if (isTb && checkLevel === 'A') {
+      checkLevel = 'MONTHLY';
+    }
+  }
+
+  return {
+    checkLevel: checkLevel,
+    damageApp: damageApp,
+    explicitMonth: detectedMonth
+  };
+}
+
+/**
  * createPmRequest - Admin สร้างใบงานแผน PM
  */
 function createPmRequest(pmData, adminEmpId) {
@@ -5983,36 +6037,9 @@ function createPmRequest(pmData, adminEmpId) {
     const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
     const monthStr = months[dObj.getMonth()];
 
-    // ตรวจหาชื่อเดือนที่ระบุมาโดยตรง เช่น "PM NOV"
-    let explicitMonth = '';
-    for (let mIdx = 0; mIdx < months.length; mIdx++) {
-      const mName = months[mIdx];
-      if (rawLvl === 'PM ' + mName || rawLvl === mName || new RegExp('\\b' + mName + '\\b').test(rawLvl)) {
-        explicitMonth = mName;
-        break;
-      }
-    }
-
-    // แยกแยะระดับ Check Level (A, B, C หรือ MONTHLY) โดยตัดคำว่า PM และ CHECK ออกก่อนเพื่อไม่ให้ตัว C ในคำว่า CHECK ถูกตีความเป็น Check C
-    const strippedLvl = rawLvl.replace(/\bPM\b/g, '').replace(/\bCHECK\b/g, '').replace(/\bSCHEDULE\b/g, '').trim();
-    let checkLevel = 'A';
-    if (explicitMonth || rawLvl.indexOf('MONTHLY') !== -1 || strippedLvl === 'M') {
-      checkLevel = 'MONTHLY';
-    } else if (strippedLvl === 'C' || /\bC\b/.test(strippedLvl)) {
-      checkLevel = 'C';
-    } else if (strippedLvl === 'B' || /\bB\b/.test(strippedLvl)) {
-      checkLevel = 'B';
-    } else {
-      checkLevel = 'A';
-    }
-
-    let damageApp = 'PM ' + checkLevel;
-    if (eqCode.indexOf('TLM-TB-') !== -1 || checkLevel === 'MONTHLY') {
-      damageApp = 'PM ' + (explicitMonth || monthStr);
-      if (eqCode.indexOf('TLM-TB-') !== -1 && checkLevel === 'A') {
-        checkLevel = 'MONTHLY';
-      }
-    }
+    const parsedLvl = parsePmCheckLevelAndDamage_(rawLvl, eqCode, monthStr);
+    const checkLevel = parsedLvl.checkLevel;
+    const damageApp = parsedLvl.damageApp;
 
     // ค้นหาคีย์แม่แบบ Task Card
     let tplObj = null;
@@ -6243,25 +6270,9 @@ function updatePmWorkOrder(uuid, workOrderNo, targetDate, checkLevel, adminEmpId
     let damageApp = (allData[rowIndex - 1][8] || 'PM A').toString().trim();
     let normLvl = (allData[rowIndex - 1][headers.indexOf('PmCheckLevel')] || 'A').toString().trim();
     if (checkLevel) {
-      const rawLvl = checkLevel.toString().trim().toUpperCase();
-      const strippedLvl = rawLvl.replace(/\bPM\b/g, '').replace(/\bCHECK\b/g, '').replace(/\bSCHEDULE\b/g, '').trim();
-      if (rawLvl.indexOf('MONTHLY') !== -1 || strippedLvl === 'M' || months.some(function(m) { return rawLvl === 'PM ' + m || rawLvl === m || strippedLvl === m; })) {
-        normLvl = 'MONTHLY';
-      } else if (strippedLvl === 'C' || /\bC\b/.test(strippedLvl)) {
-        normLvl = 'C';
-      } else if (strippedLvl === 'B' || /\bB\b/.test(strippedLvl)) {
-        normLvl = 'B';
-      } else {
-        normLvl = 'A';
-      }
-
-      damageApp = 'PM ' + normLvl;
-      if (eqCode.indexOf('TLM-TB-') !== -1 || normLvl === 'MONTHLY') {
-        damageApp = 'PM ' + monthStr;
-        if (eqCode.indexOf('TLM-TB-') !== -1 && normLvl === 'A') {
-          normLvl = 'MONTHLY';
-        }
-      }
+      const parsedLvl = parsePmCheckLevelAndDamage_(checkLevel, eqCode, monthStr);
+      normLvl = parsedLvl.checkLevel;
+      damageApp = parsedLvl.damageApp;
       sheet.getRange(rowIndex, 9).setValue(damageApp); // Col I - DamageAppearance
       const checkLevelCol = headers.indexOf('PmCheckLevel') + 1;
       if (checkLevelCol > 0) sheet.getRange(rowIndex, checkLevelCol).setValue(normLvl);
@@ -6455,35 +6466,9 @@ function importPmMonthlyPlan(planList, adminEmpId) {
       const monthStr = months[dObj.getMonth()];
       const yearStr = dObj.getFullYear();
 
-      // ตรวจหาชื่อเดือนที่ระบุมาโดยตรง เช่น "PM NOV"
-      let explicitMonth = '';
-      for (let mIdx = 0; mIdx < months.length; mIdx++) {
-        const mName = months[mIdx];
-        if (rawLvl === 'PM ' + mName || rawLvl === mName || new RegExp('\\b' + mName + '\\b').test(rawLvl)) {
-          explicitMonth = mName;
-          break;
-        }
-      }
-
-      const strippedLvl = rawLvl.replace(/\bPM\b/g, '').replace(/\bCHECK\b/g, '').replace(/\bSCHEDULE\b/g, '').trim();
-      let checkLevel = 'A';
-      if (explicitMonth || rawLvl.indexOf('MONTHLY') !== -1 || strippedLvl === 'M') {
-        checkLevel = 'MONTHLY';
-      } else if (strippedLvl === 'C' || /\bC\b/.test(strippedLvl)) {
-        checkLevel = 'C';
-      } else if (strippedLvl === 'B' || /\bB\b/.test(strippedLvl)) {
-        checkLevel = 'B';
-      } else {
-        checkLevel = 'A';
-      }
-
-      let damageApp = 'PM ' + checkLevel;
-      if (eqCode.indexOf('TLM-TB-') !== -1 || checkLevel === 'MONTHLY') {
-        damageApp = 'PM ' + (explicitMonth || monthStr);
-        if (eqCode.indexOf('TLM-TB-') !== -1 && checkLevel === 'A') {
-          checkLevel = 'MONTHLY';
-        }
-      }
+      const parsedLvl = parsePmCheckLevelAndDamage_(rawLvl, eqCode, monthStr);
+      const checkLevel = parsedLvl.checkLevel;
+      const damageApp = parsedLvl.damageApp;
 
       let tplKeyStr = item.templateKey || '';
       if (!tplKeyStr) {
