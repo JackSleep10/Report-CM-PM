@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @226 (หลัก - Official ตัวเดียวตามที่ผู้ใช้กำหนด / UI Badge: `v203` — รอเจ้าของกด Deploy UI เชื่อมสิทธิ์ Drive) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @226 (ซิงค์โค้ดล่าสุดเท่ากับหลัก / UI Badge: `v203` — รอเจ้าของกด Deploy UI เชื่อมสิทธิ์ Drive) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @226 (ใช้งานจริง `v203` + Drive `ok: true` / พร้อมรออัปเป็น **@229 (`v204`)** ใน Apps Script UI) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @226 (รอเจ้าของกดอัปเป็น **@229 (`v204`)** ใน Apps Script UI เพื่อคงสิทธิ์ Drive) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -172,14 +172,32 @@ git push -u origin main
 21. **จำกัดสิทธิ์อนุมัติขั้น Manager เฉพาะบัญชี Manager (ตัวเลือก A) (`v196` Silent Rollout)**: ตรวจ Syntax (`vm.Script`), Unit Tests (CM & PM Server + Client RBAC) และ Deploy `@215` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ลองเข้าบัญชี Admin เทียบกับบัญชี Manager (`TL130056`) บนใบงานสถานะ `รอ Manager อนุมัติ`**
 22. **จัดรูปแบบวันที่แจ้ง/วันครบกำหนด/วันที่รับแจ้งเป็น `ว/ด/ป` (`DD/MM/YYYY`) เหมือนกันทั้งหมด (`v197` Silent Rollout)**: ตรวจ Syntax, VM Unit Tests และ Deploy `@216` ทับทั้ง 2 ตัวแล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจคอลัมน์ "วันที่แจ้ง" ในตาราง CM ว่าเป็น `DD/MM/YYYY` ครบทุกแถว**
 23. **ระบบแจ้งเตือนงาน PM เกินกำหนด (Overdue & Due-Soon + ดันงานค้างขึ้นบนสุด) (`v198`)**: ตรวจ Syntax, CSS Brace (`927/927`), Unit Tests, Deploy `@217` ทั้ง 2 ตัว และตรวจหน้าเว็บจริง (`webcmd`) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ตรวจหน้าแผน PM และการแจ้งเตือน What's New แยกตาม Role (`Technician/Sup/Mgr/Admin` vs `User` ทั่วไป)**
-24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`–`v203`)**: ทดสอบยิงเช็กสดบน `@224` ผ่าน Chrome ขึ้น `ok: true` แล้ว แต่พอดึง `clasp deploy -i` ทับเป็น `@226` พบว่าสิทธิ์ `DriveApp` หลุดกลับไปติด Error อีก — **รอเจ้าของบัญชีกด Deploy `@226` ใน Apps Script UI เพื่อคืนสิทธิ์ Drive บนเว็บจริง (จากนั้นห้ามใช้ `clasp deploy -i` ทับอีก)**
+24. **บังคับแนบรูปก่อนซ่อม CM + บังคับ HR/KM (N/A อัตโนมัติสำหรับพ่วง) + บังคับอ่านประกาศ User (`v200`–`v203`)**: หลังเจ้าของกด Deploy UI บน `@226` ยิงเช็กสด `authorizeDrivePhotosFolder()` (`driveOk: true`) และโหลดรูปจริงใบ #617 (`hasDataUrl: true`) สำเร็จแล้วบนลิงก์หลัก — **รอผลใช้งานจริงต่อเนื่องจากหน้างาน (และห้ามใช้ `clasp deploy -i` ทับอีก)**
 25. **แก้หน้าต่างรับทราบเด้งซ้ำ (บันทึกลง Server) + เร่งโหลดหน้าแรกไม่ให้วงกลมหมุนบังประกาศ (`v201`)**: ตรวจ Syntax (`vm.Script`), Server & Client VM Tests, Deploy `@220` ทั้ง 2 ตัว, ยิง `?action=debug_version` และตรวจหน้าเว็บจริงผ่าน Chrome (`verify-v201-f2`, `0` console error, cold load ~11.8s / cached ~3.8s สำหรับ `997` แถว, ไม่มี spinner บัง modal) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดสอบล็อกอินบัญชี User จริง, กดรับทราบครั้งเดียว, รีเฟรช/สลับเครื่อง และเปิดทดสอบจากมือถือ**
 26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
-27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **ค้างขั้นตอนให้เจ้าของบัญชีกด Deploy `@226` ใน Apps Script Editor UI เพื่อคืนสิทธิ์ Drive (`authorizeDrivePhotosFolder`) หลัง `clasp deploy -i` รีเซ็ตสิทธิ์**
+27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` (เจ้าของกดคืนสิทธิ์ Drive บน UI แล้ว, ยิงเช็ก `driveOk: true` + โหลดรูป #617 ผ่าน) และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **รอผู้ใช้กด `Ctrl+F5` ทดลองใช้งานจริงทั้งมือถือและคอม**
+28. **ตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM + การ์ดสรุป 4 ใบอัปเดตตามเดือน/ปี (`v204` — Silent Rollout / เวอร์ชัน `@229`)**: ตรวจ Syntax, CSS Brace Balance (`1024/1024`), Node VM Unit Tests (`ALL_V204_TESTS_PASSED`), `PmEmbeddedTemplates.html` & `@media print` diff `0`, `clasp push --force` และ `clasp version 229` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `229` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบบนเว็บจริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-14 08:31 — เพิ่มตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM + การ์ดสรุปอัปเดตตามเดือน/ปี (`v204` — Silent Rollout) — Push Version @229 (รอเจ้าของกด Deploy UI)
+- **คำขอผู้ใช้:**
+  - เพิ่มตัวกรองเดือน (`ทุกเดือน` – ธ.ค.) และปี (ค่าเริ่มต้นปีปัจจุบัน `2026`) ในหน้าใบแจ้งซ่อม CM ให้เหมือนหน้า PM และให้การ์ดสรุปตัวเลข 4 ใบด้านบน (`ทั้งหมด / กำลังซ่อม / รอตรวจสอบ / เสร็จสิ้น`) อัปเดตตามเดือนและปีที่เลือกด้วย (พร้อมกฎใหม่: รันแค่ `clasp push` + `clasp version` ให้ผู้ใช้กด Deploy เอง)
+- **รายละเอียดการแก้ไข:**
+  1. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่ม `#cmMonthFilter` และ `#cmYearFilter` (`onchange="filterTable()"`, ค่าเริ่มต้นปีปัจจุบัน) ใน `#viewRequests .toolbar-right` เรียงลำดับ `เดือน → ปี → สถานะ → ค้นหา` เหมือนหน้า PM และอัปเดตป้าย `#whatsNewVersionPill` fallback เป็น `v204`
+  2. **[`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):** เพิ่มจัดวางมือถือ (`<= 768px`) ให้ `#viewRequests #cmMonthFilter` (56%) วางข้าง `#cmYearFilter` (36%) เหมือนหน้า PM โดยไม่แตะ `@media print`
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
+     - เพิ่ม `extractDateMonthYear()`, `matchesCmMonthYearFilter()`, `computeCmStatusCounts()` (ใช้ร่วมกันระหว่าง `recomputeAndUpdateCounts()` และ `filterTable()`)
+     - อัปเดต `filterTable()` ให้กรองตามเดือน/ปี + รีเซ็ตหน้าเมื่อเปลี่ยนตัวกรอง + อัปเดตการ์ดสรุป 4 ใบตามเดือน/ปีที่เลือก + แสดงปุ่มล้างตัวกรอง
+     - อัปเดต `clearCmFilters()`, `updateAdminPendingScanCounts()` (ฝั่ง CM กรองตาม `#cmMonthFilter`/`#cmYearFilter`) และเพิ่ม `cmYearFilter` ใน `populateDynamicYearSelects()`
+  4. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v204` (คง `ackVersion: 'v202'`, `silentWhatsNew: true`, `silentBannerForNonTargets: true`)
+  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@229` (`v204`), Known Issues (#24, #27, #28) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `index.html`, `JavaScript.html`) 0 errors, CSS Brace Balanced (`1024/1024`), Zero native `confirm`/`alert`, `PmEmbeddedTemplates.html` & `@media print` diff `0`
+  - Node VM Unit Tests (`ALL_V204_TESTS_PASSED`): `extractDateMonthYear`, กรองเดือน/ปี, การ์ดสรุป 4 ใบอัปเดตตามเดือน/ปีและไม่เพี้ยนเมื่อคลิกการ์ดสถานะ, `clearCmFilters()`, `#cmPendingScanCount`, `populateDynamicYearSelects()` ผ่านครบ
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`229`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `229` ใน Apps Script UI)
 
 ### 2026-12-11 20:11 — เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout) — Deploy @226 (พบ `clasp deploy -i` ทำสิทธิ์ Drive หลุด รอกด UI คืนสิทธิ์)
 - **คำขอผู้ใช้:**

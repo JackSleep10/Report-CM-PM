@@ -190,11 +190,38 @@
       </button>
      </div>
      <div class="toolbar-right">
-      <div class="search-box">
-       <label for="searchInput" class="sr-only">ค้นหาใบแจ้งซ่อม CM</label>
-       <i class="fas fa-search"></i>
-       <input type="text" id="searchInput" placeholder="ค้นหาเลขที่, W/O, รหัส TLM, อาการ..." oninput="onCmSearchInput()">
-      </div>
+      <label for="cmMonthFilter" class="sr-only">กรองตามเดือนใบแจ้งซ่อม CM</label>
+      <select id="cmMonthFilter" class="filter-select" onchange="filterTable()">
+       <option value="">ทุกเดือน (All Months)</option>
+       <option value="1">มกราคม (JAN)</option>
+       <option value="2">กุมภาพันธ์ (FEB)</option>
+       <option value="3">มีนาคม (MAR)</option>
+       <option value="4">เมษายน (APR)</option>
+       <option value="5">พฤษภาคม (MAY)</option>
+       <option value="6">มิถุนายน (JUN)</option>
+       <option value="7">กรกฎาคม (JUL)</option>
+       <option value="8">สิงหาคม (AUG)</option>
+       <option value="9">กันยายน (SEP)</option>
+       <option value="10">ตุลาคม (OCT)</option>
+       <option value="11">พฤศจิกายน (NOV)</option>
+       <option value="12">ธันวาคม (DEC)</option>
+      </select>
+      <label for="cmYearFilter" class="sr-only">กรองตามปีใบแจ้งซ่อม CM</label>
+      <select id="cmYearFilter" class="filter-select" onchange="filterTable()">
+       <option value="">ทุกปี (All Years)</option>
+       <option value="2025">2025</option>
+       <option value="2026" selected>2026</option>
+       <option value="2027">2027</option>
+       <option value="2028">2028</option>
+       <option value="2029">2029</option>
+       <option value="2030">2030</option>
+       <option value="2031">2031</option>
+       <option value="2032">2032</option>
+       <option value="2033">2033</option>
+       <option value="2034">2034</option>
+       <option value="2035">2035</option>
+       <option value="2036">2036</option>
+      </select>
       <label for="statusFilter" class="sr-only">กรองตามสถานะใบแจ้งซ่อม CM</label>
       <select id="statusFilter" class="filter-select" onchange="filterTable()">
        <option value="">ทุกสถานะ</option>
@@ -207,6 +234,11 @@
        <option value="PENDING_SCAN" id="optCmPendingScan" style="display:none;">รอสแกน Drive (NO)</option>
        <option value="SCANNED_YES" id="optCmScannedYes" style="display:none;">สแกน Drive แล้ว (YES)</option>
       </select>
+      <div class="search-box">
+       <label for="searchInput" class="sr-only">ค้นหาใบแจ้งซ่อม CM</label>
+       <i class="fas fa-search"></i>
+       <input type="text" id="searchInput" placeholder="ค้นหาเลขที่, W/O, รหัส TLM, อาการ..." oninput="onCmSearchInput()">
+      </div>
      </div>
     </div>
     <div id="cmTableMetaBar" class="table-meta-bar">
@@ -2692,7 +2724,7 @@
      <div>
       <div class="u-flex-wrap u-gap-8">
        <h3 id="whatsNewTitle" class="m-hdr-title">มีอะไรใหม่ในระบบ</h3>
-       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v203</span>
+       <span id="whatsNewVersionPill" class="m-badge-pill" style="background:var(--accent-bg); color:var(--accent-ink);">v204</span>
       </div>
       <div id="whatsNewDate" class="u-text-sm u-text-muted"></div>
      </div>

@@ -999,8 +999,60 @@ function isPmRequest(r) {
      (typeof r.RequestID === 'string' && r.RequestID.indexOf('PM-') === 0) ||
      (typeof r.DamageAppearance === 'string' && /^PM\s+/i.test(r.DamageAppearance.trim()));
 }
-function recomputeAndUpdateCounts() {
+function extractDateMonthYear(dateStr) {
+ if (!dateStr) return null;
+ const s = dateStr.toString().trim();
+ if (!s) return null;
+ const datePart = s.split(/\s+/)[0];
+ const parts = datePart.split(/[\/\-]/);
+ if (parts.length < 3) return null;
+ let m = -1;
+ let y = -1;
+ if (parts[0].length === 4) {
+  y = parseInt(parts[0], 10);
+  m = parseInt(parts[1], 10);
+ } else {
+  m = parseInt(parts[1], 10);
+  y = parseInt(parts[2], 10);
+ }
+ if (isNaN(m) || isNaN(y) || m < 1 || m > 12 || y < 2000) return null;
+ return { month: m, year: y };
+}
+function matchesCmMonthYearFilter(r, monthVal, yearVal) {
+ const targetMonth = monthVal ? parseInt(monthVal, 10) : -1;
+ const targetYear = yearVal ? parseInt(yearVal, 10) : -1;
+ if ((isNaN(targetMonth) || targetMonth === -1) && (isNaN(targetYear) || targetYear === -1)) return true;
+ const d = r ? (r.InformDate || r.ReceivedDate || '') : '';
+ const parsed = extractDateMonthYear(d);
+ if (!parsed) return false;
+ if (!isNaN(targetMonth) && targetMonth !== -1 && parsed.month !== targetMonth) return false;
+ if (!isNaN(targetYear) && targetYear !== -1 && parsed.year !== targetYear) return false;
+ return true;
+}
+function computeCmStatusCounts(cmRows) {
  var cmTotal = 0, cmPending = 0, cmInProgress = 0, cmWaitingReview = 0, cmCompleted = 0;
+ (cmRows || []).forEach(function(r) {
+  cmTotal++;
+  var cmStatus = (r.Status || 'กำลังซ่อม').toString().trim();
+  if (cmStatus === 'รอดำเนินการ') cmStatus = 'กำลังซ่อม';
+  if (cmStatus === 'กำลังซ่อม') {
+   cmInProgress++;
+  } else if (cmStatus === 'รอตรวจสอบ' || cmStatus === 'รอ Supervisor ตรวจสอบ' || cmStatus === 'รอ Manager อนุมัติ' || cmStatus === 'รอผู้รับอุปกรณ์ลงนาม') {
+   cmWaitingReview++;
+  } else if (cmStatus === 'เสร็จสิ้น' || cmStatus === 'เสร็จสิ้น (Return to Service)') {
+   cmCompleted++;
+  } else {
+   cmInProgress++;
+  }
+ });
+ return { total: cmTotal, pending: cmPending, inProgress: cmInProgress, waitingReview: cmWaitingReview, completed: cmCompleted };
+}
+function recomputeAndUpdateCounts() {
+ var cmMonthEl = document.getElementById('cmMonthFilter');
+ var cmMonthVal = cmMonthEl ? cmMonthEl.value : '';
+ var cmYearEl = document.getElementById('cmYearFilter');
+ var cmYearVal = cmYearEl ? cmYearEl.value : '';
+ var cmScopedRows = [];
  var pmTotal = 0, pmPending = 0, pmProgress = 0, pmWaitingReview = 0, pmCompleted = 0;
  (allRequests || []).forEach(function(r) {
   var isPm = isPmRequest(r);
@@ -1016,22 +1068,11 @@ function recomputeAndUpdateCounts() {
    } else {
     pmPending++;
    }
-  } else {
-   cmTotal++;
-   var cmStatus = (r.Status || 'กำลังซ่อม').toString().trim();
-   if (cmStatus === 'รอดำเนินการ') cmStatus = 'กำลังซ่อม';
-   if (cmStatus === 'กำลังซ่อม') {
-    cmInProgress++;
-   } else if (cmStatus === 'รอตรวจสอบ' || cmStatus === 'รอ Supervisor ตรวจสอบ' || cmStatus === 'รอ Manager อนุมัติ' || cmStatus === 'รอผู้รับอุปกรณ์ลงนาม') {
-    cmWaitingReview++;
-   } else if (cmStatus === 'เสร็จสิ้น' || cmStatus === 'เสร็จสิ้น (Return to Service)') {
-    cmCompleted++;
-   } else {
-    cmInProgress++;
-   }
+  } else if (matchesCmMonthYearFilter(r, cmMonthVal, cmYearVal)) {
+   cmScopedRows.push(r);
   }
  });
- updateCountsDisplay({ total: cmTotal, pending: cmPending, inProgress: cmInProgress, waitingReview: cmWaitingReview, completed: cmCompleted });
+ updateCountsDisplay(computeCmStatusCounts(cmScopedRows));
  updatePmCountsDisplay({ total: pmTotal, pending: pmPending, inProgress: pmProgress, waitingReview: pmWaitingReview, completed: pmCompleted });
  if (typeof updateAdminPendingScanCounts === 'function') {
   updateAdminPendingScanCounts();
@@ -1061,6 +1102,10 @@ function updateAdminPendingScanCounts() {
  var monthFilter = monthEl && monthEl.value ? parseInt(monthEl.value, 10) : -1;
  var yearEl = document.getElementById('pmYearFilter');
  var yearFilter = yearEl && yearEl.value ? parseInt(yearEl.value, 10) : -1;
+ var cmMonthEl = document.getElementById('cmMonthFilter');
+ var cmMonthVal = cmMonthEl ? cmMonthEl.value : '';
+ var cmYearEl = document.getElementById('cmYearFilter');
+ var cmYearVal = cmYearEl ? cmYearEl.value : '';
  (allRequests || []).forEach(function(r) {
   if (!isRequestClosedForScan(r)) return;
   if (getRequestScanDocStatus(r) === 'YES') return;
@@ -1068,17 +1113,16 @@ function updateAdminPendingScanCounts() {
    if (monthFilter !== -1 || yearFilter !== -1) {
     var d = r.InformDate || r.TargetDate || '';
     if (d) {
-     var parts = d.toString().split(/[\/\-]/);
-     if (parts.length >= 3) {
-      var m = parts[0].length === 4 ? parseInt(parts[1], 10) : parseInt(parts[1], 10);
-      var y = parts[0].length === 4 ? parseInt(parts[0], 10) : parseInt(parts[2], 10);
-      if (monthFilter !== -1 && m !== monthFilter) return;
-      if (yearFilter !== -1 && y !== yearFilter) return;
+     var parsedPm = extractDateMonthYear(d);
+     if (parsedPm) {
+      if (monthFilter !== -1 && parsedPm.month !== monthFilter) return;
+      if (yearFilter !== -1 && parsedPm.year !== yearFilter) return;
      }
     }
    }
    pmPendingScan++;
   } else {
+   if (!matchesCmMonthYearFilter(r, cmMonthVal, cmYearVal)) return;
    cmPendingScan++;
   }
  });
@@ -1423,8 +1467,10 @@ function toggleCmMyPending() {
 function clearCmFilters() {
  const sInput = document.getElementById('searchInput');
  const sFilter = document.getElementById('statusFilter');
+ const mFilter = document.getElementById('cmMonthFilter');
  if (sInput) sInput.value = '';
  if (sFilter) sFilter.value = '';
+ if (mFilter) mFilter.value = '';
  cmMyPendingActive = false;
  const btn = document.getElementById('btnCmMyPending');
  if (btn) {
@@ -1447,9 +1493,13 @@ function syncCmKpiActive(statusFilterVal) {
 function filterTable() {
  const searchEl = document.getElementById('searchInput');
  const statusEl = document.getElementById('statusFilter');
+ const monthEl = document.getElementById('cmMonthFilter');
+ const yearEl = document.getElementById('cmYearFilter');
  const searchTerm = searchEl ? searchEl.value.toLowerCase().trim() : '';
  const statusFilter = statusEl ? statusEl.value : '';
- const filterSig = searchTerm + '||' + statusFilter + '||' + (cmMyPendingActive ? '1' : '0');
+ const monthFilter = monthEl ? monthEl.value : '';
+ const yearFilter = yearEl ? yearEl.value : '';
+ const filterSig = searchTerm + '||' + statusFilter + '||' + monthFilter + '||' + yearFilter + '||' + (cmMyPendingActive ? '1' : '0');
  if (filterSig !== _lastCmFilterSig) {
   _lastCmFilterSig = filterSig;
   cmTableDisplayLimit = TABLE_PAGE_STEP;
@@ -1458,8 +1508,9 @@ function filterTable() {
  const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
  const userEmpId = (currentUser ? (currentUser.employeeId || '') : '').toUpperCase();
  let filtered = (allRequests || []).filter(function(r) {
-  return !isPmRequest(r);
+  return !isPmRequest(r) && matchesCmMonthYearFilter(r, monthFilter, yearFilter);
  });
+ updateCountsDisplay(computeCmStatusCounts(filtered));
  if (cmMyPendingActive) {
   filtered = filtered.filter(function(r) {
    let st = (r.Status || 'กำลังซ่อม').toString().trim();
@@ -1506,7 +1557,7 @@ function filterTable() {
        (r.DamageAppearance || '').toString().toLowerCase().indexOf(searchTerm) !== -1;
   });
  }
- const hasActiveFilter = Boolean(searchTerm || statusFilter || cmMyPendingActive);
+ const hasActiveFilter = Boolean(searchTerm || statusFilter || monthFilter || cmMyPendingActive);
  renderTable(filtered, hasActiveFilter);
 }
 let currentGseStatusFilter = '';
@@ -5160,6 +5211,7 @@ function populateDynamicYearSelects() {
  });
  const sortedYears = Object.keys(yearSet).map(Number).sort(function(a, b) { return a - b; });
  const selectConfigs = [
+  { id: 'cmYearFilter', includeAll: true, defaultYear: String(nowYear) },
   { id: 'pmYearFilter', includeAll: true, defaultYear: String(nowYear) },
   { id: 'pmImportYear', includeAll: false, defaultYear: String(nowYear) },
   { id: 'pmWeeklyYearSelect', includeAll: false, defaultYear: String(nowYear) },
