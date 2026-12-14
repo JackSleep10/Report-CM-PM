@@ -9238,9 +9238,303 @@ function openPmFormManagerModal() {
    .getCustomPmTemplatesConfig();
  }
 }
+let _pmFmPendingPdfFile = null;
+
+function resetPmPdfImportState_() {
+ _pmFmPendingPdfFile = null;
+ const inp = document.getElementById('pmFmPdfImportInput');
+ if (inp) inp.value = '';
+ const wrap = document.getElementById('pmFmUploadPdfDriveWrap');
+ if (wrap) wrap.style.display = 'none';
+ const chk = document.getElementById('pmFmUploadPdfToDrive');
+ if (chk) {
+  chk.checked = true;
+  chk.disabled = false;
+ }
+ const st = document.getElementById('pmFmImportStatus');
+ if (st) {
+  st.textContent = 'เลือกไฟล์ Task Card (.pdf) เช่น TB-VNS-VNS-B-TLM เพื่อดึงข้อมูลและหัวข้ออัตโนมัติ';
+ }
+}
+
+function uint8ToBase64_(uint8) {
+ const chunkSize = 0x4000;
+ const parts = [];
+ for (let i = 0; i < uint8.length; i += chunkSize) {
+  parts.push(String.fromCharCode.apply(null, uint8.subarray(i, i + chunkSize)));
+ }
+ return btoa(parts.join(''));
+}
+
+function groupPdfTextItemsIntoLines_(items) {
+ const clean = (items || [])
+  .map(function(it) {
+   const str = (it && it.str != null) ? String(it.str).replace(/\s+/g, ' ').trim() : '';
+   const tr = (it && Array.isArray(it.transform)) ? it.transform : [1, 0, 0, 1, 0, 0];
+   return { str: str, x: tr[4] || 0, y: tr[5] || 0 };
+  })
+  .filter(function(it) { return !!it.str; });
+ clean.sort(function(a, b) {
+  if (Math.abs(b.y - a.y) > 3.5) return b.y - a.y;
+  return a.x - b.x;
+ });
+ const rows = [];
+ clean.forEach(function(it) {
+  const last = rows.length > 0 ? rows[rows.length - 1] : null;
+  if (last && Math.abs(last.y - it.y) <= 3.5) {
+   last.parts.push(it);
+  } else {
+   rows.push({ y: it.y, parts: [it] });
+  }
+ });
+ return rows.map(function(row) {
+  row.parts.sort(function(a, b) { return a.x - b.x; });
+  return row.parts.map(function(p) { return p.str; }).join(' ').replace(/\s+/g, ' ').trim();
+ }).filter(Boolean);
+}
+
+function isPmPdfBoilerplateLine_(line, taskCardNo, titleSet) {
+ const s = String(line || '').trim();
+ if (!s) return true;
+ const upper = s.toUpperCase();
+ if (titleSet && titleSet[upper]) return true;
+ if (taskCardNo && upper.indexOf(taskCardNo.toUpperCase()) !== -1) return true;
+ if (/^PREVENTIVE\s+MAINTENANCE\b/i.test(s)) return true;
+ if (/^THAI\s+LION\s+AIR$/i.test(s)) return true;
+ if (/^-?ENF-\d+/i.test(s)) return true;
+ if (/^GRS-[A-Z0-9-]+/i.test(s)) return true;
+ if (/^(?:PAGE\s*:?\s*)?\d+\s+OF\s+\d+$/i.test(s)) return true;
+ if (/^PAGE\s+\d+\s+OF\s+\d+$/i.test(s)) return true;
+ if (/^GSE\s+NUMBER\b/i.test(s)) return true;
+ if (/^SER\s+NO\b/i.test(s)) return true;
+ if (/^TASK\s+CARD\s+NO\b/i.test(s)) return true;
+ if (/^W\.?\s*O\.?\s*NO\b/i.test(s)) return true;
+ if (/^PAGE\s*:?\s*$/i.test(s)) return true;
+ if (/^ITEM\b.*\bDESCRIPTION\b/i.test(s)) return true;
+ if (/^(ITEM|DESCRIPTION|PERFORMED BY)$/i.test(s)) return true;
+ if (/^PLEASE\s+USE\b/i.test(s)) return true;
+ return false;
+}
+
+function parsePmTaskCardPdfPages(pageLinesList, fileName) {
+ const pages = Array.isArray(pageLinesList) ? pageLinesList : [];
+ const p1Lines = Array.isArray(pages[0]) ? pages[0] : [];
+ const p1Joined = p1Lines.join('\n') + '\n' + String(fileName || '');
+
+ // 1. Extract Task Card No & Check Level & Model Key
+ let taskCardNo = '';
+ const codeMatch = p1Joined.match(/\b([A-Z]{2,4}-[A-Z0-9]+-[A-Z0-9]+(?:-[A-Z0-9]+)?-TLM)\b/i);
+ if (codeMatch) {
+  taskCardNo = codeMatch[1].toUpperCase();
+ }
+ let checkLevel = '';
+ if (taskCardNo) {
+  const lvlFromCode = taskCardNo.match(/-([ABC])-TLM$/i);
+  if (lvlFromCode) checkLevel = lvlFromCode[1].toUpperCase();
+ }
+ if (!checkLevel) {
+  const subjMatch = p1Joined.match(/\b(?:SCHEDULE|CHECK)\s+([ABC])\b/i);
+  if (subjMatch) checkLevel = subjMatch[1].toUpperCase();
+ }
+ if (!checkLevel) checkLevel = 'A';
+
+ let modelKey = taskCardNo ? taskCardNo.replace(/-[ABC](?=-TLM$)/i, '') : '';
+ if (!modelKey && fileName) {
+  modelKey = String(fileName).replace(/\.pdf$/i, '').trim().toUpperCase().replace(/[^A-Z0-9-]+/g, '-');
+  modelKey = modelKey.replace(/-[ABC](?=-TLM$)/i, '');
+ }
+ if (modelKey && !modelKey.endsWith('-TLM')) {
+  modelKey = modelKey.replace(/-[ABC]$/i, '') + '-TLM';
+ }
+
+ const keyParts = modelKey ? modelKey.split('-').filter(Boolean) : [];
+ const gseType = keyParts[0] || '';
+ const brand = keyParts[1] || '';
+ let model = '';
+ if (keyParts.length >= 4 && keyParts[keyParts.length - 1] === 'TLM') {
+  model = keyParts.slice(2, keyParts.length - 1).join('-');
+ } else if (keyParts.length >= 3) {
+  model = keyParts[2];
+ }
+
+ // 2. Extract Title from Page 1 header
+ let title = '';
+ const titleLinesToStrip = {};
+ for (let i = 0; i < p1Lines.length; i++) {
+  const ln = String(p1Lines[i] || '').trim();
+  if (/^PREVENTIVE\s+MAINTENANCE\b/i.test(ln)) {
+   titleLinesToStrip[ln.toUpperCase()] = true;
+   const afterOf = ln.replace(/^PREVENTIVE\s+MAINTENANCE(?:\s+SCHEDULE(?:\s+MONTHLY|\s+CHECK(?:\s+[ABC])?)?)?\s+OF\s*/i, '').trim();
+   if (afterOf && !/^$/i.test(afterOf)) {
+    title = afterOf;
+    titleLinesToStrip[afterOf.toUpperCase()] = true;
+   }
+   for (let j = i + 1; j < Math.min(i + 4, p1Lines.length); j++) {
+    const nextLn = String(p1Lines[j] || '').trim();
+    if (!nextLn) continue;
+    if (/^(-?ENF-|GRS-|Page\s+\d+|GSE\s+NUMBER|SUBJECT|TASK\s+CARD)/i.test(nextLn)) break;
+    titleLinesToStrip[nextLn.toUpperCase()] = true;
+    title = title ? (title + ' ' + nextLn) : nextLn;
+    break;
+   }
+   break;
+  }
+ }
+ title = title.replace(/\s+/g, ' ').trim();
+
+ // 3. Extract Checklist items from Pages 2..N (or fallback to all pages if single-page)
+ const scanPages = pages.length > 1 ? pages.slice(1) : pages;
+ const items = [];
+ let stopAllAfterDefect = false;
+
+ scanPages.forEach(function(pageLines) {
+  if (stopAllAfterDefect || !Array.isArray(pageLines)) return;
+  const pageItems = [];
+  let lastWasNumbered = false;
+  let hitDefectBoundary = false;
+
+  for (let i = 0; i < pageLines.length; i++) {
+   const ln = String(pageLines[i] || '').replace(/\s+/g, ' ').trim();
+   if (!ln) continue;
+   if (/\bDEFECT\s*FOUND\b/i.test(ln) || /\bCOMPONENT\s*\/\s*MATERIAL\s+REQUIRED\b/i.test(ln) || /\bRECTIFICATION\b/i.test(ln)) {
+    hitDefectBoundary = true;
+    break;
+   }
+   if (isPmPdfBoilerplateLine_(ln, taskCardNo, titleLinesToStrip)) continue;
+
+   const numM = ln.match(/^(\d{1,3})\s*[\.\)]\s+(.+)$/);
+   if (numM) {
+    pageItems.push(numM[1] + '. ' + numM[2].trim());
+    lastWasNumbered = true;
+    continue;
+   }
+
+   const isHeading = /[A-Z]{3,}/.test(ln) && !/[a-z]/.test(ln) && ln.length >= 4 && !/^\d/.test(ln);
+   if (isHeading) {
+    pageItems.push(ln);
+    lastWasNumbered = false;
+    continue;
+   }
+
+   if (lastWasNumbered && pageItems.length > 0) {
+    pageItems[pageItems.length - 1] += ' ' + ln;
+   }
+  }
+
+  // ถ้าหน้านั้นมี DEFECT FOUND และก่อนหน้านั้นไม่มีข้อที่รันเลข (เช่น หน้า 4 ที่มีคำว่า GENERAL อยู่บนสุด) ให้ข้ามทั้งหน้า
+  const hasNumberedInPage = pageItems.some(function(x) { return /^\d{1,3}\.\s+/.test(x); });
+  if (hitDefectBoundary && !hasNumberedInPage) {
+   stopAllAfterDefect = true;
+   return;
+  }
+  pageItems.forEach(function(it) { items.push(it); });
+  if (hitDefectBoundary) {
+   stopAllAfterDefect = true;
+  }
+ });
+
+ return {
+  modelKey: modelKey,
+  gseType: gseType,
+  checkLevel: checkLevel,
+  brand: brand,
+  model: model,
+  title: title,
+  taskCardNo: taskCardNo,
+  items: items
+ };
+}
+
+async function handlePmFormPdfImportFile(event) {
+ const input = event && event.target;
+ const file = input && input.files && input.files[0];
+ if (!file) return;
+ try {
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+   showToast('กรุณาเลือกไฟล์นามสกุล .pdf เท่านั้น', 'error');
+   return;
+  }
+  if (typeof pdfjsLib === 'undefined' || (typeof ensurePdfJsWorkerConfigured === 'function' && !ensurePdfJsWorkerConfigured())) {
+   showToast('ตัวอ่าน PDF บนเบราว์เซอร์ยังไม่พร้อม กรุณารอสักครู่แล้วลองใหม่', 'error');
+   return;
+  }
+  showLoading('กำลังอ่านข้อมูลและหัวข้อตรวจเช็คจากไฟล์ PDF...');
+  const buf = await file.arrayBuffer();
+  const uint8 = new Uint8Array(buf);
+  const pdfDoc = await pdfjsLib.getDocument({ data: uint8 }).promise;
+  const pageLinesList = [];
+  for (let p = 1; p <= pdfDoc.numPages; p++) {
+   const page = await pdfDoc.getPage(p);
+   const tc = await page.getTextContent();
+   pageLinesList.push(groupPdfTextItemsIntoLines_(tc && tc.items ? tc.items : []));
+  }
+  const parsed = parsePmTaskCardPdfPages(pageLinesList, file.name);
+  const setVal = function(id, v) {
+   const el = document.getElementById(id);
+   if (el && v != null) el.value = v;
+  };
+  setVal('pmFmModelKey', parsed.modelKey);
+  setVal('pmFmGseType', parsed.gseType);
+  setVal('pmFmTitle', parsed.title || (parsed.brand + (parsed.model ? ' / ' + parsed.model : '')));
+  setVal('pmFmCheckLevel', parsed.checkLevel || 'A');
+  setVal('pmFmBrand', parsed.brand);
+  setVal('pmFmModel', parsed.model);
+  setVal('pmFmMappedCodes', '');
+  setVal('pmFmPdfFileId', '');
+  setVal('pmFmChecklistText', (parsed.items || []).join('\n'));
+  if (typeof renderPmFmBCEditorSection === 'function') {
+   renderPmFmBCEditorSection(parsed.modelKey, parsed.gseType, [], []);
+  }
+  const titleEl = document.getElementById('pmFmEditorTitle');
+  if (titleEl) {
+   titleEl.innerHTML = '<i class="fas fa-file-import" style="color:var(--accent);"></i> 2. นำเข้าจาก PDF: ' + escapeHtml((parsed.modelKey || file.name) + ' (Check ' + (parsed.checkLevel || 'A') + ')');
+  }
+  const delBtn = document.getElementById('btnPmFmDeleteCurrent');
+  if (delBtn) delBtn.style.display = 'none';
+
+  const statusEl = document.getElementById('pmFmImportStatus');
+  if (statusEl) {
+   statusEl.textContent = 'นำเข้าจาก ' + file.name + ' สำเร็จ: พบ ' + parsed.items.length + ' บรรทัด — ตรวจสอบแล้วกด "บันทึกแม่แบบ Form PM"';
+  }
+
+  const maxUploadBytes = 5 * 1024 * 1024;
+  const wrap = document.getElementById('pmFmUploadPdfDriveWrap');
+  const chk = document.getElementById('pmFmUploadPdfToDrive');
+  const lbl = document.getElementById('pmFmUploadPdfDriveLabel');
+  if (uint8.length <= maxUploadBytes) {
+   _pmFmPendingPdfFile = {
+    fileName: file.name,
+    base64: uint8ToBase64_(uint8),
+    sizeKb: Math.max(1, Math.round(uint8.length / 1024))
+   };
+   if (wrap) wrap.style.display = 'flex';
+   if (chk) { chk.checked = true; chk.disabled = false; }
+   if (lbl) lbl.textContent = 'อัปโหลดไฟล์ PDF ต้นฉบับ (' + _pmFmPendingPdfFile.sizeKb + ' KB) เก็บลง Google Drive อัตโนมัติตอนกดบันทึก';
+  } else {
+   _pmFmPendingPdfFile = null;
+   if (wrap) wrap.style.display = 'flex';
+   if (chk) { chk.checked = false; chk.disabled = true; }
+   if (lbl) lbl.textContent = 'ไฟล์ใหญ่เกิน 5 MB — ดึงหัวข้อให้แล้ว แต่หากต้องการผูก PDF ต้นฉบับให้อัปโหลดเข้า Drive เองแล้ววาง File ID';
+  }
+
+  if (parsed.items.length > 0) {
+   showToast('ดึงข้อมูลจาก PDF สำเร็จ (' + parsed.items.length + ' รายการ) — ตรวจสอบและกดบันทึกได้เลย', 'success');
+  } else {
+   showToast('ไม่พบหัวข้อแบบข้อความ (ไฟล์อาจเป็นภาพสแกน) กรุณากรอกหรือวางหัวข้อเองครับ', 'warning');
+  }
+ } catch (err) {
+  console.error('handlePmFormPdfImportFile error:', err);
+  showToast('อ่านไฟล์ PDF ไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'error');
+ } finally {
+  hideLoading();
+  if (input) input.value = '';
+ }
+}
+
 function closePmFormManagerModal() {
  const modal = document.getElementById('pmFormManagerModal');
  if (modal) modal.style.display = 'none';
+ resetPmPdfImportState_();
 }
 function renderPmFormManagerList() {
  const container = document.getElementById('pmFmListContainer');
@@ -9364,6 +9658,7 @@ function resetPmFormManagerEditor() {
  setVal('pmFmMappedCodes', '');
  setVal('pmFmPdfFileId', '');
  setVal('pmFmChecklistText', '');
+ resetPmPdfImportState_();
  renderPmFmBCEditorSection('', '', [], []);
  const titleEl = document.getElementById('pmFmEditorTitle');
  if (titleEl) {
@@ -9392,6 +9687,7 @@ function loadPmFormIntoEditor(modelKey, checkLevel) {
  }
  if (document.getElementById('pmFmMappedCodes')) document.getElementById('pmFmMappedCodes').value = (chk && chk.mappedGseCodes) ? chk.mappedGseCodes : mappedCodes.join(', ');
  document.getElementById('pmFmPdfFileId').value = (chk && chk.pdfFileId) ? chk.pdfFileId : '';
+ resetPmPdfImportState_();
  const defBC = getAdminDefaultSectionBC(modelKey, lvl, '');
  renderPmFmBCEditorSection(modelKey, gseType, defBC.sectionB, defBC.sectionC);
  const lines = [];
@@ -9476,16 +9772,43 @@ function handleSavePmFormTemplate() {
   defaultSectionC: defaultSectionC,
   applyBCToAllLevels: applyBCToAllLevels
  };
+ const uploadChk = document.getElementById('pmFmUploadPdfToDrive');
+ if (_pmFmPendingPdfFile && uploadChk && uploadChk.checked && !payload.pdfFileId && typeof google !== 'undefined' && google.script && google.script.run) {
+  showLoading('กำลังอัปโหลดไฟล์ PDF ต้นฉบับลง Google Drive...');
+  google.script.run
+   .withSuccessHandler(function(upRes) {
+    if (upRes && upRes.success && upRes.fileId) {
+     payload.pdfFileId = upRes.fileId;
+     const pdfInputEl = document.getElementById('pmFmPdfFileId');
+     if (pdfInputEl) pdfInputEl.value = upRes.fileId;
+     _pmFmPendingPdfFile = null;
+     submitCustomPmTemplatePayload_(payload, modelKey, checkLevel);
+    } else {
+     hideLoading();
+     showToast((upRes && upRes.message) ? upRes.message : 'อัปโหลดไฟล์ PDF ลง Google Drive ไม่สำเร็จ', 'error');
+    }
+   })
+   .withFailureHandler(function(err) {
+    hideLoading();
+    showToast('อัปโหลดไฟล์ PDF ไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'error');
+   })
+   .uploadPmTemplatePdfToDrive(_pmFmPendingPdfFile.fileName, _pmFmPendingPdfFile.base64, currentUser.employeeId);
+  return;
+ }
+ showLoading();
+ submitCustomPmTemplatePayload_(payload, modelKey, checkLevel);
+}
+function submitCustomPmTemplatePayload_(payload, modelKey, checkLevel) {
  applyCustomPmTemplatesConfig({
   upserts: [payload],
   deletes: []
  });
  renderPmFormManagerList();
- showLoading();
  google.script.run
   .withSuccessHandler(function(res) {
    hideLoading();
    if (res && res.success) {
+    resetPmPdfImportState_();
     if (res.customPmConfig) applyCustomPmTemplatesConfig(res.customPmConfig);
     renderPmFormManagerList();
     loadPmFormIntoEditor(modelKey, checkLevel);

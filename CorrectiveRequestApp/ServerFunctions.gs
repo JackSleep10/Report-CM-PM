@@ -22,12 +22,12 @@ const APP_VERSION_INFO = {
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v204 (เพิ่มตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM)',
-  summary: 'เพิ่มตัวกรองเดือนและปี (ค่าเริ่มต้นปีปัจจุบัน) ในหน้าใบแจ้งซ่อม CM พร้อมอัปเดตยอดการ์ดสรุป 4 ใบด้านบนตามเดือน/ปีที่เลือก',
+  title: 'อัปเดตระบบเป็น v204 (ตัวกรองเดือน/ปีหน้า CM + นำเข้า Form PM จาก PDF)',
+  summary: 'เพิ่มตัวกรองเดือนและปี (ค่าเริ่มต้นปีปัจจุบัน) ในหน้าใบแจ้งซ่อม CM พร้อมอัปเดตยอดการ์ดสรุป 4 ใบด้านบนตามเดือน/ปีที่เลือก และเพิ่มปุ่มนำเข้าแม่แบบ Form PM จากไฟล์ PDF สำหรับ Admin',
   highlights: [
     'เพิ่มช่องเลือกเดือน (ทุกเดือน - ธ.ค.) และปีในหน้าใบแจ้งซ่อม CM เหมือนหน้า PM',
     'การ์ดสรุปยอด 4 ใบด้านบน (ทั้งหมด / กำลังซ่อม / รอตรวจสอบ / เสร็จสิ้น) อัปเดตตัวเลขตามเดือนและปีที่เลือกทันที',
-    'รองรับการจัดหน้าจอมือถือแบบ 2 ช่องคู่กันเหมือนหน้า PM และล้างตัวกรองได้ในปุ่มเดียว'
+    'เพิ่มปุ่ม "นำเข้า Form จาก PDF" ในหน้าจัดการแม่แบบใบงาน PM (เฉพาะ Admin) ดึงหัวข้อและเก็บ PDF ต้นฉบับอัตโนมัติ'
   ],
   publicTitle: 'อัปเดตระบบเป็น v204',
   publicSummary: 'เพิ่มตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM และปรับปรุงการใช้งานให้สะดวกยิ่งขึ้น',
@@ -10060,5 +10060,49 @@ function getRequestPhotos(uuid, requesterEmpId) {
   } catch (err) {
     Logger.log('Error in getRequestPhotos: ' + err.message);
     return { success: false, message: 'โหลดรูปภาพไม่สำเร็จ: ' + err.message };
+  }
+}
+
+/**
+ * uploadPmTemplatePdfToDrive - อัปโหลดไฟล์ PDF ต้นฉบับของแม่แบบ Form PM เก็บลง Google Drive (เฉพาะ Admin)
+ */
+function uploadPmTemplatePdfToDrive(fileName, base64Data, adminEmpId) {
+  try {
+    const empId = (adminEmpId || '').toString().trim().toUpperCase();
+    ensureDynamicUserProfilesLoaded();
+    if (!empId || !ADMIN_IDS.includes(empId)) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: เฉพาะ User Admin เท่านั้นที่มีสิทธิ์อัปโหลดไฟล์แม่แบบ PDF' };
+    }
+    let b64 = (base64Data || '').toString().trim();
+    const prefixMatch = b64.match(/^data:[^;]+;base64,(.+)$/i);
+    if (prefixMatch) {
+      b64 = prefixMatch[1];
+    }
+    if (!b64 || b64.length > 7 * 1024 * 1024) {
+      return { success: false, message: 'ไฟล์ PDF มีขนาดใหญ่เกิน 5 MB หรือข้อมูลไม่สมบูรณ์' };
+    }
+    const bytes = Utilities.base64Decode(b64);
+    if (!bytes || bytes.length < 100 || bytes.length > 5 * 1024 * 1024) {
+      return { success: false, message: 'ขนาดไฟล์ PDF ต้องอยู่ระหว่าง 100 B ถึง 5 MB' };
+    }
+    if ((bytes[0] & 0xFF) !== 0x25 || (bytes[1] & 0xFF) !== 0x50 || (bytes[2] & 0xFF) !== 0x44 || (bytes[3] & 0xFF) !== 0x46) {
+      return { success: false, message: 'ไฟล์ที่เลือกไม่ใช่รูปแบบ PDF ที่ถูกต้อง' };
+    }
+    let safeName = (fileName || 'PM_TEMPLATE.pdf').toString().trim().replace(/[\\/:*?"<>|]/g, '_');
+    if (!/\.pdf$/i.test(safeName)) safeName += '.pdf';
+
+    const rootFolder = getOrCreatePhotosRootFolder_();
+    const pdfFolder = getOrCreateChildFolder_(rootFolder, 'PM_Template_PDFs');
+    const blob = Utilities.newBlob(bytes, 'application/pdf', safeName);
+    const createdFile = pdfFolder.createFile(blob);
+    return {
+      success: true,
+      fileId: createdFile.getId(),
+      fileName: createdFile.getName()
+    };
+  } catch (err) {
+    const errTxt = (err && err.message) ? err.message : String(err || '');
+    Logger.log('Error in uploadPmTemplatePdfToDrive: ' + errTxt);
+    return { success: false, message: 'อัปโหลดไฟล์ PDF ลง Google Drive ไม่สำเร็จ: ' + errTxt };
   }
 }

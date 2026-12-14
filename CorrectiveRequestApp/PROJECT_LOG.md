@@ -21,8 +21,8 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @226 (ใช้งานจริง `v203` + Drive `ok: true` / พร้อมรออัปเป็น **@229 (`v204`)** ใน Apps Script UI) |
-| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @226 (รอเจ้าของกดอัปเป็น **@229 (`v204`)** ใน Apps Script UI เพื่อคงสิทธิ์ Drive) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @226 (ใช้งานจริง `v203` + Drive `ok: true` / พร้อมรออัปเป็น **@230 (`v204`)** ใน Apps Script UI) |
+| `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @226 (รอเจ้าของกดอัปเป็น **@230 (`v204`)** ใน Apps Script UI เพื่อคงสิทธิ์ Drive) |
 
 ### 1.2 ไฟล์สำคัญ
 
@@ -176,28 +176,27 @@ git push -u origin main
 25. **แก้หน้าต่างรับทราบเด้งซ้ำ (บันทึกลง Server) + เร่งโหลดหน้าแรกไม่ให้วงกลมหมุนบังประกาศ (`v201`)**: ตรวจ Syntax (`vm.Script`), Server & Client VM Tests, Deploy `@220` ทั้ง 2 ตัว, ยิง `?action=debug_version` และตรวจหน้าเว็บจริงผ่าน Chrome (`verify-v201-f2`, `0` console error, cold load ~11.8s / cached ~3.8s สำหรับ `997` แถว, ไม่มี spinner บัง modal) แล้ว — **รอผู้ใช้กด `Ctrl+F5` ทดสอบล็อกอินบัญชี User จริง, กดรับทราบครั้งเดียว, รีเฟรช/สลับเครื่อง และเปิดทดสอบจากมือถือ**
 26. **ประกาศ `v202` แจ้งทุกคนว่าระบบอัปโหลดรูปแจ้งซ่อม CM พร้อมใช้งานแล้ว**: Deploy `@222` ทั้ง 2 ตัว และตรวจ `?action=debug_version` บนทั้ง 2 URL แล้ว (`version=v202`, `requireAckRoles=[]`) — **รอผู้ใช้กด `Ctrl+F5` หรือเปิดลิงก์ใหม่เพื่อตรวจหน้าต่างประกาศ `v202` และลองอัปโหลดรูปแจ้งซ่อม CM จริง**
 27. **เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout)**: ตรวจ Syntax, Node VM Unit Tests, Deploy `@226` (เจ้าของกดคืนสิทธิ์ Drive บน UI แล้ว, ยิงเช็ก `driveOk: true` + โหลดรูป #617 ผ่าน) และยิงทดสอบผ่าน Chrome จริง (`1,002` แถว: `userJsonKB` ลดจาก `2,264 KB → 743 KB (-67%)`, `adminJsonKB` ลดจาก `2,264 KB → 1,141 KB (-50%)`, `dashUserHitMs 3.32s`, `dashAdminHitMs 4.15s`, `dashColdMs 8.29s` เทียบ `11.93s`, `loginWarmMs 1.88s` เทียบ `2.76s`, `pmLazyFetchOk: true`, `0` console/page error) — **รอผู้ใช้กด `Ctrl+F5` ทดลองใช้งานจริงทั้งมือถือและคอม**
-28. **ตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM + การ์ดสรุป 4 ใบอัปเดตตามเดือน/ปี (`v204` — Silent Rollout / เวอร์ชัน `@229`)**: ตรวจ Syntax, CSS Brace Balance (`1024/1024`), Node VM Unit Tests (`ALL_V204_TESTS_PASSED`), `PmEmbeddedTemplates.html` & `@media print` diff `0`, `clasp push --force` และ `clasp version 229` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `229` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบบนเว็บจริง**
+28. **ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุป 4 ใบ + ปุ่มนำเข้า Form PM จากไฟล์ PDF (`v204` — Silent Rollout / เวอร์ชัน `@230`)**: ตรวจ Syntax, CSS Brace Balance (`1024/1024`), Node VM Unit Tests (`ALL_V204_TESTS_PASSED` + `ALL_V204_PDF_IMPORT_TESTS_PASSED` กับข้อความจริงของ `TB-VNS-VNS-B-TLM` และ `uploadPmTemplatePdfToDrive`), `PmEmbeddedTemplates.html` & `@media print` diff `0`, `clasp push --force` และ `clasp version 230` แล้ว — **รอเจ้าของบัญชีกดเลือก Deploy เวอร์ชัน `230` ใน Apps Script UI (ห้ามใช้ `clasp deploy -i`) แล้วทดสอบจริงบนเว็บ**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
 
-### 2026-12-14 08:31 — เพิ่มตัวกรองเดือนและปีในหน้าใบแจ้งซ่อม CM + การ์ดสรุปอัปเดตตามเดือน/ปี (`v204` — Silent Rollout) — Push Version @229 (รอเจ้าของกด Deploy UI)
+### 2026-12-14 09:11 — ตัวกรองเดือน/ปีหน้า CM + การ์ดสรุปอัปเดตตามเดือน/ปี + ปุ่มนำเข้า Form PM จาก PDF (`v204` — Silent Rollout) — Push Version @230 (รอเจ้าของกด Deploy UI)
 - **คำขอผู้ใช้:**
-  - เพิ่มตัวกรองเดือน (`ทุกเดือน` – ธ.ค.) และปี (ค่าเริ่มต้นปีปัจจุบัน `2026`) ในหน้าใบแจ้งซ่อม CM ให้เหมือนหน้า PM และให้การ์ดสรุปตัวเลข 4 ใบด้านบน (`ทั้งหมด / กำลังซ่อม / รอตรวจสอบ / เสร็จสิ้น`) อัปเดตตามเดือนและปีที่เลือกด้วย (พร้อมกฎใหม่: รันแค่ `clasp push` + `clasp version` ให้ผู้ใช้กด Deploy เอง)
+  - เพิ่มตัวกรองเดือน (`ทุกเดือน` – ธ.ค.) และปี (ค่าเริ่มต้นปีปัจจุบัน `2026`) ในหน้า CM พร้อมอัปเดตการ์ดสรุป 4 ใบด้านบนตามเดือน/ปีที่เลือก, และเพิ่มปุ่ม **"นำเข้า Form จาก PDF"** ในหน้าจัดการแม่แบบใบงาน PM (Admin) เพื่ออัปโหลดไฟล์ PDF เช่น `TB-VNS-VNS-B-TLM` ดึงข้อมูล + หัวข้อตรวจเช็คอัตโนมัติ (รวมในเวอร์ชันเดียวก่อนกด Deploy)
 - **รายละเอียดการแก้ไข:**
-  1. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่ม `#cmMonthFilter` และ `#cmYearFilter` (`onchange="filterTable()"`, ค่าเริ่มต้นปีปัจจุบัน) ใน `#viewRequests .toolbar-right` เรียงลำดับ `เดือน → ปี → สถานะ → ค้นหา` เหมือนหน้า PM และอัปเดตป้าย `#whatsNewVersionPill` fallback เป็น `v204`
+  1. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่ม `#cmMonthFilter` + `#cmYearFilter` ใน `#viewRequests .toolbar-right`, อัปเดต `#whatsNewVersionPill` fallback เป็น `v204`, และเพิ่มกล่องนำเข้า PDF (`#pmFmPdfImportInput`, `#pmFmUploadPdfDriveWrap`, `#pmFmImportStatus`) ใน `#pmFormManagerModal`
   2. **[`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):** เพิ่มจัดวางมือถือ (`<= 768px`) ให้ `#viewRequests #cmMonthFilter` (56%) วางข้าง `#cmYearFilter` (36%) เหมือนหน้า PM โดยไม่แตะ `@media print`
   3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):**
-     - เพิ่ม `extractDateMonthYear()`, `matchesCmMonthYearFilter()`, `computeCmStatusCounts()` (ใช้ร่วมกันระหว่าง `recomputeAndUpdateCounts()` และ `filterTable()`)
-     - อัปเดต `filterTable()` ให้กรองตามเดือน/ปี + รีเซ็ตหน้าเมื่อเปลี่ยนตัวกรอง + อัปเดตการ์ดสรุป 4 ใบตามเดือน/ปีที่เลือก + แสดงปุ่มล้างตัวกรอง
-     - อัปเดต `clearCmFilters()`, `updateAdminPendingScanCounts()` (ฝั่ง CM กรองตาม `#cmMonthFilter`/`#cmYearFilter`) และเพิ่ม `cmYearFilter` ใน `populateDynamicYearSelects()`
-  4. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v204` (คง `ackVersion: 'v202'`, `silentWhatsNew: true`, `silentBannerForNonTargets: true`)
-  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@229` (`v204`), Known Issues (#24, #27, #28) และ Change Log
+     - เพิ่ม `extractDateMonthYear()`, `matchesCmMonthYearFilter()`, `computeCmStatusCounts()` + อัปเดต `recomputeAndUpdateCounts()`, `filterTable()`, `clearCmFilters()`, `updateAdminPendingScanCounts()` และ `populateDynamicYearSelects()` สำหรับตัวกรอง CM
+     - เพิ่ม `groupPdfTextItemsIntoLines_()`, `isPmPdfBoilerplateLine_()`, `parsePmTaskCardPdfPages()`, `handlePmFormPdfImportFile()`, `uint8ToBase64_()`, `resetPmPdfImportState_()` และเชื่อม `handleSavePmFormTemplate()` → `uploadPmTemplatePdfToDrive()` + `submitCustomPmTemplatePayload_()` (อัปโหลดไฟล์ PDF ต้นฉบับเก็บลง Google Drive อัตโนมัติตอนกดบันทึก)
+  4. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO` เป็น `v204` (`ackVersion: 'v202'`, `silentWhatsNew: true`, `silentBannerForNonTargets: true`) และเพิ่ม `uploadPmTemplatePdfToDrive()` (ตรวจสอบสิทธิ์ Admin, ขนาด `100 B – 5 MB`, magic header `%PDF`, สร้างในโฟลเดอร์ `GSE_Photos / PM_Template_PDFs`)
+  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@230` (`v204`), Known Issues (#28) และ Change Log
 - **ผลการตรวจสอบ:**
   - `vm.Script` (`Code.gs`, `ServerFunctions.gs`, `index.html`, `JavaScript.html`) 0 errors, CSS Brace Balanced (`1024/1024`), Zero native `confirm`/`alert`, `PmEmbeddedTemplates.html` & `@media print` diff `0`
-  - Node VM Unit Tests (`ALL_V204_TESTS_PASSED`): `extractDateMonthYear`, กรองเดือน/ปี, การ์ดสรุป 4 ใบอัปเดตตามเดือน/ปีและไม่เพี้ยนเมื่อคลิกการ์ดสถานะ, `clearCmFilters()`, `#cmPendingScanCount`, `populateDynamicYearSelects()` ผ่านครบ
-  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`229`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `229` ใน Apps Script UI)
+  - Node VM Unit Tests (`ALL_V204_TESTS_PASSED` + `ALL_V204_PDF_IMPORT_TESTS_PASSED`): ทดสอบตัวกรอง CM + การ์ดสรุป 4 ใบ + พาร์สข้อความจริง 4 หน้าของ `TB-VNS-VNS-B-TLM.pdf` (ได้ `TB-VNS-VNS-TLM`, Check `B`, title `TOWBAR VNS VNS B (TB)` และรายการ `15` บรรทัดครบไม่ติด header/footer) + `uploadPmTemplatePdfToDrive` ผ่านครบ
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`230`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `230` ใน Apps Script UI)
 
 ### 2026-12-11 20:11 — เร่งความเร็วโหลดเว็บแอป เฟส 1 (`v203` — Silent Rollout) — Deploy @226 (พบ `clasp deploy -i` ทำสิทธิ์ Drive หลุด รอกด UI คืนสิทธิ์)
 - **คำขอผู้ใช้:**

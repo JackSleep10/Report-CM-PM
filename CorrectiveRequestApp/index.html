@@ -2313,6 +2313,22 @@
        <strong style="font-size:0.95rem;" id="pmFmEditorTitle"><i class="fas fa-edit" style="color:var(--accent);"></i> 2. เพิ่ม / แก้ไขข้อมูลแม่แบบ Form PM</strong>
        <span class="m-badge-pill" style="background:var(--warning-bg); color:var(--warning-ink);">ADMIN ONLY</span>
       </div>
+      <div class="m-card-subtle u-mb-10" style="padding:10px 12px; border:1px dashed var(--accent); background:var(--accent-bg);">
+       <div class="u-flex-wrap" style="justify-content:space-between; align-items:center; gap:8px;">
+        <div style="flex:1; min-width:200px;">
+         <strong style="font-size:0.85rem; color:var(--accent-ink);"><i class="fas fa-file-pdf"></i> นำเข้าแม่แบบอัตโนมัติจากไฟล์ PDF</strong>
+         <div id="pmFmImportStatus" class="u-text-sm u-text-muted">เลือกไฟล์ Task Card (.pdf) เช่น TB-VNS-VNS-B-TLM เพื่อดึงข้อมูลและหัวข้ออัตโนมัติ</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-accent" onclick="document.getElementById('pmFmPdfImportInput').click()">
+         <i class="fas fa-file-import"></i> นำเข้า Form จาก PDF
+        </button>
+        <input type="file" id="pmFmPdfImportInput" accept=".pdf,application/pdf" style="display:none;" onchange="handlePmFormPdfImportFile(event)">
+       </div>
+       <label id="pmFmUploadPdfDriveWrap" class="u-flex u-gap-6 u-text-sm u-bold" style="display:none; margin-top:8px; cursor:pointer; color:var(--ink-primary);">
+        <input type="checkbox" id="pmFmUploadPdfToDrive" checked style="width:16px; height:16px; accent-color:var(--accent);">
+        <span id="pmFmUploadPdfDriveLabel">อัปโหลดไฟล์ PDF ต้นฉบับนี้เก็บลง Google Drive อัตโนมัติตอนกดบันทึก (สำหรับพิมพ์ A4)</span>
+       </label>
+      </div>
       <div class="m-grid-2 u-mb-10" style="grid-template-columns: 1fr 120px;">
        <div>
         <label for="pmFmModelKey" class="m-field-lbl">รหัสแม่แบบฟอร์ม (Form Code) <span class="required">*</span></label>
