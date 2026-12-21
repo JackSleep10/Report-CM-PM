@@ -21,7 +21,7 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` + ยิงเช็กสด Drive `success: true`, 0 errors) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` — มีเวอร์ชันใหม่ `@235` [`v208`] รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
 | `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @233 (ลิงก์สำรอง `v207` — ปรับเป็น `@234` ได้ถ้าต้องการให้ตรงเป๊ะ) |
 
 ### 1.2 ไฟล์สำคัญ
@@ -180,10 +180,24 @@ git push -u origin main
 29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `#pmBoardOverdueSourceSelect=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองเปิดหน้าพิมพ์แผน PM แปะบอร์ด (A4) ใช้งานจริง**
 30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`normalizePmCheckLevel('PM DEC PLAN B') === 'B'`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
 31. **แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ (`v207` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `splitPmBoardModelIntoPages=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองติ๊ก "รวมอุปกรณ์พ่วง" + กดพิมพ์ A4 (`Ctrl+P`) และ Export Excel จริง**
+32. **โหมด Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) โดยคงสถานะและลายเซ็นเดิม (`v208` — Silent Rollout / Push `@235`)**: ผ่าน Syntax (`vm.Script`), Server & Client RBAC Unit Tests (5 Roles × 2 สถานะ) และ Push สร้างเวอร์ชัน `@235` แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `235` ใน Apps Script UI (แถว `...p1H5Uk`) แล้วทดสอบแก้ใบงาน PM จริงและยิงเช็กสด Drive**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-21 08:07 — โหมดเฉพาะ Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) คงสถานะเดิม + ซิงค์ชีต W/O (`v208` — Silent Rollout) — Push Version @235 (รอเจ้าของกด Deploy UI)
+- **คำขอผู้ใช้:**
+  - แก้ปัญหาช่างปิดใบงาน PM ผิดวัน ให้ **เฉพาะ Admin คนเดียว** สามารถแก้ไขใบงาน PM ที่ขึ้นสถานะ `COMPLETE` หรือ `เสร็จสิ้น` ได้จากหน้าเว็บ (แก้ได้ทั้งวันที่ทำเสร็จ, วันที่ Sup/Manager อนุมัติ, HR METER, ช่าง, Checklist และอะไหล่) โดยไม่รีเซ็ตสถานะและไม่ล้างชื่อผู้ลงนามเดิม
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** เพิ่ม `adminUpdateCompletedPmTaskCard(uuid, pmReport, adminEmpId)` ตรวจสิทธิ์ `ADMIN_IDS` ฝั่ง Server + LockService + ตรวจวันที่ไม่เกินวันนี้/ไม่ก่อน `InformDate`, คงสถานะ `COMPLETE`/`เสร็จสิ้น` และชื่อ `SupervisorName`/`ManagerName`/`verifiedBy` เดิม, บันทึกประวัติแก้ไข `lastAdminEditBy`/`lastAdminEditAt` ใน JSON, ซิงค์วันที่ปิดงาน (Col J), W/O (Col D) และช่าง (Col K–M) ไปยังชีต `บันทึกการเปิด W/O` โดยคง Col E/F เดิม, อัปเดต `SpareParts` + อัปเดต `APP_VERSION_INFO` เป็น `v208` (`targetRoles: ['admin']`, Silent Rollout)
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่มแถบแจ้งโหมด `#pmTcAdminEditBanner`, ช่องแก้วันที่ Sup/Manager เฉพาะ Admin (`#pmTcAdminSupDateWrap`/`#pmTcAdminEditSupDate`, `#pmTcAdminMgrDateWrap`/`#pmTcAdminEditMgrDate`), และปุ่ม `#btnPmAdminSaveCompleted` (`บันทึกการแก้ไข (Admin • คงสถานะเดิม)`) ใน `#pmTaskCardModal`
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** ปรับ `configurePmActionButtons()` ให้ซ่อนปุ่มส่งต่อ Sup และเปิดโหมด Admin Edit เฉพาะ `admin` บนสถานะ `COMPLETE`/`เสร็จสิ้น` (ซ่อนและล็อกทุกอย่างสำหรับ Role อื่น), เพิ่ม `handlePmAdminSaveCompleted()` ยืนยันผ่าน `#appConfirmModal` (ไม่ใช้ `confirm()` ดิบ) และอัปเดตตาราง/แคชทันที, เพิ่มทางลัดในเมนู `⋯` (`openPmRowMoreMenu`) เฉพาะ Admin
+  4. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดตสถานะ `@235` (`v208`), Known Issues (#32) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors
+  - Node VM Unit Tests: Server RBAC บล็อกทุก Role ที่ไม่ใช่ Admin + บล็อกวันอนาคต/วันก่อน `InformDate` + ตรวจการคงสถานะ `เสร็จสิ้น`/ลายเซ็น Sup-Mgr/ซิงค์ W/O Col J (`12/15/2026`)/`SpareParts` ผ่านครบ; Client RBAC ตรวจครบ 5 Roles × 2 สถานะ (`COMPLETE`/`เสร็จสิ้น`) เฉพาะ Admin เห็นปุ่มและช่องแก้ไข
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`235`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `235` ใน Apps Script UI)
 
 ### 2026-12-14 11:40 — แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ + แก้ `MONTHLY` ตัดคำ (`v207` — Silent Rollout) — Push Version @234 (รอเจ้าของกด Deploy UI)
 - **คำขอผู้ใช้:**

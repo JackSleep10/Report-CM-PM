@@ -15,23 +15,23 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v207',
+  version: 'v208',
   ackVersion: 'v202',
-  releaseDate: '14/12/2026',
-  targetRoles: ['admin', 'supervisor', 'manager', 'technician'],
+  releaseDate: '21/12/2026',
+  targetRoles: ['admin'],
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v207 (แยกหน้ากระดาษพิมพ์แผน PM ตามประเภทอุปกรณ์)',
-  summary: 'แยกใบพิมพ์แผน PM แปะบอร์ด (A4) และไฟล์ Excel Export เป็นหน้าเฉพาะของแต่ละประเภท (รถมีเครื่องยนต์ / TB / BC / PS พ่วง ฯลฯ) เมื่อเลือก "รวมอุปกรณ์พ่วง" พร้อมจัดคอลัมน์ PLAN ไม่ให้ตัดคำ',
+  title: 'อัปเดตระบบเป็น v208 (Admin แก้ไขใบงาน PM ที่ปิดแล้วได้โดยคงสถานะเดิม)',
+  summary: 'เพิ่มโหมดเฉพาะ Admin สำหรับแก้ไขใบงาน PM ที่สถานะ COMPLETE หรือ เสร็จสิ้น แล้ว (แก้ได้ทั้งวันที่ทำเสร็จ, วันที่ Sup/Manager อนุมัติ, HR METER, ช่าง, Checklist และอะไหล่) โดยคงสถานะเดิมและลายเซ็น Sup/Manager ไว้ครบ พร้อมซิงค์วันที่ปิดงานไปยังชีต W/O อัตโนมัติ',
   highlights: [
-    'หน้าพิมพ์แผน PM แปะบอร์ด (A4) แยกหน้ากระดาษเฉพาะสำหรับรถมีเครื่องยนต์, TB, BC, PS พ่วง พร้อมหัวกระดาษ/Overdue และช่องเซ็นชื่อของแต่ละชุด',
-    'แก้คอลัมน์ PLAN ไม่ให้ตัดคำว่า MONTHLY เป็น MONTH/LY และแยกชีต Excel Export ตามกลุ่มประเภทอุปกรณ์'
+    'เฉพาะ Admin สามารถแก้ไขใบงาน PM สถานะ COMPLETE และ เสร็จสิ้น ได้จากหน้าเว็บโดยไม่รีเซ็ตสถานะกลับไปรอ Sup',
+    'ซิงค์วันที่ปิดงานและชื่อช่างไปยังชีต W/O และหน้าพิมพ์ A4 อัตโนมัติ พร้อมคงสถานะ CLOSED/COMPLETE และลายเซ็น Sup/Manager เดิมไว้ครบถ้วน'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v207',
-  publicSummary: 'ปรับปรุงการพิมพ์แผน PM แปะบอร์ดและประสิทธิภาพของระบบ',
+  publicTitle: 'อัปเดตระบบเป็น v208',
+  publicSummary: 'ปรับปรุงประสิทธิภาพและเสถียรภาพการทำงานของระบบ',
   publicHighlights: [
-    'ปรับปรุงการจัดรูปแบบเอกสารพิมพ์และประสิทธิภาพการทำงานของระบบ'
+    'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ'
   ]
 };
 
@@ -7400,6 +7400,275 @@ function closePmJobByAdmin(uuid, adminEmpId) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
   } finally {
     try { lock.releaseLock(); } catch(e) {}
+  }
+}
+
+/**
+ * adminUpdateCompletedPmTaskCard - เฉพาะ Admin แก้ไขใบงาน PM ที่ปิดแล้ว (COMPLETE / เสร็จสิ้น)
+ * คงสถานะเดิมและชื่อผู้ลงนาม Supervisor/Manager ไว้ครบถ้วน พร้อมซิงค์วันที่ปิดงานไปยังชีต W/O อัตโนมัติ
+ */
+function adminUpdateCompletedPmTaskCard(uuid, pmReport, adminEmpId) {
+  ensureDynamicUserProfilesLoaded();
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+  } catch (e) {
+    return { success: false, message: 'ระบบกำลังมีการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง' };
+  }
+
+  try {
+    if (!uuid) return { success: false, message: 'ไม่พบรหัสงาน PM' };
+    const empId = (adminEmpId || '').toString().trim().toUpperCase();
+    if (!ADMIN_IDS.includes(empId)) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: เฉพาะ Admin เท่านั้นที่สามารถแก้ไขใบงาน PM ที่ปิดแล้วได้' };
+    }
+
+    const sheet = getRequestsSheet();
+    ensureRequestHeaders(sheet);
+    const allData = sheet.getDataRange().getValues();
+    let rowIndex = -1;
+
+    const targetKey = (uuid || '').toString().trim();
+    for (let i = 1; i < allData.length; i++) {
+      const colUuid = (allData[i][0] != null) ? allData[i][0].toString().trim() : '';
+      const colReqId = (allData[i][1] != null) ? allData[i][1].toString().trim() : '';
+      if (targetKey && (colUuid === targetKey || colReqId === targetKey)) {
+        rowIndex = i + 1;
+        break;
+      }
+    }
+
+    if (rowIndex === -1) {
+      return { success: false, message: 'ไม่พบข้อมูลงาน PM ในระบบ' };
+    }
+
+    const row = allData[rowIndex - 1];
+    const actualUuid = (row[0] != null) ? row[0].toString().trim() : targetKey;
+    const reqId = (row[1] != null) ? row[1].toString().trim() : '';
+    const currentStatus = (row[13] || '').toString().trim();
+    const allowedCompletedStatuses = ['COMPLETE', 'เสร็จสิ้น', 'เสร็จสิ้น (Return to Service)'];
+    if (allowedCompletedStatuses.indexOf(currentStatus) === -1) {
+      return {
+        success: false,
+        message: 'ฟังก์ชันนี้ใช้สำหรับใบงาน PM สถานะ COMPLETE หรือ เสร็จสิ้น เท่านั้น (สถานะปัจจุบัน: ' + currentStatus + ')'
+      };
+    }
+
+    const now = new Date();
+    const timestamp = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
+    const informDate = row[2] || '';
+
+    const dateCheck = resolveAndValidateActionDate_(pmReport && pmReport.completeDate, pmReport && pmReport.completeTime, informDate, now);
+    if (!dateCheck.valid) {
+      return { success: false, message: dateCheck.message };
+    }
+    const newCompleteDate = dateCheck.dateStr;
+    const newCompleteTime = dateCheck.timeStr;
+
+    const existingSupName = (row[32] || '').toString().trim();
+    const existingMgrName = (row[37] || '').toString().trim();
+    let finalSupDate = formatDateDMY(row[34] || '');
+    let finalMgrDate = formatDateDMY(row[39] || '');
+
+    if (pmReport && pmReport.supervisorDate && String(pmReport.supervisorDate).trim()) {
+      const supDateCheck = resolveAndValidateActionDate_(pmReport.supervisorDate, '', informDate, now);
+      if (!supDateCheck.valid) {
+        return { success: false, message: 'วันที่ Supervisor ตรวจสอบไม่ถูกต้อง: ' + supDateCheck.message };
+      }
+      if (existingSupName) {
+        finalSupDate = supDateCheck.dateStr;
+        sheet.getRange(rowIndex, 35).setNumberFormat('@STRING@').setValue(finalSupDate);
+      }
+    }
+
+    if (pmReport && pmReport.managerDate && String(pmReport.managerDate).trim()) {
+      const mgrDateCheck = resolveAndValidateActionDate_(pmReport.managerDate, '', informDate, now);
+      if (!mgrDateCheck.valid) {
+        return { success: false, message: 'วันที่ Manager อนุมัติไม่ถูกต้อง: ' + mgrDateCheck.message };
+      }
+      if (existingMgrName) {
+        finalMgrDate = mgrDateCheck.dateStr;
+        sheet.getRange(rowIndex, 40).setNumberFormat('@STRING@').setValue(finalMgrDate);
+      }
+    }
+
+    const act1 = ((pmReport && pmReport.actionBy1) || row[21] || '').toString().trim().toUpperCase();
+    let act2 = ((pmReport && pmReport.actionBy2) || '').toString().trim().toUpperCase();
+    let act3 = ((pmReport && pmReport.actionBy3) || '').toString().trim().toUpperCase();
+    if (!act1) {
+      return { success: false, message: 'กรุณาระบุช่างผู้ปฏิบัติงานหลัก (Action By 1)' };
+    }
+    if (act2 && act2 === act1) act2 = '';
+    if (act3 && (act3 === act1 || act3 === act2)) act3 = '';
+
+    const resolvePerformerName = function(code) {
+      if (!code) return '';
+      return TECHNICIAN_PROFILES[code] || SUPERVISOR_PROFILES[code] || ADMIN_PROFILES[code] || MANAGER_PROFILES[code] || code;
+    };
+    const techName = resolvePerformerName(act1);
+
+    const curEqCode = (row[5] || '').toString().trim().toUpperCase();
+    const isNonEngSub = curEqCode.indexOf('TLM-TB-') === 0 ||
+                        curEqCode.indexOf('TLM-BC-') === 0 ||
+                        curEqCode.indexOf('TLM-ES-') === 0 ||
+                        curEqCode.indexOf('TLM-N2-') === 0 ||
+                        curEqCode.indexOf('TLM-LT-') === 0 ||
+                        (curEqCode.indexOf('TLM-PS-') === 0 && curEqCode !== 'TLM-PS-072' && curEqCode !== 'TLM-PS-073');
+    let finalHrMeter = ((pmReport && (pmReport.hrMeter || pmReport.hrKm)) || '').toString().trim();
+    if (isNonEngSub && (!finalHrMeter || finalHrMeter === '-' || finalHrMeter === '0')) {
+      finalHrMeter = 'N/A';
+    }
+    if (pmReport && (pmReport.hrKm !== undefined || pmReport.hrMeter !== undefined)) {
+      sheet.getRange(rowIndex, 7).setValue(finalHrMeter);
+    }
+
+    let woNo = (row[17] || '').toString().trim();
+    if (pmReport && pmReport.workOrderNo !== undefined && pmReport.workOrderNo !== null && pmReport.workOrderNo !== '-') {
+      const cleanedWo = pmReport.workOrderNo.toString().trim().replace(/\D/g, '');
+      if (cleanedWo) {
+        woNo = cleanedWo;
+        sheet.getRange(rowIndex, 18).setValue(woNo);
+      }
+    }
+
+    const headers = allData[0] || [];
+    const pmDataCol = headers.indexOf('PmChecklistData') + 1;
+    const maintCol = headers.indexOf('MaintenanceDetails') + 1 || 21;
+
+    let prevPmObj = {};
+    try {
+      const prevRaw = (pmDataCol > 0 ? row[pmDataCol - 1] : '') || row[maintCol - 1] || '';
+      if (prevRaw && typeof prevRaw === 'string' && prevRaw.trim().charAt(0) === '{') {
+        prevPmObj = JSON.parse(prevRaw);
+      }
+    } catch (ePrev) {}
+
+    const techNamesList = [];
+    if (act1) techNamesList.push(resolvePerformerName(act1));
+    if (act2 && act2 !== act1) techNamesList.push(resolvePerformerName(act2));
+    if (act3 && act3 !== act1 && act3 !== act2) techNamesList.push(resolvePerformerName(act3));
+    const defaultReportedBy = techNamesList.join('\n');
+
+    let serialNoVal = ((pmReport && pmReport.serialNo) || prevPmObj.serialNo || '').toString().trim();
+    if (!serialNoVal || serialNoVal === '-') {
+      const eqItem = getEquipmentItemFromMaster(row[5]);
+      if (eqItem && eqItem.serialNo) serialNoVal = eqItem.serialNo;
+    }
+
+    // คงชื่อผู้ตรวจสอบ/อนุมัติเดิมไว้เสมอ (ห้ามล้างหรือแทนที่ด้วยชื่อ Admin)
+    let preservedVerifiedBy = prevPmObj.verifiedBy || '';
+    if (!preservedVerifiedBy) {
+      const verLines = [];
+      if (existingSupName) verLines.push(existingSupName);
+      if (existingMgrName && verLines.indexOf(existingMgrName) === -1) verLines.push(existingMgrName);
+      preservedVerifiedBy = verLines.join('\n');
+    }
+    const preservedVerifiedDate = finalMgrDate || finalSupDate || prevPmObj.verifiedDate || '';
+
+    const reportObj = {
+      gseNumber: row[5] || '',
+      serialNo: serialNoVal,
+      chaNo: 'N/A',
+      engNo: 'N/A',
+      hrMeter: finalHrMeter,
+      workOrderNo: woNo,
+      checkLevel: (row[headers.indexOf('PmCheckLevel')] || row[8] || prevPmObj.checkLevel || '').toString().trim(),
+      sectionB: (pmReport && Array.isArray(pmReport.sectionB)) ? pmReport.sectionB : (prevPmObj.sectionB || []),
+      sectionC: (pmReport && Array.isArray(pmReport.sectionC)) ? pmReport.sectionC : (prevPmObj.sectionC || []),
+      checklist: (pmReport && Array.isArray(pmReport.checklist)) ? pmReport.checklist : (prevPmObj.checklist || []),
+      defectFound: ((pmReport && pmReport.defectFound) || prevPmObj.defectFound || 'NO').toString().toUpperCase().trim(),
+      rectification: (pmReport && pmReport.rectification !== undefined) ? pmReport.rectification : (prevPmObj.rectification || ''),
+      materials: (pmReport && Array.isArray(pmReport.materials)) ? pmReport.materials : (prevPmObj.materials || []),
+      reportedBy: ((pmReport && pmReport.reportedBy) || defaultReportedBy).toString().trim(),
+      verifiedBy: preservedVerifiedBy,
+      verifiedDate: preservedVerifiedDate,
+      reworkReason: '',
+      completedAt: prevPmObj.completedAt || timestamp,
+      completeDate: newCompleteDate,
+      completeTime: newCompleteTime,
+      lastAdminEditBy: empId,
+      lastAdminEditAt: timestamp
+    };
+    const reportJson = JSON.stringify(reportObj);
+
+    // อัปเดต Requests (คง Status เดิม + คงชื่อ Sup/Manager เดิม)
+    sheet.getRange(rowIndex, 20).setValue(timestamp); // LastModified
+    if (pmDataCol > 0) setPlainTextCell(sheet, rowIndex, pmDataCol, reportJson);
+    setPlainTextCell(sheet, rowIndex, maintCol, reportJson);
+
+    setPlainTextCell(sheet, rowIndex, 22, act1);
+    setPlainTextCell(sheet, rowIndex, 23, act2);
+    setPlainTextCell(sheet, rowIndex, 24, act3);
+    sheet.getRange(rowIndex, 26).setNumberFormat('@STRING@').setValue(newCompleteDate); // CompleteDate
+    sheet.getRange(rowIndex, 27).setNumberFormat('@STRING@').setValue(newCompleteTime); // CompleteTime
+    setPlainTextCell(sheet, rowIndex, 28, techName);
+    sheet.getRange(rowIndex, 29).setNumberFormat('@STRING@').setValue(newCompleteDate); // TechnicianDate
+    sheet.getRange(rowIndex, 30).setNumberFormat('@STRING@').setValue(newCompleteTime); // TechnicianTime
+
+    if (pmReport && Array.isArray(pmReport.materials)) {
+      const spareList = pmReport.materials.map(function(m, idx) {
+        return {
+          itemNo: m.no || (idx + 1),
+          sparePartName: m.desc || m.name || m.sparePartName || '',
+          partNo: m.partNo || '',
+          qty: m.qty || 1,
+          typeModel: m.snBatch || m.typeModel || '',
+          price: m.price || ''
+        };
+      });
+      saveSpareParts(actualUuid, reqId, woNo, spareList, act1);
+    }
+
+    // ซิงค์วันที่ปิดงาน (Col J), W/O (Col D) และรายชื่อช่าง (Col K-M) ไปยังชีต "บันทึกการเปิด W/O" โดยคง Col E/F เดิม
+    let woSynced = false;
+    try {
+      const eqCode = row[5] || '';
+      const damageApp = row[8] || '';
+      const dateObj = parseDateString(informDate);
+      const woSheet = getOrCreateWoMonthSheet(dateObj);
+      if (woSheet) {
+        const headerRow = findWoHeaderRow(woSheet);
+        const targetRow = findWoRowByUUID(woSheet, headerRow, actualUuid, woNo, eqCode, damageApp);
+        if (targetRow) {
+          if (woNo) woSheet.getRange(targetRow, 4).setValue(woNo);
+          const techDateObj = parseDateString(newCompleteDate) || now;
+          const woCloseDateStr = (techDateObj.getMonth() + 1) + '/' + techDateObj.getDate() + '/' + techDateObj.getFullYear();
+          woSheet.getRange(targetRow, 10).setValue(woCloseDateStr);
+          woSheet.getRange(targetRow, 11).setValue(act1 || '');
+          woSheet.getRange(targetRow, 12).setValue(act2 || '');
+          woSheet.getRange(targetRow, 13).setValue(act3 || '');
+          woSynced = true;
+        }
+      }
+    } catch (woSyncErr) {
+      Logger.log('Warning syncing admin PM edit to WO sheet: ' + woSyncErr.message);
+    }
+
+    SpreadsheetApp.flush();
+    clearDashboardCache();
+
+    return {
+      success: true,
+      message: 'บันทึกการแก้ไขใบงาน PM เรียบร้อยแล้ว (คงสถานะ "' + currentStatus + '"' + (woSynced ? ' และอัปเดตชีต W/O แล้ว' : '') + ')',
+      status: currentStatus,
+      actionBy1: act1,
+      actionBy2: act2,
+      actionBy3: act3,
+      technicianName: techName,
+      completeDate: newCompleteDate,
+      completeTime: newCompleteTime,
+      supervisorDate: finalSupDate,
+      managerDate: finalMgrDate,
+      workOrderNo: woNo,
+      hrKm: finalHrMeter,
+      woSynced: woSynced,
+      reportData: reportObj
+    };
+  } catch (err) {
+    Logger.log('Error in adminUpdateCompletedPmTaskCard: ' + err.message);
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }
 

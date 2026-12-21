@@ -5259,9 +5259,16 @@ function openPmRowMoreMenu(btn, index, uuid, reqId, event) {
  const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
  const isAdmin = userRole === 'admin';
  const reqStatus = (r.Status || 'รอดำเนินการ').toString().trim();
+ const isCompletedPm = reqStatus === 'COMPLETE' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)';
  const primaryWasCloseWo = isAdmin && reqStatus === 'COMPLETE';
  const items = [];
- if (primaryWasCloseWo) {
+ if (isAdmin && isCompletedPm) {
+  items.push({
+   icon: 'fas fa-user-shield',
+   label: 'แก้ไขใบงาน PM ที่ปิดแล้ว (Admin)',
+   onClick: function() { handlePmOpenCardRow(index, uuid, reqId); }
+  });
+ } else if (primaryWasCloseWo) {
   items.push({
    icon: 'fas fa-calendar-check',
    label: 'เปิดใบงาน PM Task Card',
@@ -7241,6 +7248,12 @@ function configurePmActionButtons(req) {
  const isMgr = userRole === 'manager';
  const reqStatus = (req.Status || 'รอดำเนินการ').toString().trim();
  const btnTech = document.getElementById('btnPmTechSubmit');
+ const btnAdminSaveCompleted = document.getElementById('btnPmAdminSaveCompleted');
+ const adminEditBanner = document.getElementById('pmTcAdminEditBanner');
+ const adminSupDateWrap = document.getElementById('pmTcAdminSupDateWrap');
+ const adminSupDateInput = document.getElementById('pmTcAdminEditSupDate');
+ const adminMgrDateWrap = document.getElementById('pmTcAdminMgrDateWrap');
+ const adminMgrDateInput = document.getElementById('pmTcAdminEditMgrDate');
  const btnSup = document.getElementById('btnPmSupSign');
  const btnSupReject = document.getElementById('btnPmSupReject');
  const btnMgr = document.getElementById('btnPmMgrSign');
@@ -7255,22 +7268,44 @@ function configurePmActionButtons(req) {
  if (btnSaveWo) {
   btnSaveWo.style.display = isAdmin ? 'inline-flex' : 'none';
  }
- const canTechEdit = (isAdmin && reqStatus !== 'เสร็จสิ้น' && reqStatus !== 'เสร็จสิ้น (Return to Service)') ||
-           ((isTech || isSup) && reqStatus !== 'COMPLETE' && reqStatus !== 'เสร็จสิ้น' && reqStatus !== 'เสร็จสิ้น (Return to Service)');
+ const isCompletedPm = reqStatus === 'COMPLETE' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)';
+ const isAdminCompletedEdit = isAdmin && isCompletedPm;
+ const canTechEdit = !isCompletedPm && (isAdmin || isTech || isSup);
+ const canEditFields = canTechEdit || isAdminCompletedEdit;
  if (btnTech) btnTech.style.display = canTechEdit ? 'inline-flex' : 'none';
+ if (btnAdminSaveCompleted) btnAdminSaveCompleted.style.display = isAdminCompletedEdit ? 'inline-flex' : 'none';
+ if (adminEditBanner) adminEditBanner.style.display = isAdminCompletedEdit ? 'block' : 'none';
  const techDateEl = document.getElementById('pmTcTechDate');
  if (techDateEl) {
-  techDateEl.readOnly = !canTechEdit;
-  techDateEl.disabled = !canTechEdit;
-  techDateEl.style.background = canTechEdit ? '#FFFFFF' : '#F1F5F9';
-  techDateEl.style.cursor = canTechEdit ? 'pointer' : 'not-allowed';
+  techDateEl.readOnly = !canEditFields;
+  techDateEl.disabled = !canEditFields;
+  techDateEl.style.background = canEditFields ? '#FFFFFF' : '#F1F5F9';
+  techDateEl.style.cursor = canEditFields ? 'pointer' : 'not-allowed';
  }
  const techTimeEl = document.getElementById('pmTcTechTime');
  if (techTimeEl) {
-  techTimeEl.readOnly = !canTechEdit;
-  techTimeEl.disabled = !canTechEdit;
-  techTimeEl.style.background = canTechEdit ? '#FFFFFF' : '#F1F5F9';
-  techTimeEl.style.cursor = canTechEdit ? 'pointer' : 'not-allowed';
+  techTimeEl.readOnly = !canEditFields;
+  techTimeEl.disabled = !canEditFields;
+  techTimeEl.style.background = canEditFields ? '#FFFFFF' : '#F1F5F9';
+  techTimeEl.style.cursor = canEditFields ? 'pointer' : 'not-allowed';
+ }
+ const todayIsoForAdmin = formatDateForInput(new Date());
+ const planDateIsoForAdmin = toInputDateYYYYMMDD(req.InformDate || req.TargetDate);
+ const hasSupSigned = !!(req.SupervisorName && String(req.SupervisorName).trim());
+ if (adminSupDateWrap) adminSupDateWrap.style.display = (isAdminCompletedEdit && hasSupSigned) ? 'block' : 'none';
+ if (adminSupDateInput) {
+  adminSupDateInput.max = todayIsoForAdmin;
+  if (planDateIsoForAdmin) adminSupDateInput.min = planDateIsoForAdmin;
+  else adminSupDateInput.removeAttribute('min');
+  adminSupDateInput.value = (isAdminCompletedEdit && hasSupSigned) ? toInputDateYYYYMMDD(req.SupervisorDate || '') : '';
+ }
+ const hasMgrSigned = !!(req.ManagerName && String(req.ManagerName).trim());
+ if (adminMgrDateWrap) adminMgrDateWrap.style.display = (isAdminCompletedEdit && hasMgrSigned) ? 'block' : 'none';
+ if (adminMgrDateInput) {
+  adminMgrDateInput.max = todayIsoForAdmin;
+  if (planDateIsoForAdmin) adminMgrDateInput.min = planDateIsoForAdmin;
+  else adminMgrDateInput.removeAttribute('min');
+  adminMgrDateInput.value = (isAdminCompletedEdit && hasMgrSigned) ? toInputDateYYYYMMDD(req.ManagerDate || '') : '';
  }
  const canSupAct = (isSup || isAdmin) && reqStatus === 'รอ Supervisor ตรวจสอบ';
  if (btnSup) btnSup.style.display = canSupAct ? 'inline-flex' : 'none';
@@ -7457,6 +7492,201 @@ function handlePmTechnicianSubmit(skipChecklistConfirm) {
    showToast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err), 'error');
   })
   .submitPmTaskCardReport(targetDraftId, pmReport, userEmpId);
+}
+function handlePmAdminSaveCompleted() {
+ if (!currentActivePmRequest) return;
+ const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
+ if (userRole !== 'admin') {
+  showToast('ปฏิเสธสิทธิ์: เฉพาะ Admin เท่านั้นที่สามารถแก้ไขใบงาน PM ที่ปิดแล้วได้', 'error');
+  return;
+ }
+ const sel1 = document.getElementById('pmTcActionBy1');
+ const act1 = sel1 ? sel1.value : '';
+ const act2 = document.getElementById('pmTcActionBy2') ? document.getElementById('pmTcActionBy2').value : '';
+ const act3 = document.getElementById('pmTcActionBy3') ? document.getElementById('pmTcActionBy3').value : '';
+ if (!act1) {
+  showToast('กรุณาระบุช่างผู้ปฏิบัติงานหลัก (Action By 1)', 'error');
+  if (sel1) sel1.focus();
+  return;
+ }
+ const hrInput = document.getElementById('pmTcHrKm');
+ const hrErr = document.getElementById('pmTcHrKmError');
+ const rawHr = hrInput ? hrInput.value.trim() : '';
+ const isNoEngine = typeof isNonEngineGse === 'function' && isNonEngineGse(currentActivePmRequest.EquipmentCode, currentActivePmRequest.EquipmentName);
+ const numericHr = rawHr ? Number(rawHr.replace(/,/g, '')) : NaN;
+ const isHrValid = isNoEngine
+  ? (!rawHr || rawHr.toUpperCase() === 'N/A' || rawHr === '-' || (!isNaN(numericHr) && isFinite(numericHr) && numericHr >= 0))
+  : (rawHr !== '' && !isNaN(numericHr) && isFinite(numericHr) && numericHr >= 0);
+ if (!isHrValid) {
+  if (hrInput) {
+   hrInput.classList.add('input-invalid');
+   hrInput.focus();
+  }
+  if (hrErr) hrErr.classList.add('visible');
+  showToast('กรุณากรอกค่า HR METER (ชม./กม.) เป็นตัวเลขที่ถูกต้อง (≥ 0)', 'error');
+  return;
+ }
+ if (hrInput) hrInput.classList.remove('input-invalid');
+ if (hrErr) hrErr.classList.remove('visible');
+ const isDefectYes = document.getElementById('pmDefectRadioYes').checked;
+ const rectification = document.getElementById('pmTcRectification').value.trim();
+ if (isDefectYes && !rectification) {
+  showToast('คำเตือน: คุณระบุว่าพบ Defect กรุณาระบุรายละเอียดการแก้ไข (Rectification Actions)', 'error');
+  document.getElementById('pmTcRectification').focus();
+  return;
+ }
+ const chkBoxes = document.querySelectorAll('.pm-chk-box');
+ const checklist = [];
+ chkBoxes.forEach(function(box) {
+  checklist.push({
+   no: parseInt(box.getAttribute('data-no'), 10),
+   order: parseInt(box.getAttribute('data-order') || '0', 10),
+   checked: box.checked
+  });
+ });
+ const sectionB = [];
+ document.querySelectorAll('#pmTcToolsTbody .pm-tool-row').forEach(function(tr) {
+  const ref = tr.querySelector('.pm-tool-ref').value.trim();
+  const desc = tr.querySelector('.pm-tool-desc').value.trim();
+  if (ref || desc) sectionB.push({ ref: ref, desc: desc });
+ });
+ const sectionC = [];
+ document.querySelectorAll('#pmTcConsumablesTbody .pm-cons-row').forEach(function(tr) {
+  const desc = tr.querySelector('.pm-cons-desc').value.trim();
+  const spec = tr.querySelector('.pm-cons-spec').value.trim();
+  if (desc || spec) sectionC.push({ desc: desc, spec: spec });
+ });
+ const materials = [];
+ document.querySelectorAll('#pmTcMaterialsTbody .pm-mat-row').forEach(function(tr, idx) {
+  const desc = tr.querySelector('.pm-mat-desc').value.trim();
+  const partNo = tr.querySelector('.pm-mat-partno').value.trim();
+  const qty = parseInt(tr.querySelector('.pm-mat-qty').value, 10) || 1;
+  const snBatch = tr.querySelector('.pm-mat-snbatch').value.trim();
+  if (desc || partNo) materials.push({ no: idx + 1, desc: desc, sparePartName: desc, partNo: partNo, qty: qty, snBatch: snBatch });
+ });
+ const reportedBy = document.getElementById('pmTcReportedByPreview').textContent.trim();
+ const woNoVal = document.getElementById('pmTcWoNo') ? document.getElementById('pmTcWoNo').value.trim().replace(/\D/g, '') : '';
+ const rawTechDate = document.getElementById('pmTcTechDate') ? document.getElementById('pmTcTechDate').value.trim() : '';
+ const rawTechTime = document.getElementById('pmTcTechTime') ? document.getElementById('pmTcTechTime').value.trim() : '';
+ const informDateStr = currentActivePmRequest.InformDate || currentActivePmRequest.TargetDate || '';
+ const pmDateCheck = validateClientActionDate(rawTechDate || getLocalTodayIso(), informDateStr, 'วันที่ทำ PM เสร็จ');
+ if (!pmDateCheck.valid) {
+  showToast(pmDateCheck.message, 'error');
+  const tdEl = document.getElementById('pmTcTechDate');
+  if (tdEl) tdEl.focus();
+  return;
+ }
+ const selectedCompleteDate = pmDateCheck.dmy;
+ const selectedCompleteTime = toInputTimeHHMM(rawTechTime) || toInputTimeHHMM(new Date());
+
+ let selectedSupDate = '';
+ const supDateEl = document.getElementById('pmTcAdminEditSupDate');
+ const supDateWrap = document.getElementById('pmTcAdminSupDateWrap');
+ if (supDateWrap && supDateWrap.style.display !== 'none' && supDateEl && supDateEl.value.trim()) {
+  const supCheck = validateClientActionDate(supDateEl.value.trim(), informDateStr, 'วันที่ Supervisor ตรวจสอบ');
+  if (!supCheck.valid) {
+   showToast(supCheck.message, 'error');
+   supDateEl.focus();
+   return;
+  }
+  selectedSupDate = supCheck.dmy;
+ }
+
+ let selectedMgrDate = '';
+ const mgrDateEl = document.getElementById('pmTcAdminEditMgrDate');
+ const mgrDateWrap = document.getElementById('pmTcAdminMgrDateWrap');
+ if (mgrDateWrap && mgrDateWrap.style.display !== 'none' && mgrDateEl && mgrDateEl.value.trim()) {
+  const mgrCheck = validateClientActionDate(mgrDateEl.value.trim(), informDateStr, 'วันที่ Manager อนุมัติ');
+  if (!mgrCheck.valid) {
+   showToast(mgrCheck.message, 'error');
+   mgrDateEl.focus();
+   return;
+  }
+  selectedMgrDate = mgrCheck.dmy;
+ }
+
+ const reqRef = currentActivePmRequest;
+ const reqStatus = (reqRef.Status || '').toString().trim();
+ const normalizedSubHr = normalizePmHrMeter(rawHr, reqRef.EquipmentCode, reqRef.EquipmentName);
+ const pmReport = {
+  actionBy1: act1,
+  actionBy2: act2,
+  actionBy3: act3,
+  workOrderNo: woNoVal,
+  hrKm: normalizedSubHr,
+  hrMeter: normalizedSubHr,
+  serialNo: document.getElementById('pmTcSerNo').value.trim(),
+  completeDate: selectedCompleteDate,
+  completeTime: selectedCompleteTime,
+  supervisorDate: selectedSupDate,
+  managerDate: selectedMgrDate,
+  sectionB: sectionB,
+  sectionC: sectionC,
+  checklist: checklist,
+  defectFound: isDefectYes ? 'YES' : 'NO',
+  rectification: rectification,
+  materials: materials,
+  reportedBy: reportedBy
+ };
+
+ const summaryLines = [
+  'ใบงาน: ' + (reqRef.EquipmentCode || '') + (woNoVal ? ' (W/O: ' + woNoVal + ')' : ''),
+  'วันที่ทำเสร็จใหม่: ' + selectedCompleteDate + ' ' + selectedCompleteTime + ' น.'
+ ];
+ if (selectedSupDate) summaryLines.push('วันที่ Supervisor ตรวจสอบ: ' + selectedSupDate);
+ if (selectedMgrDate) summaryLines.push('วันที่ Manager อนุมัติ: ' + selectedMgrDate);
+ summaryLines.push('• คงสถานะ "' + reqStatus + '" และชื่อผู้ลงนาม Sup/Manager เดิมไว้ครบ');
+ summaryLines.push('• ซิงค์วันที่ปิดงานไปยังชีต W/O อัตโนมัติ');
+
+ openAppConfirmModal(
+  'ยืนยันการแก้ไขใบงาน PM ที่ปิดแล้ว (Admin)',
+  summaryLines.join('\n'),
+  function() {
+   const userEmpId = currentUser ? currentUser.employeeId : '';
+   const targetId = reqRef.UUID || reqRef.RequestID || '';
+   showLoading('กำลังบันทึกการแก้ไขและซิงค์ชีต W/O...');
+   google.script.run
+    .withSuccessHandler(function(res) {
+     try {
+      if (res && res.success) {
+       clearLocalDraft('pm', targetId);
+       showToast(res.message || 'บันทึกการแก้ไขใบงาน PM สำเร็จ', 'success');
+       if (res.reportData) {
+        reqRef.PmChecklistData = JSON.stringify(res.reportData);
+        reqRef.MaintenanceDetails = JSON.stringify(res.reportData);
+       }
+       reqRef.Status = res.status || reqRef.Status;
+       reqRef.ActionBy1 = res.actionBy1 || act1;
+       reqRef.ActionBy2 = res.actionBy2 || act2;
+       reqRef.ActionBy3 = res.actionBy3 || act3;
+       reqRef.TechnicianName = res.technicianName || reqRef.TechnicianName;
+       reqRef.CompleteDate = res.completeDate || selectedCompleteDate || reqRef.CompleteDate;
+       reqRef.CompleteTime = res.completeTime || selectedCompleteTime || reqRef.CompleteTime;
+       reqRef.TechnicianDate = res.completeDate || selectedCompleteDate || reqRef.TechnicianDate;
+       reqRef.TechnicianTime = res.completeTime || selectedCompleteTime || reqRef.TechnicianTime;
+       if (res.supervisorDate) reqRef.SupervisorDate = res.supervisorDate;
+       if (res.managerDate) reqRef.ManagerDate = res.managerDate;
+       if (res.workOrderNo) reqRef.WorkOrderNo = res.workOrderNo;
+       if (res.hrKm !== undefined) reqRef.HrKm = res.hrKm;
+       syncPmRecordAndPersistCache(reqRef);
+       recomputeAndUpdateCounts();
+       filterPmTable();
+       closePmTaskCardModal(true);
+      } else {
+       showToast((res && res.message) ? res.message : 'เกิดข้อผิดพลาดในการบันทึก', 'error');
+      }
+     } finally {
+      hideLoading();
+     }
+    })
+    .withFailureHandler(function(err) {
+     hideLoading();
+     showToast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err), 'error');
+    })
+    .adminUpdateCompletedPmTaskCard(targetId, pmReport, userEmpId);
+  },
+  false
+ );
 }
 function handlePmRejectTaskCard(roleLabel) {
  if (!currentActivePmRequest) return;
