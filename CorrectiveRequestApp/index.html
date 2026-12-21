@@ -177,6 +177,24 @@
       </div>
      </button>
     </div>
+    <div id="myAssignedJobsBannerCm" class="assigned-jobs-banner" style="display:none;">
+     <div class="assigned-jobs-banner-left">
+      <div class="assigned-jobs-banner-icon"><i class="fas fa-thumbtack"></i></div>
+      <div>
+       <div class="assigned-jobs-banner-title" id="myAssignedBannerCmTitle">คุณได้รับมอบหมายให้ปิดงาน</div>
+       <div class="assigned-jobs-banner-sub" id="myAssignedBannerCmSub">กรุณาตรวจสอบและดำเนินการปิดงานที่ได้รับมอบหมาย</div>
+      </div>
+     </div>
+     <div class="assigned-jobs-banner-actions">
+      <button type="button" class="btn btn-sm btn-assigned-cta" id="btnBannerViewAssignedCm" onclick="openMyAssignedJobsFromBanner('cm')">
+       <i class="fas fa-filter"></i> ดูงาน CM ของฉัน
+      </button>
+      <button type="button" class="btn btn-sm btn-outline" id="btnBannerJumpAssignedPm" style="display:none;" onclick="openMyAssignedJobsFromBanner('pm')">
+       <i class="fas fa-tools"></i> ดูงาน PM ของฉัน
+      </button>
+      <button type="button" class="btn-banner-dismiss" onclick="dismissMyAssignedBanner()" title="ซ่อนแถบแจ้งเตือนชั่วคราว" aria-label="ปิดแถบแจ้งเตือน"><i class="fas fa-times"></i></button>
+     </div>
+    </div>
     <div class="toolbar">
      <div class="toolbar-left">
       <button type="button" class="btn btn-primary" onclick="showCreateForm()">
@@ -184,6 +202,9 @@
       </button>
       <button type="button" class="btn btn-filter-chip" id="btnCmMyPending" onclick="toggleCmMyPending()" aria-pressed="false" title="กรองเฉพาะใบงานที่รอการดำเนินการของคุณ">
        <i class="fas fa-user-clock"></i> งานที่รอฉัน
+      </button>
+      <button type="button" class="btn btn-filter-chip btn-assigned-chip" id="btnFilterCmAssignedMe" style="display:none;" onclick="toggleCmAssignedToMeFilter()" aria-pressed="false" title="กรองเฉพาะใบแจ้งซ่อม CM ที่ถูก Assign ให้คุณเป็นผู้ปิดงาน">
+       <i class="fas fa-thumbtack"></i> งานที่มอบหมายให้ฉัน (<span id="cmAssignedMeCount">0</span>)
       </button>
       <button type="button" class="btn btn-outline btn-scan-filter" id="btnFilterScanCm" style="display:none;" onclick="togglePendingScanFilterCm()" title="กรองเฉพาะใบงานที่ปิดแล้วแต่ยังไม่ได้สแกนเก็บลง Drive กลาง (เฉพาะ Admin)">
        <i class="fas fa-folder-open"></i> รอสแกน Drive (<span id="cmPendingScanCount">0</span>)
@@ -333,6 +354,24 @@
       </button>
      </div>
     </div>
+    <div id="myAssignedJobsBannerPm" class="assigned-jobs-banner" style="display:none;">
+     <div class="assigned-jobs-banner-left">
+      <div class="assigned-jobs-banner-icon"><i class="fas fa-thumbtack"></i></div>
+      <div>
+       <div class="assigned-jobs-banner-title" id="myAssignedBannerPmTitle">คุณได้รับมอบหมายให้ปิดงาน PM</div>
+       <div class="assigned-jobs-banner-sub" id="myAssignedBannerPmSub">กรุณาตรวจสอบและดำเนินการปิดงานที่ได้รับมอบหมาย</div>
+      </div>
+     </div>
+     <div class="assigned-jobs-banner-actions">
+      <button type="button" class="btn btn-sm btn-assigned-cta" id="btnBannerViewAssignedPm" onclick="openMyAssignedJobsFromBanner('pm')">
+       <i class="fas fa-filter"></i> ดูงาน PM ของฉัน
+      </button>
+      <button type="button" class="btn btn-sm btn-outline" id="btnBannerJumpAssignedCm" style="display:none;" onclick="openMyAssignedJobsFromBanner('cm')">
+       <i class="fas fa-wrench"></i> ดูงาน CM ของฉัน
+      </button>
+      <button type="button" class="btn-banner-dismiss" onclick="dismissMyAssignedBanner()" title="ซ่อนแถบแจ้งเตือนชั่วคราว" aria-label="ปิดแถบแจ้งเตือน"><i class="fas fa-times"></i></button>
+     </div>
+    </div>
     <div id="pmOverdueAlertBanner" class="pm-overdue-banner" style="display:none;">
      <div class="pm-overdue-banner-left">
       <div class="pm-overdue-banner-icon"><i class="fas fa-fire"></i></div>
@@ -363,6 +402,9 @@
       </button>
       <button type="button" class="btn btn-filter-chip" id="btnPmMyPending" onclick="togglePmMyPending()" aria-pressed="false" title="กรองเฉพาะแผน PM ที่รอการดำเนินการของคุณ">
        <i class="fas fa-user-clock"></i> งานที่รอฉัน
+      </button>
+      <button type="button" class="btn btn-filter-chip btn-assigned-chip" id="btnFilterPmAssignedMe" style="display:none;" onclick="togglePmAssignedToMeFilter()" aria-pressed="false" title="กรองเฉพาะใบงาน PM ที่ถูก Assign ให้คุณเป็นผู้ปิดงาน">
+       <i class="fas fa-thumbtack"></i> งานที่มอบหมายให้ฉัน (<span id="pmAssignedMeCount">0</span>)
       </button>
       <button type="button" class="btn btn-filter-chip btn-overdue-chip" id="btnPmOverdueFilter" onclick="togglePmOverdueFilter()" aria-pressed="false" title="กรองเฉพาะแผน PM ที่เลยกำหนดแล้วยังไม่เสร็จ">
        <i class="fas fa-fire"></i> เกินกำหนด (<span id="pmOverdueCountBadge">0</span>)
@@ -2474,7 +2516,10 @@
        <select id="umRoleFilter" class="filter-select" onchange="renderUserManagerList()" style="width:135px;">
         <option value="">ทุกสิทธิ์ (All)</option>
         <option value="admin">ADMIN</option><option value="manager">MANAGER</option>
-        <option value="supervisor">SUPERVISOR</option><option value="technician">TECHNICIAN</option>
+        <option value="supervisor">SUPERVISOR</option>
+        <option value="lead_technician">LEAD TECH</option>
+        <option value="senior_technician">SENIOR TECH</option>
+        <option value="technician">TECHNICIAN</option>
         <option value="user">USER ทั่วไป</option>
        </select>
       </div>
@@ -2508,6 +2553,8 @@
         <select id="umRole" class="filter-select u-w-full" style="font-weight:700;" onchange="handleUmRoleChange()">
          <option value="user">USER — ผู้ใช้งานทั่วไป / ผู้แจ้งซ่อม</option>
          <option value="technician">TECHNICIAN — ช่างซ่อมบำรุง (แสดงในตัวเลือกช่าง CM &amp; PM)</option>
+         <option value="senior_technician">SENIOR TECHNICIAN — ช่างอาวุโส (ปิดงาน + Assign งานให้ช่างได้)</option>
+         <option value="lead_technician">LEAD TECHNICIAN — หัวหน้าชุดช่าง (ปิดงาน + Assign งานให้ช่างได้)</option>
          <option value="supervisor">SUPERVISOR — หัวหน้างาน (ตรวจสอบใบแจ้งซ่อม &amp; PM)</option>
          <option value="manager">MANAGER — ผู้จัดการ (อนุมัติใบแจ้งซ่อม &amp; PM)</option>
          <option value="admin">ADMIN — ผู้ดูแลระบบ (สิทธิ์เต็มทุกเมนู)</option>
@@ -2524,7 +2571,7 @@
         </div>
        </div>
        <div class="m-alert-teal u-mb-14">
-        <i class="fas fa-info-circle"></i> <strong>หมายเหตุ:</strong> เฉพาะรหัส <code>TLxxxxxx</code> ที่มีรายชื่อในระบบเท่านั้นที่จะล็อกอินได้ และหากเลือกสิทธิ์ <b>TECHNICIAN</b> ชื่อจะถูกเพิ่มเข้าตัวเลือกช่างอัตโนมัติ
+        <i class="fas fa-info-circle"></i> <strong>หมายเหตุ:</strong> เฉพาะรหัส <code>TLxxxxxx</code> ที่มีรายชื่อในระบบเท่านั้นที่จะล็อกอินได้ และหากเลือกสิทธิ์ <b>TECHNICIAN / SENIOR / LEAD</b> ชื่อจะถูกเพิ่มเข้าตัวเลือกช่างและรายการ Assign อัตโนมัติ
        </div>
        <div class="u-flex-wrap" style="justify-content:space-between; gap:8px;">
         <button type="button" class="btn btn-danger" id="btnUmDeleteCurrent" onclick="handleDeleteUserFromEditor()" style="display:none;"><i class="fas fa-trash-alt"></i> ลบ User ID นี้</button>
@@ -2547,6 +2594,8 @@
           <select id="umBulkDefaultRole" class="filter-select u-w-full" onchange="handleUmBulkDefaultRoleChange()">
            <option value="user">USER — ผู้ใช้งานทั่วไป</option>
            <option value="technician">TECHNICIAN — ช่างซ่อมบำรุง</option>
+           <option value="senior_technician">SENIOR TECHNICIAN — ช่างอาวุโส (Assign งานได้)</option>
+           <option value="lead_technician">LEAD TECHNICIAN — หัวหน้าชุดช่าง (Assign งานได้)</option>
            <option value="supervisor">SUPERVISOR — หัวหน้างาน</option>
            <option value="manager">MANAGER — ผู้จัดการ</option>
            <option value="admin">ADMIN — ผู้ดูแลระบบ</option>
@@ -2783,6 +2832,33 @@
    </div>
    <div class="modal-footer m-ftr" style="background:transparent; padding:12px 0 0 0; margin-top:14px;">
     <button type="button" id="btnWhatsNewConfirm" class="btn btn-accent" onclick="confirmWhatsNewModal()"><i class="fas fa-check"></i> รับทราบ / เริ่มใช้งาน</button>
+   </div>
+  </div>
+ </div>
+ <div id="assignJobModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="assignJobModalTitle" style="display:none; z-index:10020;">
+  <div class="modal-content assign-modal-content">
+   <div class="modal-header assign-modal-header">
+    <div>
+     <h3 id="assignJobModalTitle" style="margin:0; font-size:1.08rem; color:var(--ink);"><i class="fas fa-user-check" style="color:#4338CA;"></i> มอบหมายช่างผู้รับผิดชอบ (Assign งาน)</h3>
+     <div id="assignJobModalSub" style="font-size:0.84rem; color:var(--ink-muted); margin-top:4px;">เลือกช่างที่ลงมือทำใบงานนี้ (เลือกได้หลายคน) เพื่อกำหนดให้เป็นผู้ปิดงาน</div>
+    </div>
+    <button type="button" class="btn-icon-close" onclick="closeAssignJobModal()" aria-label="ปิดหน้าต่าง">&times;</button>
+   </div>
+   <div id="assignJobSummaryBox" class="assign-job-summary"></div>
+   <div class="assign-search-row">
+    <div style="position:relative; flex:1;">
+     <i class="fas fa-search" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--ink-muted); font-size:0.85rem;"></i>
+     <input type="text" id="assignTechSearchInput" class="form-control" placeholder="พิมพ์ชื่อหรือรหัส TLxxxxxx เพื่อค้นหาช่าง..." oninput="renderAssignTechChecklist()" style="padding-left:32px;">
+    </div>
+    <span id="assignSelectedCountBadge" class="assign-count-pill">เลือกแล้ว 0 คน</span>
+   </div>
+   <div id="assignTechChecklist" class="assign-tech-checklist"></div>
+   <div class="modal-actions assign-modal-footer">
+    <button type="button" id="btnAssignClearAll" class="btn btn-outline-danger" onclick="handleClearAssignJob()" style="display:none; margin-right:auto;">
+     <i class="fas fa-user-times"></i> ล้างการมอบหมาย
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="closeAssignJobModal()"><i class="fas fa-times"></i> ยกเลิก</button>
+    <button type="button" id="btnAssignSaveSubmit" class="btn btn-primary" onclick="handleSaveAssignJob()"><i class="fas fa-check"></i> บันทึกการมอบหมาย</button>
    </div>
   </div>
  </div>

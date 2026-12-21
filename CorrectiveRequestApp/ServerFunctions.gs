@@ -15,20 +15,21 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v209',
+  version: 'v210',
   ackVersion: 'v202',
   releaseDate: '21/12/2026',
-  targetRoles: ['admin', 'supervisor', 'manager'],
+  targetRoles: ['technician', 'senior_technician', 'lead_technician', 'supervisor', 'manager', 'admin'],
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v209 (แก้ Import Excel บอร์ด PM + เพิ่มโหมดฟอร์มเปล่า)',
-  summary: 'แก้บั๊กอัปโหลด Excel ในหน้าพิมพ์แผน PM แปะบอร์ด (A4) ให้จับคู่หัวคอลัมน์จริง (GSE No., PM Schedule, W/O No., Original Plan Month) ไม่ซ้อนทับและไม่ปน Overdue จาก W/O พร้อมเพิ่มปุ่ม "ฟอร์มเปล่า (Import Excel)"',
+  title: 'อัปเดตระบบเป็น v210 (เพิ่มตำแหน่ง Senior/Lead + ระบบ Assign งานให้ช่าง)',
+  summary: 'เพิ่มตำแหน่ง Senior Technician และ Lead Technician พร้อมระบบมอบหมายงาน (Assign) แบบเลือกช่างได้หลายคนทั้ง CM และ PM ล็อกสิทธิ์ให้ช่างที่ได้รับมอบหมายเป็นผู้ปิดงาน พร้อมแถบแจ้งเตือนงานของฉันบนหน้าเว็บ',
   highlights: [
-    'ตัวอ่านไฟล์ Excel แผน PM จับคู่ตามชื่อหัวคอลัมน์จริง (GSE No., PM Schedule, W/O No., Original Plan Month) พร้อมแยก Overdue อัตโนมัติไม่ซ้ำซ้อน',
-    'เพิ่มโหมด "ฟอร์มเปล่า (Import Excel)" สำหรับพิมพ์ฟอร์มเปล่าหรือนำเข้าไฟล์ Excel อย่างเดียวโดยไม่ต้องดึงข้อมูลจากระบบ'
+    'เพิ่มตำแหน่งใหม่ 2 ตำแหน่ง: Senior Technician และ Lead Technician (Admin ปรับตำแหน่งได้ในหน้าจัดการผู้ใช้)',
+    'ตำแหน่งตั้งแต่ Senior ขึ้นไปกด Assign ช่างแบบ Multi-choice ได้ทั้งหน้า CM และหน้า PM',
+    'ใบงานที่ Assign แล้วจะขึ้นชื่อช่างบนตาราง ล็อกสิทธิ์ให้เฉพาะช่างที่ถูก Assign ปิดงาน และขึ้นแถบแจ้งเตือนเจ้าตัวตอนเข้าระบบ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v209',
+  publicTitle: 'อัปเดตระบบเป็น v210',
   publicSummary: 'ปรับปรุงประสิทธิภาพและเสถียรภาพการทำงานของระบบ',
   publicHighlights: [
     'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ'
@@ -167,6 +168,70 @@ const TECHNICIAN_PROFILES = {
   'TL269690': 'Mr. Parit Suwannasri'
 };
 const TECHNICIAN_IDS = Object.keys(TECHNICIAN_PROFILES);
+
+// รายชื่อและข้อมูลช่างอาวุโส / หัวหน้าชุดช่าง (Senior Technician & Lead Technician — ซิงค์จากชีต Users)
+const SENIOR_TECHNICIAN_PROFILES = {};
+const SENIOR_TECHNICIAN_IDS = [];
+const LEAD_TECHNICIAN_PROFILES = {};
+const LEAD_TECHNICIAN_IDS = [];
+
+function isTechLikeRole_(role) {
+  const r = (role || '').toString().trim().toLowerCase();
+  return r === 'technician' || r === 'senior_technician' || r === 'lead_technician';
+}
+
+function canAssignJobsRole_(role) {
+  const r = (role || '').toString().trim().toLowerCase();
+  return r === 'senior_technician' || r === 'lead_technician' || r === 'supervisor' || r === 'manager' || r === 'admin';
+}
+
+function resolveEmployeeRole_(empId) {
+  const id = (empId || '').toString().trim().toUpperCase();
+  if (!id) return 'user';
+  if (ADMIN_IDS.includes(id)) return 'admin';
+  if (MANAGER_IDS.includes(id)) return 'manager';
+  if (SUPERVISOR_IDS.includes(id)) return 'supervisor';
+  if (LEAD_TECHNICIAN_IDS.includes(id)) return 'lead_technician';
+  if (SENIOR_TECHNICIAN_IDS.includes(id)) return 'senior_technician';
+  if (TECHNICIAN_IDS.includes(id)) return 'technician';
+  return 'user';
+}
+
+function resolveAnyProfileName_(empId) {
+  const id = (empId || '').toString().trim().toUpperCase();
+  if (!id) return '';
+  return LEAD_TECHNICIAN_PROFILES[id] ||
+         SENIOR_TECHNICIAN_PROFILES[id] ||
+         TECHNICIAN_PROFILES[id] ||
+         SUPERVISOR_PROFILES[id] ||
+         ADMIN_PROFILES[id] ||
+         MANAGER_PROFILES[id] ||
+         USER_PROFILES[id] || '';
+}
+
+function parseAssignedTechIdsStr_(raw) {
+  if (!raw) return [];
+  const parts = raw.toString().split(/[,;\n]+/);
+  const out = [];
+  const seen = {};
+  for (let i = 0; i < parts.length; i++) {
+    const id = parts[i].toString().trim().toUpperCase();
+    if (id && !seen[id]) {
+      seen[id] = true;
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+function canActorCloseAssignedJob_(assignedIdsRaw, actorEmpId, actorRole) {
+  const assignedIds = parseAssignedTechIdsStr_(assignedIdsRaw);
+  if (assignedIds.length === 0) return true;
+  const role = (actorRole || resolveEmployeeRole_(actorEmpId)).toString().trim().toLowerCase();
+  if (canAssignJobsRole_(role)) return true;
+  const id = (actorEmpId || '').toString().trim().toUpperCase();
+  return !!(id && assignedIds.includes(id));
+}
 
 // รายชื่อและข้อมูลผู้ใช้งานทั่วไป (General User Profiles - 41 ท่าน)
 const USER_PROFILES = {
@@ -317,6 +382,14 @@ function removeUserIdFromAllRoleLists(id) {
   const tIdx = TECHNICIAN_IDS.indexOf(id);
   if (tIdx !== -1) TECHNICIAN_IDS.splice(tIdx, 1);
 
+  delete SENIOR_TECHNICIAN_PROFILES[id];
+  const stIdx = SENIOR_TECHNICIAN_IDS.indexOf(id);
+  if (stIdx !== -1) SENIOR_TECHNICIAN_IDS.splice(stIdx, 1);
+
+  delete LEAD_TECHNICIAN_PROFILES[id];
+  const ltIdx = LEAD_TECHNICIAN_IDS.indexOf(id);
+  if (ltIdx !== -1) LEAD_TECHNICIAN_IDS.splice(ltIdx, 1);
+
   delete USER_PROFILES[id];
   delete USER_DEPARTMENTS[id];
   const uIdx = USER_IDS.indexOf(id);
@@ -393,6 +466,12 @@ function ensureDynamicUserProfilesLoaded(forceRefresh) {
       } else if (role === 'supervisor') {
         SUPERVISOR_PROFILES[id] = name;
         if (!SUPERVISOR_IDS.includes(id)) SUPERVISOR_IDS.push(id);
+      } else if (role === 'lead_technician') {
+        LEAD_TECHNICIAN_PROFILES[id] = name;
+        if (!LEAD_TECHNICIAN_IDS.includes(id)) LEAD_TECHNICIAN_IDS.push(id);
+      } else if (role === 'senior_technician') {
+        SENIOR_TECHNICIAN_PROFILES[id] = name;
+        if (!SENIOR_TECHNICIAN_IDS.includes(id)) SENIOR_TECHNICIAN_IDS.push(id);
       } else if (role === 'technician') {
         TECHNICIAN_PROFILES[id] = name;
         if (!TECHNICIAN_IDS.includes(id)) TECHNICIAN_IDS.push(id);
@@ -445,7 +524,7 @@ function buildUserNameToIdMap_() {
   Object.keys(ADMIN_PROFILES).forEach(function(id) {
     registerEntry(id, ADMIN_PROFILES[id], true);
   });
-  [MANAGER_PROFILES, SUPERVISOR_PROFILES, TECHNICIAN_PROFILES, USER_PROFILES].forEach(function(prof) {
+  [MANAGER_PROFILES, SUPERVISOR_PROFILES, LEAD_TECHNICIAN_PROFILES, SENIOR_TECHNICIAN_PROFILES, TECHNICIAN_PROFILES, USER_PROFILES].forEach(function(prof) {
     Object.keys(prof).forEach(function(id) {
       registerEntry(id, prof[id], false);
     });
@@ -501,12 +580,31 @@ function getTechniciansList() {
   ensureDynamicUserProfilesLoaded();
   const list = [];
   const seen = {};
+  LEAD_TECHNICIAN_IDS.forEach(function(id) {
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    list.push({
+      employeeId: id,
+      fullName: LEAD_TECHNICIAN_PROFILES[id],
+      role: 'lead_technician'
+    });
+  });
+  SENIOR_TECHNICIAN_IDS.forEach(function(id) {
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    list.push({
+      employeeId: id,
+      fullName: SENIOR_TECHNICIAN_PROFILES[id],
+      role: 'senior_technician'
+    });
+  });
   TECHNICIAN_IDS.forEach(function(id) {
     if (!id || seen[id]) return;
     seen[id] = true;
     list.push({
       employeeId: id,
-      fullName: TECHNICIAN_PROFILES[id]
+      fullName: TECHNICIAN_PROFILES[id],
+      role: 'technician'
     });
   });
   SUPERVISOR_IDS.forEach(function(id) {
@@ -514,7 +612,8 @@ function getTechniciansList() {
     seen[id] = true;
     list.push({
       employeeId: id,
-      fullName: SUPERVISOR_PROFILES[id]
+      fullName: SUPERVISOR_PROFILES[id],
+      role: 'supervisor'
     });
   });
   return list;
@@ -560,13 +659,17 @@ function login(employeeId) {
     const isManager = MANAGER_IDS.includes(empId);
     const isSupervisor = SUPERVISOR_IDS.includes(empId);
     const isAdmin = ADMIN_IDS.includes(empId);
+    const isLeadTech = LEAD_TECHNICIAN_IDS.includes(empId);
+    const isSeniorTech = SENIOR_TECHNICIAN_IDS.includes(empId);
     const isTech = TECHNICIAN_IDS.includes(empId);
     const isGeneralUser = USER_IDS.includes(empId);
-    const isRegisteredInMemory = isManager || isSupervisor || isAdmin || isTech || isGeneralUser;
+    const isRegisteredInMemory = isManager || isSupervisor || isAdmin || isLeadTech || isSeniorTech || isTech || isGeneralUser;
 
     const managerFullName = MANAGER_PROFILES[empId] || '';
     const supervisorFullName = SUPERVISOR_PROFILES[empId] || '';
     const adminFullName = ADMIN_PROFILES[empId] || '';
+    const leadTechFullName = LEAD_TECHNICIAN_PROFILES[empId] || '';
+    const seniorTechFullName = SENIOR_TECHNICIAN_PROFILES[empId] || '';
     const techFullName = TECHNICIAN_PROFILES[empId] || '';
     const generalUserFullName = USER_PROFILES[empId] || '';
     const generalUserDept = USER_DEPARTMENTS[empId] || '';
@@ -587,6 +690,14 @@ function login(employeeId) {
       expectedRole = 'admin';
       expectedName = adminFullName;
       expectedDept = 'GSE Admin';
+    } else if (isLeadTech) {
+      expectedRole = 'lead_technician';
+      expectedName = leadTechFullName;
+      expectedDept = 'Lead Technician';
+    } else if (isSeniorTech) {
+      expectedRole = 'senior_technician';
+      expectedName = seniorTechFullName;
+      expectedDept = 'Senior Technician';
     } else if (isTech) {
       expectedRole = 'technician';
       expectedName = techFullName;
@@ -4050,7 +4161,8 @@ const REQUEST_HEADERS = [
   'ReworkReason',
   'WoSheetStatus', 'WoClosedDate',
   'Priority', 'PmCheckLevel', 'PmTaskCardTemplate', 'PmChecklistData',
-  'WoScanDoc', 'BeforePhotoIds', 'AfterPhotoIds'
+  'WoScanDoc', 'BeforePhotoIds', 'AfterPhotoIds',
+  'AssignedTechIds', 'AssignedTechNames', 'AssignedBy', 'AssignedAt'
 ];
 
 /**
@@ -4350,7 +4462,7 @@ function resolveAndValidateActionDate_(customDateStr, customTimeStr, informDateV
 /**
  * saveTechnicianReport - ช่าง หรือ Supervisor บันทึกผลการซ่อมบำรุงและปิดงาน (ส่งรอตรวจสอบ)
  */
-function saveTechnicianReport(uuid, techData) {
+function saveTechnicianReport(uuid, techData, actorEmpId) {
   ensureDynamicUserProfilesLoaded();
   const lock = LockService.getScriptLock();
   try {
@@ -4378,6 +4490,23 @@ function saveTechnicianReport(uuid, techData) {
       return { success: false, message: 'ไม่พบข้อมูลใบแจ้งซ่อม' };
     }
 
+    // ตรวจสอบสิทธิ์ล็อกงานที่ถูก Assign (ฝั่ง Server)
+    const headersRow = allData[0] || [];
+    const assignedIdsColIdx = headersRow.indexOf('AssignedTechIds');
+    const assignedNamesColIdx = headersRow.indexOf('AssignedTechNames');
+    const existingAssignedIds = assignedIdsColIdx !== -1 ? (allData[rowIndex - 1][assignedIdsColIdx] || '').toString().trim() : '';
+    const existingAssignedNames = assignedNamesColIdx !== -1 ? (allData[rowIndex - 1][assignedNamesColIdx] || '').toString().trim() : '';
+    const callerId = (actorEmpId || (techData && techData.actorEmpId) || '').toString().trim().toUpperCase();
+    if (existingAssignedIds && callerId) {
+      const callerRole = resolveEmployeeRole_(callerId);
+      if (!canActorCloseAssignedJob_(existingAssignedIds, callerId, callerRole)) {
+        return {
+          success: false,
+          message: 'ไม่สามารถบันทึกปิดงานได้: ใบงานนี้ถูกมอบหมายให้ ' + (existingAssignedNames || existingAssignedIds) + ' เป็นผู้ปิดงาน (หากต้องการเปลี่ยนผู้รับผิดชอบ กรุณาติดต่อ Senior / Lead Technician)'
+        };
+      }
+    }
+
     // ตรวจสอบและป้องกันช่างซ้ำ
     const act1 = (techData.actionBy1 || '').toString().trim();
     let act2 = (techData.actionBy2 || '').toString().trim();
@@ -4391,10 +4520,7 @@ function saveTechnicianReport(uuid, techData) {
     if (act3 && (act3 === act1 || act3 === act2)) act3 = '';
 
     // แปลงชื่อผู้ซ่อมจากรหัสพนักงานช่างคนที่ 1 เพื่อให้ตรงกันเสมอ
-    const resolvedTechName = TECHNICIAN_PROFILES[act1] ||
-                             ADMIN_PROFILES[act1] ||
-                             SUPERVISOR_PROFILES[act1] ||
-                             MANAGER_PROFILES[act1] ||
+    const resolvedTechName = resolveAnyProfileName_(act1) ||
                              techData.technicianName ||
                              act1;
 
@@ -4663,15 +4789,15 @@ function resetTechnicianReport(uuid, userEmpId, reason) {
     if (!reason || !reason.trim()) return { success: false, message: 'กรุณาระบุเหตุผลที่ต้องการรีเซ็ตใบงาน' };
 
     const empId = (userEmpId || '').toString().trim().toUpperCase();
-    const isTech = TECHNICIAN_IDS.includes(empId);
+    const isTech = TECHNICIAN_IDS.includes(empId) || SENIOR_TECHNICIAN_IDS.includes(empId) || LEAD_TECHNICIAN_IDS.includes(empId);
     const isSup = SUPERVISOR_IDS.includes(empId);
     const isAdmin = ADMIN_IDS.includes(empId);
 
     if (!isTech && !isSup && !isAdmin) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ในการรีเซ็ตใบงาน (เฉพาะช่าง, Supervisor หรือ Admin เท่านั้น)' };
+      return { success: false, message: 'คุณไม่มีสิทธิ์ในการรีเซ็ตใบงาน (เฉพาะช่าง, Senior/Lead, Supervisor หรือ Admin เท่านั้น)' };
     }
 
-    const resetterName = TECHNICIAN_PROFILES[empId] || SUPERVISOR_PROFILES[empId] || ADMIN_PROFILES[empId] || empId;
+    const resetterName = resolveAnyProfileName_(empId) || empId;
     const sheet = getRequestsSheet();
     ensureRequestHeaders(sheet);
     const allData = sheet.getDataRange().getValues();
@@ -4962,10 +5088,7 @@ function requesterAcceptEquipment(uuid, userEmpId, optUserName, optActionDate, o
     // กำหนดชื่อผู้ลงนามรับมอบ (อนุญาตให้ผู้ใช้ท่านอื่นมารับมอบแทนได้)
     let acceptorName = (optUserName || '').toString().trim();
     if (!acceptorName || acceptorName === empId) {
-      acceptorName = ADMIN_PROFILES[empId] ||
-                     SUPERVISOR_PROFILES[empId] ||
-                     MANAGER_PROFILES[empId] ||
-                     TECHNICIAN_PROFILES[empId] || '';
+      acceptorName = resolveAnyProfileName_(empId) || '';
       if (!acceptorName) {
         try {
           const uSheet = getUsersSheet();
@@ -6752,6 +6875,22 @@ function submitPmTaskCardReport(uuid, pmReport, userEmpId) {
       return { success: false, message: 'ไม่พบข้อมูลงาน PM ในระบบ' };
     }
 
+    // ตรวจสอบสิทธิ์ล็อกงานที่ถูก Assign (ฝั่ง Server)
+    const pmHeadersRow = allData[0] || [];
+    const pmAssignedIdsColIdx = pmHeadersRow.indexOf('AssignedTechIds');
+    const pmAssignedNamesColIdx = pmHeadersRow.indexOf('AssignedTechNames');
+    const pmExistingAssignedIds = pmAssignedIdsColIdx !== -1 ? (allData[rowIndex - 1][pmAssignedIdsColIdx] || '').toString().trim() : '';
+    const pmExistingAssignedNames = pmAssignedNamesColIdx !== -1 ? (allData[rowIndex - 1][pmAssignedNamesColIdx] || '').toString().trim() : '';
+    if (pmExistingAssignedIds && empId) {
+      const pmCallerRole = resolveEmployeeRole_(empId);
+      if (!canActorCloseAssignedJob_(pmExistingAssignedIds, empId, pmCallerRole)) {
+        return {
+          success: false,
+          message: 'ไม่สามารถบันทึกปิดงาน PM ได้: ใบงานนี้ถูกมอบหมายให้ ' + (pmExistingAssignedNames || pmExistingAssignedIds) + ' เป็นผู้ปิดงาน (หากต้องการเปลี่ยนผู้รับผิดชอบ กรุณาติดต่อ Senior / Lead Technician)'
+        };
+      }
+    }
+
     const now = new Date();
     const timestamp = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
     const informDate = allData[rowIndex - 1][2] || '';
@@ -6770,7 +6909,7 @@ function submitPmTaskCardReport(uuid, pmReport, userEmpId) {
 
     const resolvePerformerName = function(code) {
       if (!code) return '';
-      return TECHNICIAN_PROFILES[code] || SUPERVISOR_PROFILES[code] || ADMIN_PROFILES[code] || MANAGER_PROFILES[code] || code;
+      return resolveAnyProfileName_(code) || code;
     };
     const techName = resolvePerformerName(act1);
 
@@ -7503,7 +7642,7 @@ function adminUpdateCompletedPmTaskCard(uuid, pmReport, adminEmpId) {
 
     const resolvePerformerName = function(code) {
       if (!code) return '';
-      return TECHNICIAN_PROFILES[code] || SUPERVISOR_PROFILES[code] || ADMIN_PROFILES[code] || MANAGER_PROFILES[code] || code;
+      return resolveAnyProfileName_(code) || code;
     };
     const techName = resolvePerformerName(act1);
 
@@ -8022,6 +8161,14 @@ function getAllUsersForAdmin(adminEmpId) {
       if (deletedSet.has(id)) return;
       usersMap[id] = { employeeId: id, fullName: SUPERVISOR_PROFILES[id], role: 'supervisor', department: (id === 'TL237209' ? 'GSE Supervisor DMK' : 'GSE Maintenance Technician Supervisor'), tel: '', isBuiltIn: true };
     });
+    Object.keys(LEAD_TECHNICIAN_PROFILES).forEach(function(id) {
+      if (deletedSet.has(id)) return;
+      usersMap[id] = { employeeId: id, fullName: LEAD_TECHNICIAN_PROFILES[id], role: 'lead_technician', department: 'Lead Technician', tel: '', isBuiltIn: false };
+    });
+    Object.keys(SENIOR_TECHNICIAN_PROFILES).forEach(function(id) {
+      if (deletedSet.has(id)) return;
+      usersMap[id] = { employeeId: id, fullName: SENIOR_TECHNICIAN_PROFILES[id], role: 'senior_technician', department: 'Senior Technician', tel: '', isBuiltIn: false };
+    });
     Object.keys(TECHNICIAN_PROFILES).forEach(function(id) {
       if (deletedSet.has(id)) return;
       usersMap[id] = { employeeId: id, fullName: TECHNICIAN_PROFILES[id], role: 'technician', department: 'Technician', tel: '', isBuiltIn: true };
@@ -8056,7 +8203,7 @@ function getAllUsersForAdmin(adminEmpId) {
       }
     }
 
-    const roleOrder = { 'admin': 1, 'manager': 2, 'supervisor': 3, 'technician': 4, 'user': 5 };
+    const roleOrder = { 'admin': 1, 'manager': 2, 'supervisor': 3, 'lead_technician': 4, 'senior_technician': 5, 'technician': 6, 'user': 7 };
     const usersList = Object.keys(usersMap).map(function(k) { return usersMap[k]; }).sort(function(a, b) {
       const oa = roleOrder[a.role] || 9;
       const ob = roleOrder[b.role] || 9;
@@ -8106,7 +8253,7 @@ function adminSaveUser(userData, adminEmpId) {
       return { success: false, message: 'กรุณาระบุชื่อ-นามสกุลจริงของพนักงาน (Full Name)' };
     }
 
-    const validRoles = ['user', 'technician', 'supervisor', 'manager', 'admin'];
+    const validRoles = ['user', 'technician', 'senior_technician', 'lead_technician', 'supervisor', 'manager', 'admin'];
     let role = (userData.role || 'user').toString().trim().toLowerCase();
     if (validRoles.indexOf(role) === -1) role = 'user';
 
@@ -8182,7 +8329,7 @@ function adminBulkSaveUsers(usersList, adminEmpId) {
       return { success: false, message: 'ไม่พบรายการผู้ใช้งานที่ต้องการบันทึก กรุณาตรวจสอบข้อมูลอีกครั้ง' };
     }
 
-    const validRoles = ['user', 'technician', 'supervisor', 'manager', 'admin'];
+    const validRoles = ['user', 'technician', 'senior_technician', 'lead_technician', 'supervisor', 'manager', 'admin'];
     const deletedSet = getDeletedUserIdsSet();
     let deletedSetChanged = false;
 
@@ -10056,6 +10203,115 @@ function validateAndNormalizeCmHrKm_(rawHrKm, eqCode) {
   return { valid: true, value: s, message: '' };
 }
 
+/**
+ * assignJobTechnicians - มอบหมายช่างผู้รับผิดชอบปิดใบงาน CM / PM แบบ Multi-choice
+ * สิทธิ์: Senior Technician, Lead Technician, Supervisor, Manager, Admin เท่านั้น
+ * @param {string} uuid - UUID ของใบงาน
+ * @param {Array<string>} techIdsArray - รายการรหัสช่างที่ได้รับมอบหมาย (ส่ง [] เพื่อล้างการมอบหมาย)
+ * @param {string} actorEmpId - รหัสพนักงานผู้กด Assign
+ */
+function assignJobTechnicians(uuid, techIdsArray, actorEmpId) {
+  ensureDynamicUserProfilesLoaded();
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+  } catch (e) {
+    return { success: false, message: 'ระบบกำลังบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง' };
+  }
+
+  try {
+    const targetUuid = (uuid || '').toString().trim();
+    if (!targetUuid) {
+      return { success: false, message: 'ไม่พบรหัสใบงาน (UUID)' };
+    }
+
+    const empId = (actorEmpId || '').toString().trim().toUpperCase();
+    const actorRole = resolveEmployeeRole_(empId);
+    if (!empId || !canAssignJobsRole_(actorRole)) {
+      return { success: false, message: 'ปฏิเสธสิทธิ์: เฉพาะตำแหน่งตั้งแต่ Senior Technician ขึ้นไปเท่านั้นที่สามารถ Assign งานได้' };
+    }
+
+    const rawList = Array.isArray(techIdsArray) ? techIdsArray : [];
+    const cleanIds = [];
+    const cleanNames = [];
+    const seen = {};
+    for (let i = 0; i < rawList.length; i++) {
+      const tid = (rawList[i] || '').toString().trim().toUpperCase();
+      if (!tid || seen[tid]) continue;
+      const tRole = resolveEmployeeRole_(tid);
+      if (!isTechLikeRole_(tRole)) {
+        return { success: false, message: 'รหัสพนักงาน ' + tid + ' ไม่ใช่ตำแหน่งช่าง (Technician / Senior / Lead)' };
+      }
+      seen[tid] = true;
+      cleanIds.push(tid);
+      cleanNames.push(resolveAnyProfileName_(tid) || tid);
+    }
+
+    const sheet = getRequestsSheet();
+    ensureRequestHeaders(sheet);
+    const allData = sheet.getDataRange().getValues();
+    const headers = allData[0] || [];
+    let rowIndex = -1;
+    for (let i = 1; i < allData.length; i++) {
+      const rowUuid = (allData[i][0] != null) ? allData[i][0].toString().trim() : '';
+      if (rowUuid === targetUuid) {
+        rowIndex = i + 1;
+        break;
+      }
+    }
+    if (rowIndex === -1) {
+      return { success: false, message: 'ไม่พบใบงานในระบบ' };
+    }
+
+    const rowStatus = (allData[rowIndex - 1][13] || '').toString().trim();
+    const closedStatuses = ['เสร็จสิ้น', 'เสร็จสิ้น (Return to Service)', 'COMPLETE'];
+    if (closedStatuses.includes(rowStatus)) {
+      return { success: false, message: 'ไม่สามารถ Assign งานได้ เนื่องจากใบงานนี้ปิดสมบูรณ์แล้ว (' + rowStatus + ')' };
+    }
+
+    const assignedIdsCol = headers.indexOf('AssignedTechIds') + 1;
+    const assignedNamesCol = headers.indexOf('AssignedTechNames') + 1;
+    const assignedByCol = headers.indexOf('AssignedBy') + 1;
+    const assignedAtCol = headers.indexOf('AssignedAt') + 1;
+
+    const now = new Date();
+    const assignedAtStr = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm');
+    const lastModStr = Utilities.formatDate(now, 'Asia/Bangkok', 'dd/MM/yyyy HH:mm:ss');
+    const actorName = resolveAnyProfileName_(empId) || empId;
+    const assignedByStr = cleanIds.length > 0 ? (actorName + ' (' + empId + ')') : '';
+    const assignedIdsStr = cleanIds.join(',');
+    const assignedNamesStr = cleanNames.join(', ');
+
+    if (assignedIdsCol > 0) setPlainTextCell(sheet, rowIndex, assignedIdsCol, assignedIdsStr);
+    if (assignedNamesCol > 0) setPlainTextCell(sheet, rowIndex, assignedNamesCol, assignedNamesStr);
+    if (assignedByCol > 0) setPlainTextCell(sheet, rowIndex, assignedByCol, assignedByStr);
+    if (assignedAtCol > 0) setPlainTextCell(sheet, rowIndex, assignedAtCol, cleanIds.length > 0 ? assignedAtStr : '');
+    sheet.getRange(rowIndex, 20).setValue(lastModStr); // LastModified
+
+    SpreadsheetApp.flush();
+    invalidateRequestsCache();
+
+    return {
+      success: true,
+      message: cleanIds.length > 0
+        ? ('มอบหมายงานให้ ' + assignedNamesStr + ' เรียบร้อยแล้ว')
+        : 'ล้างการมอบหมายงานเรียบร้อยแล้ว',
+      assignment: {
+        UUID: targetUuid,
+        AssignedTechIds: assignedIdsStr,
+        AssignedTechNames: assignedNamesStr,
+        AssignedBy: assignedByStr,
+        AssignedAt: cleanIds.length > 0 ? assignedAtStr : ''
+      }
+    };
+  } catch (err) {
+    Logger.log('Error in assignJobTechnicians: ' + err.message);
+    return { success: false, message: 'เกิดข้อผิดพลาดในการ Assign งาน: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
 function isRegisteredSystemUser_(empId) {
   const id = (empId || '').toString().trim().toUpperCase();
   if (!id) return false;
@@ -10065,6 +10321,8 @@ function isRegisteredSystemUser_(empId) {
   return ADMIN_IDS.includes(id) ||
          SUPERVISOR_IDS.includes(id) ||
          MANAGER_IDS.includes(id) ||
+         LEAD_TECHNICIAN_IDS.includes(id) ||
+         SENIOR_TECHNICIAN_IDS.includes(id) ||
          TECHNICIAN_IDS.includes(id) ||
          USER_IDS.includes(id);
 }

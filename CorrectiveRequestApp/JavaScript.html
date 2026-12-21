@@ -755,6 +755,7 @@ function handleLogout() {
  if (tabKpi) tabKpi.style.display = 'none';
  if (typeof resetKpiStateOnLogout === 'function') resetKpiStateOnLogout();
  if (typeof resetCmPhotosAndAckStateOnLogout === 'function') resetCmPhotosAndAckStateOnLogout();
+ if (typeof resetAssignUiStateOnLogout === 'function') resetAssignUiStateOnLogout();
  showPage('loginPage');
 }
 function showDashboard() {
@@ -773,6 +774,14 @@ function showDashboard() {
   roleBadge.textContent = 'SUPERVISOR';
   roleBadge.style.background = '#0F766E';
   roleBadge.style.color = '#FFFFFF';
+ } else if (currentUser.role === 'lead_technician') {
+  roleBadge.textContent = 'LEAD TECH';
+  roleBadge.style.background = '#6D28D9';
+  roleBadge.style.color = '#FFFFFF';
+ } else if (currentUser.role === 'senior_technician') {
+  roleBadge.textContent = 'SENIOR TECH';
+  roleBadge.style.background = '#4338CA';
+  roleBadge.style.color = '#FFFFFF';
  } else if (currentUser.role === 'technician') {
   roleBadge.textContent = 'TECHNICIAN';
   roleBadge.style.background = '#1D4ED8';
@@ -784,9 +793,14 @@ function showDashboard() {
  }
  const userRoleNorm = (currentUser.role || 'user').toLowerCase();
  const isAdmin = userRoleNorm === 'admin';
- const canAccessPm = isAdmin || userRoleNorm === 'technician' || userRoleNorm === 'supervisor' || userRoleNorm === 'manager';
+ const canAccessPm = isAdmin || isTechLikeRole(userRoleNorm) || userRoleNorm === 'supervisor' || userRoleNorm === 'manager';
  const canViewPmSummary = isAdmin || userRoleNorm === 'supervisor' || userRoleNorm === 'manager';
  const canAccessKpi = isAdmin || userRoleNorm === 'supervisor';
+ const canSeeAssign = canViewAssignmentRole(userRoleNorm);
+ const btnCmAssignedMe = document.getElementById('btnFilterCmAssignedMe');
+ if (btnCmAssignedMe) btnCmAssignedMe.style.display = canSeeAssign ? 'inline-flex' : 'none';
+ const btnPmAssignedMe = document.getElementById('btnFilterPmAssignedMe');
+ if (btnPmAssignedMe) btnPmAssignedMe.style.display = canSeeAssign ? 'inline-flex' : 'none';
  const activeNav = document.getElementById('navActiveUsersBadge');
  if (activeNav) activeNav.style.display = isAdmin ? 'inline-flex' : 'none';
  const adminMenuWrap = document.getElementById('adminToolsMenuWrap');
@@ -1251,18 +1265,22 @@ function getCmRowFlags(r) {
  const reqEmpId = (r.RequesterID || '').toString().trim().toUpperCase();
  const isOwner = reqEmpId === userEmpId;
  const isAdmin = userRole === 'admin';
- const isTech = userRole === 'technician';
+ const isTech = isTechLikeRole(userRole);
  const isSup = userRole === 'supervisor';
  const isMgr = userRole === 'manager';
  let reqStatus = (r.Status || 'กำลังซ่อม').toString().trim();
  if (reqStatus === 'รอดำเนินการ') reqStatus = 'กำลังซ่อม';
+ const isClosed = isClosedJobStatus(reqStatus);
+ const canAssign = canAssignJobsRole(userRole) && !isClosed;
+ const canCloseAssigned = canCurrentUserCloseJob(r);
+ const isAssignedLocked = hasJobAssignment(r) && !canCloseAssigned && !isClosed && (reqStatus === 'กำลังซ่อม' || reqStatus === 'รอตรวจสอบ');
  const canEdit = isOwner || isAdmin;
- const canRepair = (isAdmin || isTech || isSup) && (reqStatus === 'กำลังซ่อม' || reqStatus === 'รอตรวจสอบ' || reqStatus === 'รอ Supervisor ตรวจสอบ');
+ const canRepair = (isAdmin || isTech || isSup) && canCloseAssigned && (reqStatus === 'กำลังซ่อม' || reqStatus === 'รอตรวจสอบ' || reqStatus === 'รอ Supervisor ตรวจสอบ');
  const canSupervisorApprove = (isAdmin || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
  const canManagerApprove = isMgr && reqStatus === 'รอ Manager อนุมัติ';
  const canAcceptEquipment = reqStatus === 'รอผู้รับอุปกรณ์ลงนาม';
  const canViewEndorsement = reqStatus === 'รอ Supervisor ตรวจสอบ' || reqStatus === 'รอ Manager อนุมัติ' || reqStatus === 'รอผู้รับอุปกรณ์ลงนาม' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)' || Boolean(r.MaintenanceDetails);
- const canResetWorkOrder = (isAdmin || isTech || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
+ const canResetWorkOrder = (isAdmin || isTech || isSup) && canCloseAssigned && reqStatus === 'รอ Supervisor ตรวจสอบ';
  const canAdminWoAction = isAdmin && (reqStatus === 'รอ Manager อนุมัติ' || reqStatus === 'รอผู้รับอุปกรณ์ลงนาม' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)' || r.WoSheetStatus === 'CLOSED');
  let primaryType = '';
  if (canSupervisorApprove) primaryType = 'sup';
@@ -1271,7 +1289,7 @@ function getCmRowFlags(r) {
  else if (canRepair) primaryType = 'repair';
  else if (canViewEndorsement) primaryType = 'view';
  else if (canEdit) primaryType = 'edit';
- return { reqStatus, isAdmin, canEdit, canRepair, canSupervisorApprove, canManagerApprove, canAcceptEquipment, canViewEndorsement, canResetWorkOrder, canAdminWoAction, primaryType };
+ return { reqStatus, isAdmin, canAssign, isAssignedLocked, canEdit, canRepair, canSupervisorApprove, canManagerApprove, canAcceptEquipment, canViewEndorsement, canResetWorkOrder, canAdminWoAction, primaryType };
 }
 function openCmRowMoreMenu(btn, uuid, event) {
  if (event) event.stopPropagation();
@@ -1279,6 +1297,13 @@ function openCmRowMoreMenu(btn, uuid, event) {
  if (!r) return;
  const f = getCmRowFlags(r);
  const items = [];
+ if (f.canAssign) {
+  items.push({
+   icon: 'fas fa-user-check',
+   label: hasJobAssignment(r) ? 'เปลี่ยนช่างที่ Assign งาน' : 'Assign งานให้ช่าง (Multi-choice)',
+   onClick: function() { openAssignJobModal(uuid, 'cm'); }
+  });
+ }
  if (f.canViewEndorsement && f.primaryType === 'repair') {
   items.push({ icon: 'fas fa-info-circle', label: 'ดูรายละเอียดผลการซ่อม', onClick: function() { showEndorsementModal(uuid); } });
  }
@@ -1367,7 +1392,8 @@ function renderTable(requests, hasActiveFilter) {
   const reqStatus = f.reqStatus;
   const statusClass = getStatusClass(reqStatus);
   const uuidEsc = escapeAttr(r.UUID || '');
-  html += '<tr class="request-card-row">';
+  const isMyAssignedRow = canViewAssignmentRole(currentUser ? currentUser.role : 'user') && isAssignedToCurrentUser(r) && !isClosedJobStatus(reqStatus);
+  html += '<tr class="request-card-row' + (isMyAssignedRow ? ' row-assigned-to-me' : '') + '">';
   html += '<td class="col-req-id">' +
       '<div class="m-only m-card-req-header">' +
        '<span class="m-card-req-badge">#' + escapeHtml(r.RequestID || '-') + '</span>' +
@@ -1398,7 +1424,8 @@ function renderTable(requests, hasActiveFilter) {
       '<span class="m-cell-val">' + escapeHtml(r.RequesterName || '-') + '</span>' +
       '</td>';
   const scanBadgeHtml = renderAdminScanDocBadge(r, f.isAdmin);
-  html += '<td class="col-status"><div class="status-cell-stack"><span class="status-badge ' + statusClass + '">' + escapeHtml(reqStatus) + '</span>' + scanBadgeHtml + '</div></td>';
+  const assignBadgeHtml = renderAssignedBadgeHtml(r);
+  html += '<td class="col-status"><div class="status-cell-stack"><span class="status-badge ' + statusClass + '">' + escapeHtml(reqStatus) + '</span>' + assignBadgeHtml + scanBadgeHtml + '</div></td>';
   html += '<td class="col-actions"><div class="actions-cell">';
   if (f.primaryType === 'sup') {
    html += '<button type="button" class="btn btn-row-primary btn-supervisor" title="ตรวจสอบงานซ่อม (Supervisor)" onclick="showEndorsementModal(\'' + uuidEsc + '\')"><i class="fas fa-clipboard-check"></i><span>ตรวจสอบ</span></button>';
@@ -1412,13 +1439,19 @@ function renderTable(requests, hasActiveFilter) {
    html += '<button type="button" class="btn btn-row-primary btn-endorse-info" title="ดูรายละเอียดผลการซ่อม" onclick="showEndorsementModal(\'' + uuidEsc + '\')"><i class="fas fa-info-circle"></i><span>รายละเอียด</span></button>';
   } else if (f.primaryType === 'edit') {
    html += '<button type="button" class="btn btn-row-primary btn-edit" title="แก้ไข" onclick="showEditForm(\'' + uuidEsc + '\')"><i class="fas fa-edit"></i><span>แก้ไข</span></button>';
+  } else if (f.isAssignedLocked) {
+   html += '<span class="assigned-lock-pill" title="ใบงานนี้ถูกมอบหมายให้ ' + escapeAttr(r.AssignedTechNames || r.AssignedTechIds || '') + ' เป็นผู้ปิดงาน"><i class="fas fa-lock"></i><span>ล็อกเฉพาะผู้รับผิดชอบ</span></span>';
+  }
+  if (f.canAssign) {
+   const isReassignCm = hasJobAssignment(r);
+   html += '<button type="button" class="btn btn-row-assign' + (isReassignCm ? ' is-assigned' : '') + '" title="' + (isReassignCm ? 'เปลี่ยนช่างที่ Assign งาน' : 'Assign งานให้ช่าง (เลือกได้หลายคน)') + '" onclick="openAssignJobModal(\'' + uuidEsc + '\', \'cm\')"><i class="fas fa-user-check"></i><span>' + (isReassignCm ? 'เปลี่ยนช่าง' : 'Assign') + '</span></button>';
   }
   html += '<button type="button" class="btn btn-row-print" title="พิมพ์เอกสาร A4" onclick="showPrintView(\'' + uuidEsc + '\')"><i class="fas fa-print"></i><span class="btn-text">พิมพ์</span></button>';
   const photoCountCm = (typeof getRequestBeforePhotoCount === 'function') ? getRequestBeforePhotoCount(r) : 0;
   if (photoCountCm > 0) {
    html += '<button type="button" class="btn-row-photo" title="ดูรูปภาพอาการเสียที่แจ้งซ่อม (' + photoCountCm + ' รูป)" onclick="openCmPhotoViewer(\'' + uuidEsc + '\')"><i class="fas fa-camera"></i><span>ดูรูป (' + photoCountCm + ')</span></button>';
   }
-  const hasMore = (f.canViewEndorsement && f.primaryType === 'repair') || f.canResetWorkOrder || (f.canEdit && f.primaryType !== 'edit') || f.isAdmin;
+  const hasMore = f.canAssign || (f.canViewEndorsement && f.primaryType === 'repair') || f.canResetWorkOrder || (f.canEdit && f.primaryType !== 'edit') || f.isAdmin;
   if (hasMore) {
    html += '<button type="button" class="btn-row-more" aria-haspopup="menu" aria-label="คำสั่งเพิ่มเติม" title="คำสั่งเพิ่มเติม" onclick="openCmRowMoreMenu(this, \'' + uuidEsc + '\', event)"><i class="fas fa-ellipsis-h"></i></button>';
   }
@@ -1472,10 +1505,16 @@ function clearCmFilters() {
  if (sFilter) sFilter.value = '';
  if (mFilter) mFilter.value = '';
  cmMyPendingActive = false;
+ cmAssignedToMeActive = false;
  const btn = document.getElementById('btnCmMyPending');
  if (btn) {
   btn.classList.remove('active');
   btn.setAttribute('aria-pressed', 'false');
+ }
+ const btnAsg = document.getElementById('btnFilterCmAssignedMe');
+ if (btnAsg) {
+  btnAsg.classList.remove('active');
+  btnAsg.setAttribute('aria-pressed', 'false');
  }
  filterTable();
 }
@@ -1499,7 +1538,7 @@ function filterTable() {
  const statusFilter = statusEl ? statusEl.value : '';
  const monthFilter = monthEl ? monthEl.value : '';
  const yearFilter = yearEl ? yearEl.value : '';
- const filterSig = searchTerm + '||' + statusFilter + '||' + monthFilter + '||' + yearFilter + '||' + (cmMyPendingActive ? '1' : '0');
+ const filterSig = searchTerm + '||' + statusFilter + '||' + monthFilter + '||' + yearFilter + '||' + (cmMyPendingActive ? '1' : '0') + '||' + (cmAssignedToMeActive ? '1' : '0');
  if (filterSig !== _lastCmFilterSig) {
   _lastCmFilterSig = filterSig;
   cmTableDisplayLimit = TABLE_PAGE_STEP;
@@ -1518,11 +1557,16 @@ function filterTable() {
    const isOwner = (r.RequesterID || '').toString().trim().toUpperCase() === userEmpId;
    if (userRole === 'supervisor') return st === 'รอ Supervisor ตรวจสอบ';
    if (userRole === 'manager') return st === 'รอ Manager อนุมัติ';
-   if (userRole === 'technician') return st === 'กำลังซ่อม' || st === 'รอตรวจสอบ';
+   if (isTechLikeRole(userRole)) return st === 'กำลังซ่อม' || st === 'รอตรวจสอบ';
    if (userRole === 'admin') {
     return st === 'รอ Supervisor ตรวจสอบ' || st === 'รอ Manager อนุมัติ' || (isRequestClosedForScan(r) && getRequestScanDocStatus(r) !== 'YES');
    }
    return st === 'รอผู้รับอุปกรณ์ลงนาม' && (isOwner || !r.RequesterID);
+  });
+ }
+ if (cmAssignedToMeActive && canViewAssignmentRole(userRole)) {
+  filtered = filtered.filter(function(r) {
+   return isAssignedToCurrentUser(r) && !isClosedJobStatus(r.Status);
   });
  }
  if (statusFilter) {
@@ -1548,17 +1592,20 @@ function filterTable() {
   updateAdminPendingScanCounts();
  }
  if (searchTerm) {
+  const canSearchAssign = canViewAssignmentRole(userRole);
   filtered = filtered.filter(function(r) {
    return (r.RequestID || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.WorkOrderNo || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.EquipmentName || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.EquipmentCode || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.RequesterName || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
-       (r.DamageAppearance || '').toString().toLowerCase().indexOf(searchTerm) !== -1;
+       (r.DamageAppearance || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
+       (canSearchAssign && ((r.AssignedTechNames || '').toString().toLowerCase().indexOf(searchTerm) !== -1 || (r.AssignedTechIds || '').toString().toLowerCase().indexOf(searchTerm) !== -1));
   });
  }
- const hasActiveFilter = Boolean(searchTerm || statusFilter || monthFilter || cmMyPendingActive);
+ const hasActiveFilter = Boolean(searchTerm || statusFilter || monthFilter || cmMyPendingActive || cmAssignedToMeActive);
  renderTable(filtered, hasActiveFilter);
+ if (typeof updateMyAssignedJobsUI === 'function') updateMyAssignedJobsUI();
 }
 let currentGseStatusFilter = '';
 let currentGseSearchTerm = '';
@@ -2026,10 +2073,10 @@ function renderGseDashboard() {
     const reqEmpId = (r.RequesterID || '').toString().trim().toUpperCase();
     const isOwner = reqEmpId === userEmpId;
     const isAdmin = userRole === 'admin';
-    const isTech = userRole === 'technician';
+    const isTech = isTechLikeRole(userRole);
     const isSup = userRole === 'supervisor';
     const isMgr = userRole === 'manager';
-    const canRepair = (isAdmin || isTech || isSup) && (st === 'กำลังซ่อม' || st === 'รอตรวจสอบ' || st === 'รอ Supervisor ตรวจสอบ');
+    const canRepair = (isAdmin || isTech || isSup) && canCurrentUserCloseJob(r) && (st === 'กำลังซ่อม' || st === 'รอตรวจสอบ' || st === 'รอ Supervisor ตรวจสอบ');
     const canSupervisorApprove = (isAdmin || isSup) && st === 'รอ Supervisor ตรวจสอบ';
     const canManagerApprove = isMgr && st === 'รอ Manager อนุมัติ';
     const canAcceptEquipment = st === 'รอผู้รับอุปกรณ์ลงนาม';
@@ -3979,10 +4026,13 @@ function showTechnicianForm(uuid) {
    }
    showPage('techReportPage');
    loadTechniciansList(function(techs) {
-    const defaultActionBy1 = request.ActionBy1 || currentUser.employeeId || '';
+    const assignedIds = parseAssignedTechIds(request.AssignedTechIds);
+    const defaultActionBy1 = request.ActionBy1 || (assignedIds[0] || currentUser.employeeId || '');
+    const defaultActionBy2 = request.ActionBy2 || (!request.ActionBy1 && assignedIds[1] ? assignedIds[1] : '');
+    const defaultActionBy3 = request.ActionBy3 || (!request.ActionBy1 && assignedIds[2] ? assignedIds[2] : '');
     populateTechDropdown('tActionBy1', techs, defaultActionBy1, '-- เลือกช่างผู้รับผิดชอบหลัก --');
-    populateTechDropdown('tActionBy2', techs, request.ActionBy2 || '', '-- ไม่มี / เลือกช่าง --');
-    populateTechDropdown('tActionBy3', techs, request.ActionBy3 || '', '-- ไม่มี / เลือกช่าง --');
+    populateTechDropdown('tActionBy2', techs, defaultActionBy2, '-- ไม่มี / เลือกช่าง --');
+    populateTechDropdown('tActionBy3', techs, defaultActionBy3, '-- ไม่มี / เลือกช่าง --');
     refreshTechDropdowns();
     const draft = readLocalDraft('tech', uuid);
     if (draft && draft.fields && (draft.fields.tMaintenanceDetails || draft.fields.tActualRepairTime || (draft.spareParts && draft.spareParts.length > 0))) {
@@ -4223,7 +4273,7 @@ function handleSaveTechnicianReport() {
    hideLoading();
    showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
   })
-  .saveTechnicianReport(uuid, techData);
+  .saveTechnicianReport(uuid, techData, currentUser ? currentUser.employeeId : '');
 }
 let currentEndorsementRequest = null;
 let isReworkMode = false;
@@ -5065,10 +5115,16 @@ function clearPmFilters() {
  currentPmStatusFilter = '';
  pmMyPendingActive = false;
  pmOverdueOnlyActive = false;
+ pmAssignedToMeActive = false;
  const btn = document.getElementById('btnPmMyPending');
  if (btn) {
   btn.classList.remove('active');
   btn.setAttribute('aria-pressed', 'false');
+ }
+ const btnPmAsg = document.getElementById('btnFilterPmAssignedMe');
+ if (btnPmAsg) {
+  btnPmAsg.classList.remove('active');
+  btnPmAsg.setAttribute('aria-pressed', 'false');
  }
  const ovBtn = document.getElementById('btnPmOverdueFilter');
  if (ovBtn) {
@@ -5108,7 +5164,7 @@ function filterPmTable() {
   ovBtn.setAttribute('aria-pressed', pmOverdueOnlyActive ? 'true' : 'false');
  }
 
- const filterSig = searchTerm + '||' + statusFilter + '||' + monthFilter + '||' + yearFilter + '||' + sortMode + '||' + (pmMyPendingActive ? '1' : '0');
+ const filterSig = searchTerm + '||' + statusFilter + '||' + monthFilter + '||' + yearFilter + '||' + sortMode + '||' + (pmMyPendingActive ? '1' : '0') + '||' + (pmAssignedToMeActive ? '1' : '0');
  if (filterSig !== _lastPmFilterSig) {
   _lastPmFilterSig = filterSig;
   pmTableDisplayLimit = TABLE_PAGE_STEP;
@@ -5125,11 +5181,16 @@ function filterPmTable() {
    const st = (r.Status || 'รอดำเนินการ').toString().trim();
    if (userRole === 'supervisor') return st === 'รอ Supervisor ตรวจสอบ';
    if (userRole === 'manager') return st === 'รอ Manager อนุมัติ';
-   if (userRole === 'technician') return st === 'รอดำเนินการ' || st === 'DRAFT' || st === 'PENDING' || st === 'กำลังซ่อม' || st === 'กำลังทำ PM';
+   if (isTechLikeRole(userRole)) return st === 'รอดำเนินการ' || st === 'DRAFT' || st === 'PENDING' || st === 'กำลังซ่อม' || st === 'กำลังทำ PM';
    if (userRole === 'admin') {
     return st === 'รอ Supervisor ตรวจสอบ' || st === 'รอ Manager อนุมัติ' || st === 'COMPLETE' || (isRequestClosedForScan(r) && getRequestScanDocStatus(r) !== 'YES');
    }
    return false;
+  });
+ }
+ if (pmAssignedToMeActive && canViewAssignmentRole(userRole)) {
+  filtered = filtered.filter(function(r) {
+   return isAssignedToCurrentUser(r) && !isClosedJobStatus(r.Status);
   });
  }
  if (statusFilter) {
@@ -5189,18 +5250,21 @@ function filterPmTable() {
   });
  }
  if (searchTerm) {
+  const canSearchAssignPm = canViewAssignmentRole(userRole);
   filtered = filtered.filter(function(r) {
    return (r.RequestID || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.WorkOrderNo || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.EquipmentCode || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.EquipmentName || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
        (r.DamageAppearance || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
-       (r.PmCheckLevel || '').toString().toLowerCase().indexOf(searchTerm) !== -1;
+       (r.PmCheckLevel || '').toString().toLowerCase().indexOf(searchTerm) !== -1 ||
+       (canSearchAssignPm && ((r.AssignedTechNames || '').toString().toLowerCase().indexOf(searchTerm) !== -1 || (r.AssignedTechIds || '').toString().toLowerCase().indexOf(searchTerm) !== -1));
   });
  }
- const hasActiveFilter = Boolean(searchTerm || statusFilter || monthFilter || pmMyPendingActive || pmOverdueOnlyActive);
+ const hasActiveFilter = Boolean(searchTerm || statusFilter || monthFilter || pmMyPendingActive || pmOverdueOnlyActive || pmAssignedToMeActive);
  filtered = sortPmRequestsList(filtered, sortMode);
  renderPmTable(filtered, hasActiveFilter);
+ if (typeof updateMyAssignedJobsUI === 'function') updateMyAssignedJobsUI();
 }
 function populateDynamicYearSelects() {
  const nowYear = new Date().getFullYear();
@@ -5262,6 +5326,13 @@ function openPmRowMoreMenu(btn, index, uuid, reqId, event) {
  const isCompletedPm = reqStatus === 'COMPLETE' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)';
  const primaryWasCloseWo = isAdmin && reqStatus === 'COMPLETE';
  const items = [];
+ if (canAssignJobsRole(userRole) && !isCompletedPm) {
+  items.push({
+   icon: 'fas fa-user-check',
+   label: hasJobAssignment(r) ? 'เปลี่ยนช่างที่ Assign งาน PM' : 'Assign งาน PM ให้ช่าง (Multi-choice)',
+   onClick: function() { openAssignJobModal(uuid, 'pm'); }
+  });
+ }
  if (isAdmin && isCompletedPm) {
   items.push({
    icon: 'fas fa-user-shield',
@@ -5325,9 +5396,11 @@ function renderPmTable(pmRequests, hasActiveFilter) {
  const visiblePm = pmList.slice(0, pmTableDisplayLimit);
  const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
  const isAdmin = userRole === 'admin';
- const isTech = userRole === 'technician';
+ const isTech = isTechLikeRole(userRole);
  const isSup = userRole === 'supervisor';
  const isMgr = userRole === 'manager';
+ const canAssignPmRole = canAssignJobsRole(userRole);
+ const canSeeAssignPm = canViewAssignmentRole(userRole);
  const thSelectAll = document.getElementById('thPmSelectAll');
  if (thSelectAll) thSelectAll.style.display = isAdmin ? '' : 'none';
  const selectAllCb = document.getElementById('pmSelectAllCheckbox');
@@ -5395,7 +5468,9 @@ function renderPmTable(pmRequests, hasActiveFilter) {
   } else if (ov.isDueSoon) {
    ovBadgeHtml = '<span class="pm-duesoon-badge"><i class="fas fa-clock"></i> ' + escapeHtml(ov.label) + '</span>';
   }
-  html += '<tr class="pm-card-row' + ovRowClass + '"' + (isChecked ? ' style="background-color:#FEF2F2;"' : '') + '>';
+  const isPmClosedRow = isClosedJobStatus(reqStatus);
+  const isMyAssignedPmRow = canSeeAssignPm && isAssignedToCurrentUser(r) && !isPmClosedRow;
+  html += '<tr class="pm-card-row' + ovRowClass + (isMyAssignedPmRow ? ' row-assigned-to-me' : '') + '"' + (isChecked ? ' style="background-color:#FEF2F2;"' : '') + '>';
   if (isAdmin) {
    html += '<td data-label="เลือก" style="text-align:center; vertical-align:middle;" onclick="event.stopPropagation();">' +
        '<input type="checkbox" class="pm-row-checkbox" aria-label="เลือกแผน ' + escapeAttr(rReqId || r.EquipmentCode || '') + '" data-key="' + escapeAttr(rowKey) + '" data-uuid="' + escapeAttr(rUuid) + '" data-reqid="' + escapeAttr(rReqId) + '" ' + (isChecked ? 'checked ' : '') + 'onchange="toggleSelectPmRow(\'' + escapeAttr(rowKey) + '\', this.checked, this)" style="width:18px; height:18px; cursor:pointer; accent-color:var(--primary); vertical-align:middle; margin:0;">' +
@@ -5415,10 +5490,13 @@ function renderPmTable(pmRequests, hasActiveFilter) {
   html += '<td data-label="วันที่เสร็จ">' + completeDateHtml + '</td>';
   html += '<td data-label="ช่างผู้ปฏิบัติงาน">' + escapeHtml(techName) + '</td>';
   const pmScanBadgeHtml = renderAdminScanDocBadge(r, isAdmin);
-  html += '<td data-label="สถานะ"><div class="status-cell-stack"><span class="status-badge ' + badgeClass + '">' + escapeHtml(reqStatus) + '</span>' + ovBadgeHtml + pmScanBadgeHtml + '</div></td>';
+  const pmAssignBadgeHtml = renderAssignedBadgeHtml(r);
+  html += '<td data-label="สถานะ"><div class="status-cell-stack"><span class="status-badge ' + badgeClass + '">' + escapeHtml(reqStatus) + '</span>' + ovBadgeHtml + pmAssignBadgeHtml + pmScanBadgeHtml + '</div></td>';
   const canSupervisorApprove = (isAdmin || isSup) && reqStatus === 'รอ Supervisor ตรวจสอบ';
   const canManagerApprove = isMgr && reqStatus === 'รอ Manager อนุมัติ';
   const isDraftOrInProgress = reqStatus === 'รอดำเนินการ' || reqStatus === 'DRAFT' || reqStatus === 'PENDING' || reqStatus === 'กำลังซ่อม' || reqStatus === 'กำลังทำ PM';
+  const canCloseThisPm = canCurrentUserCloseJob(r);
+  const canAssignThisPm = canAssignPmRole && !isPmClosedRow;
   const uuidEsc = escapeAttr(rUuid);
   const reqIdEsc = escapeAttr(rReqId);
   html += '<td class="col-actions"><div class="actions-cell">';
@@ -5426,12 +5504,16 @@ function renderPmTable(pmRequests, hasActiveFilter) {
    html += '<button type="button" class="btn btn-row-primary btn-supervisor" title="ตรวจสอบงาน PM (Supervisor)" onclick="event.stopPropagation(); handlePmOpenCardRow(' + index + ', \'' + uuidEsc + '\', \'' + reqIdEsc + '\')"><i class="fas fa-clipboard-check"></i><span>ตรวจสอบ</span></button>';
   } else if (canManagerApprove) {
    html += '<button type="button" class="btn btn-row-primary btn-manager" title="อนุมัติงาน PM (Manager)" onclick="event.stopPropagation(); handlePmOpenCardRow(' + index + ', \'' + uuidEsc + '\', \'' + reqIdEsc + '\')"><i class="fas fa-stamp"></i><span>อนุมัติ</span></button>';
-  } else if ((isAdmin || isTech || isSup) && isDraftOrInProgress) {
+  } else if ((isAdmin || isTech || isSup) && isDraftOrInProgress && canCloseThisPm) {
    html += '<button type="button" class="btn btn-row-primary btn-pm-card" title="เปิดฟอร์มบันทึกผล PM Task Card" onclick="event.stopPropagation(); handlePmOpenCardRow(' + index + ', \'' + uuidEsc + '\', \'' + reqIdEsc + '\')"><i class="fas fa-calendar-check"></i><span>บันทึก PM</span></button>';
   } else if (isAdmin && reqStatus === 'COMPLETE') {
    html += '<button type="button" class="btn btn-row-primary btn-close-wo" title="Admin: ปิดงานและ W/O ใน Sheet (CLOSED)" onclick="event.stopPropagation(); handlePmAdminDirectCloseRow(' + index + ', \'' + uuidEsc + '\')"><i class="fas fa-folder-minus"></i><span>ปิด W/O</span></button>';
   } else {
    html += '<button type="button" class="btn btn-row-primary btn-endorse-info" title="ดูรายละเอียด PM Task Card" onclick="event.stopPropagation(); handlePmOpenCardRow(' + index + ', \'' + uuidEsc + '\', \'' + reqIdEsc + '\')"><i class="fas fa-file-alt"></i><span>ดู Task Card</span></button>';
+  }
+  if (canAssignThisPm) {
+   const isReassignPm = hasJobAssignment(r);
+   html += '<button type="button" class="btn btn-row-assign' + (isReassignPm ? ' is-assigned' : '') + '" title="' + (isReassignPm ? 'เปลี่ยนช่างที่ Assign งาน PM' : 'Assign งาน PM ให้ช่าง (เลือกได้หลายคน)') + '" onclick="event.stopPropagation(); openAssignJobModal(\'' + uuidEsc + '\', \'pm\')"><i class="fas fa-user-check"></i><span>' + (isReassignPm ? 'เปลี่ยนช่าง' : 'Assign') + '</span></button>';
   }
   html += '<button type="button" class="btn btn-row-print" title="พิมพ์ใบ Task Card (A4)" onclick="event.stopPropagation(); handlePmPrintRow(' + index + ', \'' + uuidEsc + '\', \'' + reqIdEsc + '\')"><i class="fas fa-print"></i><span class="btn-text">พิมพ์</span></button>';
   if (isAdmin) {
@@ -7196,9 +7278,10 @@ function populatePmTechnicianSelects(req, pmData) {
  sel1.innerHTML = opts;
  if (sel2) sel2.innerHTML = '<option value="">-- ไม่มี --</option>' + opts;
  if (sel3) sel3.innerHTML = '<option value="">-- ไม่มี --</option>' + opts;
- sel1.value = req.ActionBy1 || (currentUser ? currentUser.employeeId : '');
- if (sel2) sel2.value = req.ActionBy2 || '';
- if (sel3) sel3.value = req.ActionBy3 || '';
+ const pmAssignedIds = parseAssignedTechIds(req.AssignedTechIds);
+ sel1.value = req.ActionBy1 || (pmAssignedIds[0] || (currentUser ? currentUser.employeeId : ''));
+ if (sel2) sel2.value = req.ActionBy2 || (!req.ActionBy1 && pmAssignedIds[1] ? pmAssignedIds[1] : '');
+ if (sel3) sel3.value = req.ActionBy3 || (!req.ActionBy1 && pmAssignedIds[2] ? pmAssignedIds[2] : '');
  updatePmReportedByNames();
  if (typeof loadTechniciansList === 'function' && techniciansListCache === null) {
   loadTechniciansList(function() {
@@ -7243,7 +7326,7 @@ function populatePmDualSignatures(req, pmData) {
 function configurePmActionButtons(req) {
  const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
  const isAdmin = userRole === 'admin';
- const isTech = userRole === 'technician';
+ const isTech = isTechLikeRole(userRole);
  const isSup = userRole === 'supervisor';
  const isMgr = userRole === 'manager';
  const reqStatus = (req.Status || 'รอดำเนินการ').toString().trim();
@@ -7270,7 +7353,7 @@ function configurePmActionButtons(req) {
  }
  const isCompletedPm = reqStatus === 'COMPLETE' || reqStatus === 'เสร็จสิ้น' || reqStatus === 'เสร็จสิ้น (Return to Service)';
  const isAdminCompletedEdit = isAdmin && isCompletedPm;
- const canTechEdit = !isCompletedPm && (isAdmin || isTech || isSup);
+ const canTechEdit = !isCompletedPm && (isAdmin || isTech || isSup) && canCurrentUserCloseJob(req);
  const canEditFields = canTechEdit || isAdminCompletedEdit;
  if (btnTech) btnTech.style.display = canTechEdit ? 'inline-flex' : 'none';
  if (btnAdminSaveCompleted) btnAdminSaveCompleted.style.display = isAdminCompletedEdit ? 'inline-flex' : 'none';
@@ -10249,6 +10332,8 @@ function getRoleBadgeStyle(role) {
  if (r === 'admin') return { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A', label: 'ADMIN' };
  if (r === 'manager') return { bg: '#DBEAFE', color: '#1E3A8A', border: '#93C5FD', label: 'MANAGER' };
  if (r === 'supervisor') return { bg: '#CCFBF1', color: '#0F766E', border: '#99F6E4', label: 'SUPERVISOR' };
+ if (r === 'lead_technician') return { bg: '#EDE9FE', color: '#5B21B6', border: '#C4B5FD', label: 'LEAD TECH' };
+ if (r === 'senior_technician') return { bg: '#E0E7FF', color: '#3730A3', border: '#A5B4FC', label: 'SENIOR TECH' };
  if (r === 'technician') return { bg: '#DBEAFE', color: '#1D4ED8', border: '#BFDBFE', label: 'TECHNICIAN' };
  return { bg: '#F1F5F9', color: '#334155', border: '#CBD5E1', label: 'USER' };
 }
@@ -10306,6 +10391,8 @@ function getDefaultDepartmentForRole(role) {
  if (r === 'admin') return 'GSE Admin';
  if (r === 'manager') return 'GSE Maintenance Manager';
  if (r === 'supervisor') return 'GSE Supervisor DMK';
+ if (r === 'lead_technician') return 'Lead Technician';
+ if (r === 'senior_technician') return 'Senior Technician';
  if (r === 'technician') return 'Technician';
  return 'GSE Ramp';
 }
@@ -10314,7 +10401,7 @@ function handleUmRoleChange() {
  const deptInput = document.getElementById('umDepartment');
  if (!deptInput) return;
  const curDept = deptInput.value.trim();
- const defaultDepts = ['', 'GSE Ramp', 'Technician', 'GSE Supervisor DMK', 'GSE Maintenance Manager', 'GSE Admin'];
+ const defaultDepts = ['', 'GSE Ramp', 'Technician', 'Senior Technician', 'Lead Technician', 'GSE Supervisor DMK', 'GSE Maintenance Manager', 'GSE Admin'];
  if (defaultDepts.indexOf(curDept) !== -1) {
   deptInput.value = getDefaultDepartmentForRole(role);
  }
@@ -10474,6 +10561,8 @@ function normalizeParsedRole(rawRole, fallbackRole) {
  if (r === 'admin' || r === 'แอดมิน' || r === 'ผู้ดูแลระบบ') return 'admin';
  if (r === 'manager' || r === 'ผู้จัดการ' || r === 'mgr') return 'manager';
  if (r === 'supervisor' || r === 'sup' || r === 'หัวหน้า' || r === 'หัวหน้างาน') return 'supervisor';
+ if (r === 'lead_technician' || r === 'lead technician' || r === 'lead tech' || r === 'lead' || r === 'หัวหน้าชุดช่าง') return 'lead_technician';
+ if (r === 'senior_technician' || r === 'senior technician' || r === 'senior tech' || r === 'senior' || r === 'ช่างอาวุโส') return 'senior_technician';
  if (r === 'technician' || r === 'tech' || r === 'ช่าง' || r === 'ช่างซ่อมบำรุง') return 'technician';
  if (r === 'user' || r === 'ทั่วไป' || r === 'ผู้ใช้งานทั่วไป' || r === 'ramp') return 'user';
  return null;
@@ -10713,6 +10802,8 @@ function renderUmBulkTable() {
     '<select class="filter-select" onchange="updateUmBulkRowField(' + idx + ', \'role\', this.value, this)" style="width:100%; padding:4px; font-size:0.8rem; font-weight:700;">' +
      '<option value="user"' + (roleVal === 'user' ? ' selected' : '') + '>USER</option>' +
      '<option value="technician"' + (roleVal === 'technician' ? ' selected' : '') + '>TECHNICIAN</option>' +
+     '<option value="senior_technician"' + (roleVal === 'senior_technician' ? ' selected' : '') + '>SENIOR TECH</option>' +
+     '<option value="lead_technician"' + (roleVal === 'lead_technician' ? ' selected' : '') + '>LEAD TECH</option>' +
      '<option value="supervisor"' + (roleVal === 'supervisor' ? ' selected' : '') + '>SUPERVISOR</option>' +
      '<option value="manager"' + (roleVal === 'manager' ? ' selected' : '') + '>MANAGER</option>' +
      '<option value="admin"' + (roleVal === 'admin' ? ' selected' : '') + '>ADMIN</option>' +
@@ -14735,5 +14826,445 @@ function handlePhotoLightboxBackdropClick(evt) {
  if (evt.target.id === 'cmPhotoLightbox' || evt.target.classList.contains('cm-lightbox-stage')) {
   closePhotoLightbox();
  }
+}
+
+// ============================================================
+// ROLE HELPERS & JOB ASSIGNMENT (MULTI-CHOICE CM + PM)
+// ============================================================
+let cmAssignedToMeActive = false;
+let pmAssignedToMeActive = false;
+let _myAssignedBannerDismissed = false;
+let _assignModalState = {
+ uuid: '',
+ jobType: 'cm',
+ selectedIds: [],
+ technicians: []
+};
+
+function isTechLikeRole(role) {
+ const r = (role || '').toString().trim().toLowerCase();
+ return r === 'technician' || r === 'senior_technician' || r === 'lead_technician';
+}
+
+function canAssignJobsRole(role) {
+ const r = (role || '').toString().trim().toLowerCase();
+ return r === 'senior_technician' || r === 'lead_technician' || r === 'supervisor' || r === 'manager' || r === 'admin';
+}
+
+function canViewAssignmentRole(role) {
+ const r = (role || 'user').toString().trim().toLowerCase();
+ return r !== 'user' && r !== '';
+}
+
+function isClosedJobStatus(status) {
+ const st = (status || '').toString().trim();
+ return st === 'เสร็จสิ้น' || st === 'เสร็จสิ้น (Return to Service)' || st === 'COMPLETE';
+}
+
+function parseAssignedTechIds(raw) {
+ if (!raw) return [];
+ const parts = raw.toString().split(/[,;\n]+/);
+ const out = [];
+ const seen = {};
+ for (let i = 0; i < parts.length; i++) {
+  const id = parts[i].toString().trim().toUpperCase();
+  if (id && !seen[id]) {
+   seen[id] = true;
+   out.push(id);
+  }
+ }
+ return out;
+}
+
+function hasJobAssignment(req) {
+ if (!req) return false;
+ return parseAssignedTechIds(req.AssignedTechIds).length > 0;
+}
+
+function isAssignedToCurrentUser(req) {
+ if (!req || !currentUser || !currentUser.employeeId) return false;
+ const empId = currentUser.employeeId.toString().trim().toUpperCase();
+ if (!empId) return false;
+ return parseAssignedTechIds(req.AssignedTechIds).indexOf(empId) !== -1;
+}
+
+function canCurrentUserCloseJob(req) {
+ if (!req || !currentUser) return false;
+ const assignedIds = parseAssignedTechIds(req.AssignedTechIds);
+ if (assignedIds.length === 0) return true;
+ const role = (currentUser.role || 'user').toString().trim().toLowerCase();
+ if (canAssignJobsRole(role)) return true;
+ const empId = (currentUser.employeeId || '').toString().trim().toUpperCase();
+ return !!(empId && assignedIds.indexOf(empId) !== -1);
+}
+
+function getShortTechDisplayNames(namesStr, idsStr) {
+ const raw = (namesStr || '').toString().trim();
+ if (!raw) return (idsStr || '').toString().trim();
+ const list = raw.split(/\s*,\s*/).filter(Boolean);
+ const shortList = list.map(function(full) {
+  const cleaned = full.replace(/^(Mr\.|Mrs\.|Ms\.|Miss|นาย|นางสาว|นาง|คุณ)\s*/i, '').trim();
+  const parts = cleaned.split(/\s+/);
+  return parts[0] || cleaned;
+ });
+ if (shortList.length <= 2) return shortList.join(', ');
+ return shortList.slice(0, 2).join(', ') + ' +' + (shortList.length - 2);
+}
+
+function renderAssignedBadgeHtml(req) {
+ if (!req || !currentUser || !canViewAssignmentRole(currentUser.role)) return '';
+ const ids = parseAssignedTechIds(req.AssignedTechIds);
+ if (ids.length === 0) return '';
+ const isMine = isAssignedToCurrentUser(req);
+ const shortNames = getShortTechDisplayNames(req.AssignedTechNames, req.AssignedTechIds);
+ const fullNames = (req.AssignedTechNames || req.AssignedTechIds || '').toString().trim();
+ const byText = req.AssignedBy ? ('\nมอบหมายโดย: ' + req.AssignedBy) : '';
+ const atText = req.AssignedAt ? ('\nเมื่อ: ' + req.AssignedAt) : '';
+ const tooltip = 'ผู้รับผิดชอบปิดงาน: ' + fullNames + byText + atText;
+ return '<span class="assigned-tech-badge' + (isMine ? ' is-mine' : '') + '" title="' + escapeAttr(tooltip) + '">' +
+  '<i class="fas fa-thumbtack"></i> ' +
+  (isMine ? '<strong>งานของคุณ:</strong> ' : 'มอบหมาย: ') +
+  escapeHtml(shortNames) +
+ '</span>';
+}
+
+function resetAssignUiStateOnLogout() {
+ cmAssignedToMeActive = false;
+ pmAssignedToMeActive = false;
+ _myAssignedBannerDismissed = false;
+ _assignModalState = { uuid: '', jobType: 'cm', selectedIds: [], technicians: [] };
+ ['myAssignedJobsBannerCm', 'myAssignedJobsBannerPm', 'btnFilterCmAssignedMe', 'btnFilterPmAssignedMe'].forEach(function(id) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = 'none';
+ });
+}
+
+function updateMyAssignedJobsUI() {
+ const userRole = (currentUser ? (currentUser.role || 'user') : 'user').toLowerCase();
+ const canSee = canViewAssignmentRole(userRole);
+ const btnCm = document.getElementById('btnFilterCmAssignedMe');
+ const btnPm = document.getElementById('btnFilterPmAssignedMe');
+ const bannerCm = document.getElementById('myAssignedJobsBannerCm');
+ const bannerPm = document.getElementById('myAssignedJobsBannerPm');
+
+ if (!canSee) {
+  if (btnCm) btnCm.style.display = 'none';
+  if (btnPm) btnPm.style.display = 'none';
+  if (bannerCm) bannerCm.style.display = 'none';
+  if (bannerPm) bannerPm.style.display = 'none';
+  return;
+ }
+
+ let myCmOpen = 0;
+ let myPmOpen = 0;
+ (allRequests || []).forEach(function(r) {
+  if (!r || isClosedJobStatus(r.Status)) return;
+  if (!isAssignedToCurrentUser(r)) return;
+  if (isPmRequest(r)) myPmOpen++;
+  else myCmOpen++;
+ });
+ const totalMine = myCmOpen + myPmOpen;
+
+ if (btnCm) {
+  btnCm.style.display = 'inline-flex';
+  const cntEl = document.getElementById('cmAssignedMeCount');
+  if (cntEl) cntEl.textContent = myCmOpen;
+  btnCm.classList.toggle('has-items', myCmOpen > 0);
+  btnCm.classList.toggle('active', cmAssignedToMeActive);
+  btnCm.setAttribute('aria-pressed', cmAssignedToMeActive ? 'true' : 'false');
+ }
+ if (btnPm) {
+  btnPm.style.display = 'inline-flex';
+  const cntEl = document.getElementById('pmAssignedMeCount');
+  if (cntEl) cntEl.textContent = myPmOpen;
+  btnPm.classList.toggle('has-items', myPmOpen > 0);
+  btnPm.classList.toggle('active', pmAssignedToMeActive);
+  btnPm.setAttribute('aria-pressed', pmAssignedToMeActive ? 'true' : 'false');
+ }
+
+ const showBanner = totalMine > 0 && !_myAssignedBannerDismissed;
+ const parts = [];
+ if (myCmOpen > 0) parts.push('ใบแจ้งซ่อม CM ' + myCmOpen + ' งาน');
+ if (myPmOpen > 0) parts.push('แผน PM ' + myPmOpen + ' งาน');
+ const titleText = 'คุณได้รับมอบหมายให้ปิดงาน ' + totalMine + ' รายการ (' + parts.join(' • ') + ')';
+ const subText = 'กรุณาเปิดใบงานที่มีป้าย "งานของคุณ" เพื่อบันทึกผลและปิดงานให้เรียบร้อย';
+
+ if (bannerCm) {
+  bannerCm.style.display = showBanner ? 'flex' : 'none';
+  if (showBanner) {
+   const t = document.getElementById('myAssignedBannerCmTitle');
+   const s = document.getElementById('myAssignedBannerCmSub');
+   const bCm = document.getElementById('btnBannerViewAssignedCm');
+   const bPm = document.getElementById('btnBannerJumpAssignedPm');
+   if (t) t.textContent = titleText;
+   if (s) s.textContent = subText;
+   if (bCm) bCm.style.display = myCmOpen > 0 ? 'inline-flex' : 'none';
+   if (bPm) bPm.style.display = myPmOpen > 0 ? 'inline-flex' : 'none';
+  }
+ }
+ if (bannerPm) {
+  bannerPm.style.display = showBanner ? 'flex' : 'none';
+  if (showBanner) {
+   const t = document.getElementById('myAssignedBannerPmTitle');
+   const s = document.getElementById('myAssignedBannerPmSub');
+   const bPm = document.getElementById('btnBannerViewAssignedPm');
+   const bCm = document.getElementById('btnBannerJumpAssignedCm');
+   if (t) t.textContent = titleText;
+   if (s) s.textContent = subText;
+   if (bPm) bPm.style.display = myPmOpen > 0 ? 'inline-flex' : 'none';
+   if (bCm) bCm.style.display = myCmOpen > 0 ? 'inline-flex' : 'none';
+  }
+ }
+}
+
+function dismissMyAssignedBanner() {
+ _myAssignedBannerDismissed = true;
+ const b1 = document.getElementById('myAssignedJobsBannerCm');
+ const b2 = document.getElementById('myAssignedJobsBannerPm');
+ if (b1) b1.style.display = 'none';
+ if (b2) b2.style.display = 'none';
+}
+
+function toggleCmAssignedToMeFilter() {
+ if (!currentUser || !canViewAssignmentRole(currentUser.role)) return;
+ cmAssignedToMeActive = !cmAssignedToMeActive;
+ if (cmAssignedToMeActive) {
+  cmMyPendingActive = false;
+  const pendBtn = document.getElementById('btnCmMyPending');
+  if (pendBtn) {
+   pendBtn.classList.remove('active');
+   pendBtn.setAttribute('aria-pressed', 'false');
+  }
+ }
+ filterTable();
+}
+
+function togglePmAssignedToMeFilter() {
+ if (!currentUser || !canViewAssignmentRole(currentUser.role)) return;
+ pmAssignedToMeActive = !pmAssignedToMeActive;
+ if (pmAssignedToMeActive) {
+  pmMyPendingActive = false;
+  const pendBtn = document.getElementById('btnPmMyPending');
+  if (pendBtn) {
+   pendBtn.classList.remove('active');
+   pendBtn.setAttribute('aria-pressed', 'false');
+  }
+ }
+ filterPmTable();
+}
+
+function openMyAssignedJobsFromBanner(targetTab) {
+ if (targetTab === 'pm') {
+  if (typeof switchDashboardTab === 'function') switchDashboardTab('pm');
+  pmAssignedToMeActive = true;
+  pmMyPendingActive = false;
+  const mEl = document.getElementById('pmMonthFilter');
+  const stEl = document.getElementById('pmStatusFilter');
+  if (mEl) mEl.value = '';
+  if (stEl) stEl.value = '';
+  filterPmTable();
+ } else {
+  if (typeof switchDashboardTab === 'function') switchDashboardTab('requests');
+  cmAssignedToMeActive = true;
+  cmMyPendingActive = false;
+  const mEl = document.getElementById('cmMonthFilter');
+  const stEl = document.getElementById('statusFilter');
+  if (mEl) mEl.value = '';
+  if (stEl) stEl.value = '';
+  filterTable();
+ }
+}
+
+function openAssignJobModal(uuid, jobType) {
+ if (!currentUser || !canAssignJobsRole(currentUser.role)) {
+  showToast('เฉพาะตำแหน่งตั้งแต่ Senior Technician ขึ้นไปเท่านั้นที่สามารถ Assign งานได้', 'warning');
+  return;
+ }
+ const req = (allRequests || []).find(function(r) { return r && r.UUID === uuid; });
+ if (!req) {
+  showToast('ไม่พบข้อมูลใบงาน', 'error');
+  return;
+ }
+ if (isClosedJobStatus(req.Status)) {
+  showToast('ไม่สามารถ Assign งานที่ปิดสมบูรณ์แล้วได้', 'warning');
+  return;
+ }
+
+ const existingIds = parseAssignedTechIds(req.AssignedTechIds);
+ _assignModalState = {
+  uuid: uuid,
+  jobType: jobType || (isPmRequest(req) ? 'pm' : 'cm'),
+  selectedIds: existingIds.slice(),
+  technicians: []
+ };
+
+ const summaryBox = document.getElementById('assignJobSummaryBox');
+ if (summaryBox) {
+  const isPm = _assignModalState.jobType === 'pm';
+  const idLabel = isPm ? ('แผน PM: ' + (req.RequestID || '-')) : ('ใบแจ้งซ่อม #' + (req.RequestID || '-'));
+  const woLabel = req.WorkOrderNo ? (' • W/O ' + req.WorkOrderNo) : '';
+  const detailText = (req.DamageAppearance || req.PmCheckLevel || '-').toString().trim();
+  summaryBox.innerHTML =
+   '<div class="assign-summary-top">' +
+    '<span class="assign-summary-id">' + escapeHtml(idLabel + woLabel) + '</span>' +
+    '<span class="assign-summary-eq">' + escapeHtml(req.EquipmentCode || '-') + '</span>' +
+   '</div>' +
+   '<div class="assign-summary-detail">' + escapeHtml(detailText) + '</div>' +
+   (req.AssignedBy ? '<div class="assign-summary-meta">มอบหมายล่าสุดโดย: ' + escapeHtml(req.AssignedBy) + (req.AssignedAt ? ' (' + escapeHtml(req.AssignedAt) + ')' : '') + '</div>' : '');
+ }
+
+ const searchEl = document.getElementById('assignTechSearchInput');
+ if (searchEl) searchEl.value = '';
+
+ const clearBtn = document.getElementById('btnAssignClearAll');
+ if (clearBtn) clearBtn.style.display = existingIds.length > 0 ? 'inline-flex' : 'none';
+
+ const listEl = document.getElementById('assignTechChecklist');
+ if (listEl) {
+  listEl.innerHTML = '<div style="padding:20px; text-align:center; color:#64748B;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดรายชื่อช่าง...</div>';
+ }
+
+ const modal = document.getElementById('assignJobModal');
+ if (modal) modal.style.display = 'flex';
+
+ loadTechniciansList(function(techs) {
+  const assignable = (techs || []).filter(function(t) {
+   const r = (t.role || 'technician').toString().toLowerCase();
+   return isTechLikeRole(r);
+  });
+  _assignModalState.technicians = assignable;
+  renderAssignTechChecklist();
+ });
+}
+
+function closeAssignJobModal() {
+ const modal = document.getElementById('assignJobModal');
+ if (modal) modal.style.display = 'none';
+}
+
+function renderAssignTechChecklist() {
+ const container = document.getElementById('assignTechChecklist');
+ const badge = document.getElementById('assignSelectedCountBadge');
+ if (badge) badge.textContent = 'เลือกแล้ว ' + _assignModalState.selectedIds.length + ' คน';
+ if (!container) return;
+
+ const q = (document.getElementById('assignTechSearchInput') ? document.getElementById('assignTechSearchInput').value : '').toLowerCase().trim();
+ const list = (_assignModalState.technicians || []).filter(function(t) {
+  if (!q) return true;
+  const hay = ((t.employeeId || '') + ' ' + (t.fullName || '') + ' ' + (t.role || '')).toLowerCase();
+  return hay.indexOf(q) !== -1;
+ });
+
+ if (list.length === 0) {
+  container.innerHTML = '<div style="padding:20px; text-align:center; color:#94A3B8;">ไม่พบรายชื่อช่างที่ค้นหา</div>';
+  return;
+ }
+
+ let html = '';
+ list.forEach(function(t) {
+  const empId = (t.employeeId || '').toString().trim().toUpperCase();
+  const isSel = _assignModalState.selectedIds.indexOf(empId) !== -1;
+  const roleInfo = getRoleBadgeStyle(t.role || 'technician');
+  html += '<label class="assign-tech-item' + (isSel ? ' is-selected' : '') + '">' +
+   '<input type="checkbox" ' + (isSel ? 'checked ' : '') + 'onchange="toggleAssignTechCheck(\'' + escapeAttr(empId) + '\', this.checked)">' +
+   '<div class="assign-tech-info">' +
+    '<div class="assign-tech-name">' + escapeHtml(t.fullName || empId) + '</div>' +
+    '<div class="assign-tech-meta">' +
+     '<span class="assign-tech-id">' + escapeHtml(empId) + '</span>' +
+     '<span class="assign-role-tag" style="background:' + roleInfo.bg + '; color:' + roleInfo.color + '; border-color:' + roleInfo.border + ';">' + roleInfo.label + '</span>' +
+    '</div>' +
+   '</div>' +
+   (isSel ? '<i class="fas fa-check-circle assign-check-icon"></i>' : '') +
+  '</label>';
+ });
+ container.innerHTML = html;
+}
+
+function toggleAssignTechCheck(empId, checked) {
+ const id = (empId || '').toString().trim().toUpperCase();
+ if (!id) return;
+ const idx = _assignModalState.selectedIds.indexOf(id);
+ if (checked && idx === -1) {
+  _assignModalState.selectedIds.push(id);
+ } else if (!checked && idx !== -1) {
+  _assignModalState.selectedIds.splice(idx, 1);
+ }
+ renderAssignTechChecklist();
+}
+
+function applyLocalAssignmentUpdate(assignment) {
+ if (!assignment || !assignment.UUID) return;
+ (allRequests || []).forEach(function(r) {
+  if (r && r.UUID === assignment.UUID) {
+   r.AssignedTechIds = assignment.AssignedTechIds || '';
+   r.AssignedTechNames = assignment.AssignedTechNames || '';
+   r.AssignedBy = assignment.AssignedBy || '';
+   r.AssignedAt = assignment.AssignedAt || '';
+  }
+ });
+ try { localStorage.removeItem('cached_dashboard_data'); } catch (e) {}
+ filterTable();
+ if (typeof filterPmTable === 'function') filterPmTable();
+ updateMyAssignedJobsUI();
+}
+
+function handleSaveAssignJob() {
+ if (!_assignModalState.uuid || !currentUser) return;
+ if (_assignModalState.selectedIds.length === 0) {
+  showToast('กรุณาติ๊กเลือกช่างอย่างน้อย 1 คน (หรือกด "ล้างการมอบหมาย" หากต้องการยกเลิก)', 'warning');
+  return;
+ }
+ const saveBtn = document.getElementById('btnAssignSaveSubmit');
+ if (saveBtn) saveBtn.disabled = true;
+ showLoading();
+ google.script.run
+  .withSuccessHandler(function(res) {
+   hideLoading();
+   if (saveBtn) saveBtn.disabled = false;
+   if (res && res.success) {
+    closeAssignJobModal();
+    applyLocalAssignmentUpdate(res.assignment);
+    showToast(res.message || 'บันทึกการมอบหมายงานเรียบร้อยแล้ว', 'success');
+   } else {
+    showToast((res && res.message) || 'ไม่สามารถบันทึกการมอบหมายงานได้', 'error');
+   }
+  })
+  .withFailureHandler(function(err) {
+   hideLoading();
+   if (saveBtn) saveBtn.disabled = false;
+   showToast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err), 'error');
+  })
+  .assignJobTechnicians(_assignModalState.uuid, _assignModalState.selectedIds.slice(), currentUser.employeeId);
+}
+
+function handleClearAssignJob() {
+ if (!_assignModalState.uuid || !currentUser) return;
+ openAppConfirmModal(
+  'ยืนยันล้างการมอบหมายงาน',
+  'ต้องการล้างรายชื่อช่างที่ถูก Assign ออกจากใบงานนี้ใช่หรือไม่?\n(หลังล้างแล้ว ช่างทุกคนจะสามารถกดปิดใบงานนี้ได้ตามปกติ)',
+  function() {
+   showLoading();
+   google.script.run
+    .withSuccessHandler(function(res) {
+     hideLoading();
+     if (res && res.success) {
+      closeAssignJobModal();
+      applyLocalAssignmentUpdate(res.assignment);
+      showToast(res.message || 'ล้างการมอบหมายงานเรียบร้อยแล้ว', 'info');
+     } else {
+      showToast((res && res.message) || 'ไม่สามารถล้างการมอบหมายได้', 'error');
+     }
+    })
+    .withFailureHandler(function(err) {
+     hideLoading();
+     showToast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err), 'error');
+    })
+    .assignJobTechnicians(_assignModalState.uuid, [], currentUser.employeeId);
+  },
+  true,
+  null,
+  'ล้างการมอบหมาย',
+  'ยกเลิก'
+ );
 }
 </script>

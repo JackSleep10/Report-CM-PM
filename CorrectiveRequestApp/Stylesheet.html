@@ -5949,6 +5949,333 @@ canvas.pm-print-page-bg,
     .cm-photo-viewer-grid { grid-template-columns: 1fr; }
   }
 
+  /* ============================================================
+     JOB ASSIGNMENT (SENIOR / LEAD TECH MULTI-CHOICE)
+     ============================================================ */
+  .assigned-jobs-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
+    border: 1.5px solid #A5B4FC;
+    border-left: 5px solid #4338CA;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 6px rgba(67, 56, 202, 0.08);
+  }
+  .assigned-jobs-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+  .assigned-jobs-banner-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #4338CA;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .assigned-jobs-banner-title {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #1E1B4B;
+  }
+  .assigned-jobs-banner-sub {
+    font-size: 0.82rem;
+    color: #3730A3;
+    margin-top: 2px;
+  }
+  .assigned-jobs-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-assigned-cta {
+    background: #4338CA;
+    color: #FFFFFF;
+    border: 1px solid #3730A3;
+    font-weight: 700;
+  }
+  .btn-assigned-cta:hover {
+    background: #3730A3;
+    color: #FFFFFF;
+  }
+  .btn-banner-dismiss {
+    background: transparent;
+    border: none;
+    color: #4338CA;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-banner-dismiss:hover {
+    background: rgba(67, 56, 202, 0.12);
+  }
+  .btn-assigned-chip.has-items {
+    border-color: #818CF8;
+    color: #3730A3;
+    background: #EEF2FF;
+    font-weight: 700;
+  }
+  .btn-assigned-chip.active {
+    background: #4338CA !important;
+    color: #FFFFFF !important;
+    border-color: #3730A3 !important;
+  }
+  .assigned-tech-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #EEF2FF;
+    color: #3730A3;
+    border: 1px solid #C7D2FE;
+    max-width: 195px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .assigned-tech-badge.is-mine {
+    background: #4338CA;
+    color: #FFFFFF;
+    border-color: #312E81;
+    box-shadow: 0 1px 3px rgba(67, 56, 202, 0.25);
+  }
+  tr.row-assigned-to-me {
+    background-color: #F5F7FF !important;
+    box-shadow: inset 4px 0 0 #4338CA;
+  }
+  .btn-row-assign {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid #A5B4FC;
+    background: #EEF2FF;
+    color: #3730A3;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-row-assign:hover {
+    background: #4338CA;
+    color: #FFFFFF;
+    border-color: #3730A3;
+  }
+  .btn-row-assign.is-assigned {
+    background: #EDE9FE;
+    color: #5B21B6;
+    border-color: #C4B5FD;
+  }
+  .btn-row-assign.is-assigned:hover {
+    background: #6D28D9;
+    color: #FFFFFF;
+    border-color: #5B21B6;
+  }
+  .assigned-lock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    background: #F1F5F9;
+    color: #64748B;
+    border: 1px dashed #CBD5E1;
+    white-space: nowrap;
+  }
+  .assign-modal-content {
+    max-width: 540px;
+    width: 94%;
+    text-align: left;
+    padding: 18px 20px;
+  }
+  .assign-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .btn-icon-close {
+    background: transparent;
+    border: none;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--ink-muted);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .btn-icon-close:hover {
+    background: #F1F5F9;
+    color: var(--ink);
+  }
+  .assign-job-summary {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .assign-summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+  .assign-summary-id {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #0F172A;
+  }
+  .assign-summary-eq {
+    font-family: monospace;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #E0E7FF;
+    color: #3730A3;
+  }
+  .assign-summary-detail {
+    font-size: 0.84rem;
+    color: #334155;
+    line-height: 1.4;
+  }
+  .assign-summary-meta {
+    font-size: 0.76rem;
+    color: #64748B;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #CBD5E1;
+  }
+  .assign-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .assign-count-pill {
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #EEF2FF;
+    color: #3730A3;
+    border: 1px solid #C7D2FE;
+    white-space: nowrap;
+  }
+  .assign-tech-checklist {
+    max-height: 310px;
+    overflow-y: auto;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    background: #FFFFFF;
+    margin-bottom: 14px;
+  }
+  .assign-tech-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    margin: 0;
+    transition: background 0.12s ease;
+  }
+  .assign-tech-item:last-child {
+    border-bottom: none;
+  }
+  .assign-tech-item:hover {
+    background: #F8FAFC;
+  }
+  .assign-tech-item.is-selected {
+    background: #EEF2FF;
+  }
+  .assign-tech-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #4338CA;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .assign-tech-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .assign-tech-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0F172A;
+  }
+  .assign-tech-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .assign-tech-id {
+    font-family: monospace;
+    font-size: 0.78rem;
+    color: #64748B;
+    font-weight: 600;
+  }
+  .assign-role-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .assign-check-icon {
+    color: #4338CA;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .assign-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .btn-outline-danger {
+    background: #FFFFFF;
+    color: #DC2626;
+    border: 1px solid #FCA5A5;
+  }
+  .btn-outline-danger:hover {
+    background: #FEF2F2;
+    color: #B91C1C;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

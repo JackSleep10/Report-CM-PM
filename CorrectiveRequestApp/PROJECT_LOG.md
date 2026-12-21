@@ -21,7 +21,7 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` — มีเวอร์ชันใหม่ `@236` [`v209`, รวม `v208`+`v209`] รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` — มีเวอร์ชันใหม่ **`@237`** [`v210`, รวม `v208`+`v209`+`v210`] รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
 | `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @233 (ลิงก์สำรอง `v207` — ปรับเป็น `@234` ได้ถ้าต้องการให้ตรงเป๊ะ) |
 
 ### 1.2 ไฟล์สำคัญ
@@ -181,11 +181,27 @@ git push -u origin main
 30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`normalizePmCheckLevel('PM DEC PLAN B') === 'B'`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
 31. **แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ (`v207` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `splitPmBoardModelIntoPages=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองติ๊ก "รวมอุปกรณ์พ่วง" + กดพิมพ์ A4 (`Ctrl+P`) และ Export Excel จริง**
 32. **โหมด Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) โดยคงสถานะและลายเซ็นเดิม (`v208` — Silent Rollout / รวมอยู่ใน `@236`)**: ผ่าน Syntax (`vm.Script`), Server & Client RBAC Unit Tests (5 Roles × 2 สถานะ) แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `236` ใน Apps Script UI (แถว `...p1H5Uk`) แล้วทดสอบจริง**
-33. **แก้ Import Excel หน้าพิมพ์แผน PM แปะบอร์ด (A4) + โหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout / Push `@236`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1029/1029`), และ Node VM Unit Tests ด้วยโครงสร้างไฟล์จริง `PM_PLAN_2026-12 (2).xls` (จับคู่หัวคอลัมน์จริง `GSE No.` / `PM Schedule` / `W/O No.` / `Original Plan Month` แยก Overdue ไม่ปน W/O + โหมดฟอร์มเปล่า + Fallback ฟอร์แมตเก่า 4 คอลัมน์) — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `236` ใน Apps Script UI แล้วลองอัปโหลดไฟล์ Excel จริง**
+33. **แก้ Import Excel หน้าพิมพ์แผน PM แปะบอร์ด (A4) + โหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout / รวมอยู่ใน `@237`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1029/1029`), และ Node VM Unit Tests ด้วยโครงสร้างไฟล์จริง `PM_PLAN_2026-12 (2).xls` (จับคู่หัวคอลัมน์จริง `GSE No.` / `PM Schedule` / `W/O No.` / `Original Plan Month` แยก Overdue ไม่ปน W/O + โหมดฟอร์มเปล่า + Fallback ฟอร์แมตเก่า 4 คอลัมน์) — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `237` ใน Apps Script UI แล้วลองอัปโหลดไฟล์ Excel จริง**
+34. **เพิ่ม 2 ตำแหน่งใหม่ (`Senior Technician` / `Lead Technician`) + ระบบ Assign งานแบบ Multi-choice ทั้ง CM & PM พร้อมล็อกสิทธิ์ปิดงานและแถบแจ้งเตือนเจ้าตัว (`v210` — Silent Rollout / Push `@237`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1076/1076`), และ Node VM Unit Tests (Server RBAC, Multi-choice Assign, Clear, ล็อกปิดงาน CM/PM ฝั่ง Server & Client, และตรวจการซ่อนข้อมูลจาก `user` ครบทั้ง 7 ตำแหน่ง) — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `237` ใน Apps Script UI แล้วทดสอบจริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-21 13:30 — เพิ่มตำแหน่ง `Senior Technician` / `Lead Technician` + ระบบ Assign งานแบบ Multi-choice (CM & PM) พร้อมล็อกปิดงานและแถบแจ้งเตือนเจ้าตัว (`v210` — Silent Rollout) — Push Version @237 (รอเจ้าของกด Deploy UI)
+- **คำขอผู้ใช้:**
+  - เพิ่มตำแหน่งใหม่ 2 ตำแหน่ง (`Senior Technician` และ `Lead Technician`) สิทธิ์เหมือน Technician + สามารถ Assign งานให้ช่างปิดงานได้แบบ Multi-choice ทั้งหน้า CM และหน้า PM
+  - ล็อกให้เฉพาะช่างที่ถูก Assign เป็นผู้ปิดงานได้ (ช่างคนอื่นดูได้อย่างเดียว แต่ Senior/Lead/Sup/Admin เปลี่ยนคน Assign หรือช่วยปิดได้) พร้อมขึ้นแถบแจ้งเตือนเจ้าตัวบนหน้าเว็บ และซ่อนข้อมูลทั้งหมดจาก User ทั่วไป
+- **รายละเอียดการแก้ไข:**
+  1. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** เพิ่ม `SENIOR_TECHNICIAN_PROFILES`/`IDS` และ `LEAD_TECHNICIAN_PROFILES`/`IDS` พร้อม Helper กลาง (`isTechLikeRole_`, `canAssignJobsRole_`, `resolveEmployeeRole_`, `resolveAnyProfileName_`, `canActorCloseAssignedJob_`), รองรับ 2 ตำแหน่งใหม่ใน `login()`, `getTechniciansList()`, `getAllUsersForAdmin()`, `adminSaveUser()`, `adminBulkSaveUsers()`, เพิ่ม 4 คอลัมน์ใหม่ต่อท้าย `REQUEST_HEADERS` (`AssignedTechIds`, `AssignedTechNames`, `AssignedBy`, `AssignedAt`), เพิ่ม `assignJobTechnicians(uuid, techIdsArray, actorEmpId)` (LockService + RBAC + ตรวจงานปิดแล้ว), ล็อกสิทธิ์ปิดงานฝั่ง Server ใน `saveTechnicianReport()` (CM) และ `submitPmTaskCardReport()` (PM), อัปเดต `APP_VERSION_INFO` เป็น `v210` (Silent Rollout)
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่มตัวเลือก `senior_technician` และ `lead_technician` ในหน้าจัดการผู้ใช้ (Admin), เพิ่มแถบแจ้งเตือน `#myAssignedJobsBannerCm` / `#myAssignedJobsBannerPm`, เพิ่มปุ่มกรอง `#btnFilterCmAssignedMe` / `#btnFilterPmAssignedMe`, และเพิ่ม Modal `#assignJobModal` (Multi-choice พร้อมช่องค้นหาและปุ่มล้างการมอบหมาย)
+  3. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** เพิ่ม Role & Assignment Helpers ฝั่ง Client, ป้าย `SENIOR TECH` / `LEAD TECH` บน Navbar และหน้าจัดการผู้ใช้, แสดงป้ายชื่อผู้ถูก Assign + ไฮไลต์แถว `.row-assigned-to-me` + ปุ่ม `Assign / เปลี่ยนช่าง` บนตาราง CM และ PM (ซ่อน 100% สำหรับ `user`), ล็อกปุ่มบันทึกซ่อม/PM สำหรับช่างที่ไม่มีชื่อใน Assign, เติมชื่อช่างที่ถูก Assign ลงช่อง `ActionBy1–3` อัตโนมัติ, ส่ง `currentUser.employeeId` ไป `saveTechnicianReport()`, และระบบแถบแจ้งเตือน + ปุ่มกรอง "งานที่มอบหมายให้ฉัน"
+  4. **[`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):** เพิ่มสไตล์สำหรับแถบแจ้งเตือน, ป้าย Assign, แถวไฮไลต์, ปุ่ม Assign, ป้ายล็อก และ `#assignJobModal` (ไม่กระทบ `@media print`)
+  5. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Section 1.1, Known Issues (#34) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors, CSS Brace Balanced (`1076/1076`)
+  - Node VM Unit Tests: ผ่านครบทั้ง Server RBAC (`user`/`technician` ถูกบล็อก, `senior_technician` ขึ้นไปผ่าน, Multi-choice, Clear, บล็อก Assign งานที่ปิดแล้ว, ล็อกปิดงาน CM/PM สำหรับช่างที่ไม่มีชื่อ) และ Client Visibility Matrix ทั้ง 7 ตำแหน่ง (`user` ไม่เห็นข้อมูล Assign เลยแม้แต่จุดเดียว)
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`237`** (รวม `v208`+`v209`+`v210` — รอเจ้าของกดเลือกเวอร์ชัน `237` ใน Apps Script UI)
 
 ### 2026-12-21 11:32 — แก้บั๊ก Import Excel บอร์ด PM ซ้อนทับ + เพิ่มโหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout) — Push Version @236 (รอเจ้าของกด Deploy UI)
 - **สาเหตุที่พบ:**
