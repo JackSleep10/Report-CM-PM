@@ -1662,7 +1662,7 @@ function switchDashboardTab(tab) {
   renderGseDashboard();
  } else if (tab === 'pm') {
   const roleNorm = currentUser ? (currentUser.role || 'user').toLowerCase() : 'user';
-  const canAccessPm = roleNorm === 'admin' || roleNorm === 'technician' || roleNorm === 'supervisor' || roleNorm === 'manager';
+  const canAccessPm = roleNorm === 'admin' || isTechLikeRole(roleNorm) || roleNorm === 'supervisor' || roleNorm === 'manager';
   if (!canAccessPm) {
    currentDashboardTab = 'requests';
    if (tabReq) tabReq.classList.add('active');
@@ -10534,7 +10534,7 @@ function handleUmBulkDefaultRoleChange() {
  const newDept = getDefaultDepartmentForRole(newRole);
  if (deptEl) {
   const curDept = deptEl.value.trim();
-  const defaultDepts = ['', 'GSE Ramp', 'Technician', 'GSE Supervisor DMK', 'GSE Maintenance Manager', 'GSE Admin'];
+  const defaultDepts = ['', 'GSE Ramp', 'Technician', 'Senior Technician', 'Lead Technician', 'GSE Supervisor DMK', 'GSE Maintenance Manager', 'GSE Admin'];
   if (defaultDepts.indexOf(curDept) !== -1) {
    deptEl.value = newDept;
   }

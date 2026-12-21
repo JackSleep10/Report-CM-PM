@@ -21,7 +21,7 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @237 (ใช้งานจริง `v210` — มีเวอร์ชันใหม่ **`@238`** [`v211`] แก้ `clearDashboardCache()` รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @238 (ใช้งานจริง `v211` — มีเวอร์ชันใหม่ **`@239`** [`v212`] เปิดสิทธิ์เข้าแท็บ PM ให้ Senior & Lead Tech รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
 | `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @233 (ลิงก์สำรอง `v207` — ปรับเป็น `@234` ได้ถ้าต้องการให้ตรงเป๊ะ) |
 
 ### 1.2 ไฟล์สำคัญ
@@ -182,11 +182,22 @@ git push -u origin main
 31. **แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ (`v207` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `splitPmBoardModelIntoPages=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองติ๊ก "รวมอุปกรณ์พ่วง" + กดพิมพ์ A4 (`Ctrl+P`) และ Export Excel จริง**
 32. **โหมด Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) โดยคงสถานะและลายเซ็นเดิม (`v208` — Silent Rollout / รวมอยู่ใน `@236`)**: ผ่าน Syntax (`vm.Script`), Server & Client RBAC Unit Tests (5 Roles × 2 สถานะ) แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `236` ใน Apps Script UI (แถว `...p1H5Uk`) แล้วทดสอบจริง**
 33. **แก้ Import Excel หน้าพิมพ์แผน PM แปะบอร์ด (A4) + โหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout / รวมอยู่ใน `@237`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1029/1029`), และ Node VM Unit Tests ด้วยโครงสร้างไฟล์จริง `PM_PLAN_2026-12 (2).xls` (จับคู่หัวคอลัมน์จริง `GSE No.` / `PM Schedule` / `W/O No.` / `Original Plan Month` แยก Overdue ไม่ปน W/O + โหมดฟอร์มเปล่า + Fallback ฟอร์แมตเก่า 4 คอลัมน์) — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `237` ใน Apps Script UI แล้วลองอัปโหลดไฟล์ Excel จริง**
-34. **เพิ่ม 2 ตำแหน่งใหม่ (`Senior Technician` / `Lead Technician`) + ระบบ Assign งานแบบ Multi-choice ทั้ง CM & PM พร้อมล็อกสิทธิ์ปิดงานและแถบแจ้งเตือนเจ้าตัว (`v210` → แก้ `clearDashboardCache()` ใน `v211` / Push `@238`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1076/1076`), และ Node VM Unit Tests โดยไม่ mock `clearDashboardCache` แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `238` ใน Apps Script UI แล้วลองกดบันทึก Assign จริงอีกครั้ง**
+34. **เพิ่ม 2 ตำแหน่งใหม่ (`Senior Technician` / `Lead Technician`) + ระบบ Assign งานแบบ Multi-choice ทั้ง CM & PM (`v210` → `v211` แก้แคช → `v212` เปิดสิทธิ์แท็บ PM ให้ Senior & Lead / Push `@239`)**: Assign บนหน้า CM ใช้งานได้จริงแล้วบน `@238`, แก้ `switchDashboardTab('pm')` ให้ Senior/Lead เข้าแท็บ PM ได้และผ่าน Syntax + Unit Test ทั้ง 7 ตำแหน่งแล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `239` ใน Apps Script UI แล้วลองกดเข้าแท็บแผนบำรุงรักษา (PM) และ Assign งาน PM จริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-21 15:07 — เปิดสิทธิ์เข้าแท็บแผนบำรุงรักษา (PM) ให้ `Senior Technician` และ `Lead Technician` (`v212` — Silent Rollout) — Push Version @239 (รอเจ้าของกด Deploy UI)
+- **สาเหตุที่พบ:** ใน `switchDashboardTab('pm')` (`JavaScript.html:1665`) เช็ก `roleNorm === 'technician'` ตรงๆ แทน `isTechLikeRole(roleNorm)` ทำให้ `senior_technician` และ `lead_technician` กดเข้าแท็บแผนบำรุงรักษา (PM) แล้วโดนบล็อกพร้อมข้อความ *"เมนูแผน PM สงวนสิทธิ์เฉพาะเจ้าหน้าที่ฝ่ายซ่อมบำรุง"*
+- **รายละเอียดการแก้ไข:**
+  1. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** เปลี่ยนเงื่อนไข `canAccessPm` ใน `switchDashboardTab('pm')` เป็น `roleNorm === 'admin' || isTechLikeRole(roleNorm) || roleNorm === 'supervisor' || roleNorm === 'manager'` และเพิ่ม `'Senior Technician'`, `'Lead Technician'` ใน `defaultDepts` ของ `handleUmBulkDefaultRoleChange()`
+  2. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs):** อัปเดต `APP_VERSION_INFO.version` เป็น `v212` (`silentWhatsNew: true`, `silentBannerForNonTargets: true`)
+  3. **[`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต Section 1.1, Known Issues (#34) และ Change Log
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors
+  - Node VM Unit Test ตรวจสิทธิ์เข้าแท็บ PM ครบ 7 ตำแหน่ง (`user=false`, `technician/senior_technician/lead_technician/supervisor/manager/admin=true`) ผ่าน 100%
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`239`** (ไม่ได้รัน `clasp deploy -i` ตามกติกา — รอเจ้าของกดเลือกเวอร์ชัน `239` ใน Apps Script UI)
 
 ### 2026-12-21 13:42 — แก้บั๊ก `invalidateRequestsCache is not defined` ใน `assignJobTechnicians()` (`v211` — Silent Rollout) — Push Version @238 (รอเจ้าของกด Deploy UI)
 - **สาเหตุที่พบ:** ใน `assignJobTechnicians()` เรียกชื่อฟังก์ชันล้างแคชผิดเป็น `invalidateRequestsCache()` (และตอนรัน VM test ดัน mock ชื่อนี้ไว้) ทั้งที่ชื่อฟังก์ชันจริงใน `ServerFunctions.gs` คือ `clearDashboardCache()` ทำให้ขึ้น Error ตอนกดบันทึก Assign
