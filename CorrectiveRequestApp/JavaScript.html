@@ -12905,53 +12905,132 @@ function formatPmBoardOverdueMonthLabel(monthEn, year, monthNum, refDate) {
  return labelBase + ' (ยังไม่ปิด)';
 }
 
+function normalizePmBoardOrigMonthKey(val) {
+ if (val == null || val === '') return '';
+ if (val instanceof Date && !isNaN(val.getTime())) {
+  return val.getFullYear() + '-' + String(val.getMonth() + 1).padStart(2, '0');
+ }
+ const s = String(val).trim();
+ const iso = s.match(/^(\d{4})[-\/](\d{1,2})(?:[-\/]\d{1,2})?$/);
+ if (iso) {
+  const y = parseInt(iso[1], 10);
+  const m = parseInt(iso[2], 10);
+  if (y >= 2020 && y <= 2099 && m >= 1 && m <= 12) {
+   return y + '-' + String(m).padStart(2, '0');
+  }
+ }
+ const mmyy = s.match(/^(\d{1,2})[-\/](\d{4})$/);
+ if (mmyy) {
+  const m = parseInt(mmyy[1], 10);
+  const y = parseInt(mmyy[2], 10);
+  if (y >= 2020 && y <= 2099 && m >= 1 && m <= 12) {
+   return y + '-' + String(m).padStart(2, '0');
+  }
+ }
+ const upper = s.toUpperCase();
+ for (let i = 0; i < PM_BOARD_MONTHS_EN.length; i++) {
+  const re = new RegExp('\\b' + PM_BOARD_MONTHS_EN[i] + '[A-Z]*\\s*[-\\/ ]?\\s*(20\\d{2})\\b');
+  const mm = upper.match(re);
+  if (mm) return mm[1] + '-' + String(i + 1).padStart(2, '0');
+ }
+ return '';
+}
+
 function parsePmBoardExcelMatrix(rawData) {
  const rows = Array.isArray(rawData) ? rawData : [];
  const items = [];
- const invalidNames = ['GSE NO.', 'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'DATE', 'PLAN', 'W/O', 'W/O NO.', 'TOTAL'];
+ const invalidNames = ['GSE NO.', 'GSE NO', 'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'DATE', 'PLAN', 'W/O', 'W/O NO.', 'TOTAL'];
  const thaiCharRegex = /[\u0E00-\u0E7F]/;
+
+ const isGseHeaderCell = function(txt) {
+  const h = String(txt || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  return h === 'GSE NO.' || h === 'GSE NO' || h === 'รหัสอุปกรณ์' || h === 'EQ NO.' || h === 'EQ NO';
+ };
 
  for (let r = 0; r < rows.length; r++) {
   const row = Array.isArray(rows[r]) ? rows[r] : [];
   const gseIndexes = [];
   for (let c = 0; c < row.length; c++) {
-   if (String(row[c] || '').toUpperCase().trim() === 'GSE NO.') {
+   if (isGseHeaderCell(row[c])) {
     gseIndexes.push(c);
    }
   }
   if (gseIndexes.length === 0) continue;
+
+  // จับคู่ตำแหน่งคอลัมน์จากชื่อหัวตารางจริงในแต่ละบล็อก (รองรับทั้งไฟล์ PM Plan และบอร์ดเก่า 4 คอลัมน์)
+  const blockMaps = gseIndexes.map(function(colIdx, bi) {
+   const blockEnd = (bi + 1 < gseIndexes.length) ? gseIndexes[bi + 1] : row.length;
+   let planCol = -1;
+   let woCol = -1;
+   let hrCol = -1;
+   let origMonthCol = -1;
+   let statusCol = -1;
+   let hasNamedHeader = false;
+
+   for (let c = colIdx + 1; c < blockEnd; c++) {
+    const h = String(row[c] || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    if (!h) continue;
+    if (planCol === -1 && (h === 'PM SCHEDULE' || h === 'SCHEDULE' || h === 'PLAN' || h === 'CHECK LEVEL' || h === 'LEVEL' || h === 'แผน' || h.indexOf('PM SCHEDULE') !== -1)) {
+     planCol = c;
+     hasNamedHeader = true;
+    } else if (woCol === -1 && (h === 'W/O NO.' || h === 'W/O NO' || h === 'W/O' || h === 'WO NO.' || h === 'WO NO' || h === 'WORK ORDER' || h.indexOf('W/O') !== -1)) {
+     woCol = c;
+     hasNamedHeader = true;
+    } else if (origMonthCol === -1 && (h === 'ORIGINAL PLAN MONTH' || h === 'PLAN MONTH' || h === 'ORIG MONTH' || h === 'MONTH' || h.indexOf('PLAN MONTH') !== -1 || h === 'เดือน')) {
+     origMonthCol = c;
+     hasNamedHeader = true;
+    } else if (hrCol === -1 && (h === 'HR / KM' || h === 'HR/KM' || h === 'HR METER' || h === 'HR' || h === 'U/S')) {
+     hrCol = c;
+     hasNamedHeader = true;
+    } else if (statusCol === -1 && (h === 'STATUS' || h === 'สถานะ')) {
+     statusCol = c;
+     hasNamedHeader = true;
+    }
+   }
+
+   // Fallback สำหรับไฟล์บอร์ดเก่า 4 คอลัมน์ (GSE NO. | PLAN | HR/KM | W/O) ที่ไม่มีชื่อหัวคอลัมน์มาตรฐาน
+   if (!hasNamedHeader) {
+    planCol = colIdx + 1;
+    hrCol = colIdx + 2;
+    woCol = colIdx + 3;
+   }
+   return { colIdx: colIdx, planCol: planCol, woCol: woCol, hrCol: hrCol, origMonthCol: origMonthCol, statusCol: statusCol };
+  });
 
   let nextRow = r + 1;
   while (nextRow < rows.length) {
    const curRow = Array.isArray(rows[nextRow]) ? rows[nextRow] : [];
    let hitNextHeader = false;
    for (let c = 0; c < curRow.length; c++) {
-    const hdrTxt = String(curRow[c] || '').toUpperCase().trim();
-    if (hdrTxt === 'GSE NO.' || hdrTxt.indexOf('GSE NO.') !== -1) {
+    if (isGseHeaderCell(curRow[c])) {
      hitNextHeader = true;
      break;
     }
    }
    if (hitNextHeader) break;
 
-   for (let gi = 0; gi < gseIndexes.length; gi++) {
-    const colIdx = gseIndexes[gi];
-    const gseVal = String(curRow[colIdx] || '').trim().toUpperCase();
+   for (let gi = 0; gi < blockMaps.length; gi++) {
+    const bm = blockMaps[gi];
+    const gseVal = String(curRow[bm.colIdx] || '').trim().toUpperCase();
     if (!gseVal) continue;
     if (invalidNames.indexOf(gseVal) !== -1) continue;
     if (thaiCharRegex.test(gseVal)) continue;
     if (gseVal.indexOf('-') === -1) continue;
 
-    const rawPlan = String(curRow[colIdx + 1] || '').trim();
-    const hrRaw = String(curRow[colIdx + 2] || '').trim();
-    const woVal = String(curRow[colIdx + 3] || '').trim();
-    const autoUs = /^u\s*\/?\s*s$/i.test(hrRaw) || hrRaw.toUpperCase().indexOf('U/S') !== -1;
+    const rawPlan = bm.planCol >= 0 ? String(curRow[bm.planCol] || '').trim() : '';
+    const hrRaw = bm.hrCol >= 0 ? String(curRow[bm.hrCol] || '').trim() : '';
+    const statusRaw = bm.statusCol >= 0 ? String(curRow[bm.statusCol] || '').trim() : '';
+    const woVal = bm.woCol >= 0 ? String(curRow[bm.woCol] || '').trim() : '';
+    const origMonthKey = bm.origMonthCol >= 0 ? normalizePmBoardOrigMonthKey(curRow[bm.origMonthCol]) : '';
+    const usCheckText = (hrRaw + ' ' + statusRaw).trim();
+    const autoUs = /^u\s*\/?\s*s$/i.test(hrRaw) || usCheckText.toUpperCase().indexOf('U/S') !== -1;
 
     items.push({
      eqCode: gseVal,
      checkLevel: rawPlan || 'PM',
      woNo: woVal,
      hrNote: autoUs ? '' : hrRaw,
+     origMonthKey: origMonthKey,
      autoUs: autoUs,
      isTowable: isPmBoardTowableCode(gseVal),
      isCompleted: false
@@ -12986,6 +13065,98 @@ function buildPmBoardRenderModel(state, opts) {
   }
   return !!autoUs;
  };
+
+ const sourceMode = (state && state.sourceMode) ? state.sourceMode : 'live';
+ const selectedMonthKey = yNum + '-' + String(mNum).padStart(2, '0');
+
+ // โหมดฟอร์มเปล่า: ไม่ดึงข้อมูลจากชีต W/O หรือเว็บเลย
+ if (sourceMode === 'blank') {
+  return {
+   overdueSections: [],
+   currentRows: [],
+   totalOverdue: 0,
+   totalCurrent: 0,
+   totalUs: 0,
+   hiddenCompletedCount: 0,
+   isBlankMode: true
+  };
+ }
+
+ // โหมดนำเข้า Excel อย่างเดียว: ใช้ข้อมูลจากไฟล์ Excel เท่านั้น ไม่ปน Overdue จาก W/O หรือเว็บ
+ if (sourceMode === 'excel') {
+  const xItems = Array.isArray(state && state.excelItems) ? state.excelItems : [];
+  const sheetTag = String((state && state.excelSheetName) || 'SHEET');
+  const xOverdueBuckets = {};
+  const xCurrentRows = [];
+  let xTotalOverdue = 0;
+  let xTotalUs = 0;
+
+  for (let i = 0; i < xItems.length; i++) {
+   const it = xItems[i];
+   if (!includeTowable && it.isTowable) continue;
+   const eqCode = String(it.eqCode || '').trim().toUpperCase();
+   const woNo = String(it.woNo || '').trim();
+   const origMk = String(it.origMonthKey || '').trim();
+   const isExcelOverdue = !!(includeOverdue && origMk && origMk < selectedMonthKey);
+   const rowKey = (isExcelOverdue ? ('XOV|' + origMk) : ('XLS|' + sheetTag)) + '|' + eqCode + '|' + (woNo || ('R' + i));
+   const autoUs = !!it.autoUs;
+   const isUs = resolveEffectiveUs(rowKey, autoUs);
+   if (isUs) xTotalUs++;
+
+   const rowObj = {
+    rowKey: rowKey,
+    eqCode: eqCode,
+    planLabel: formatPmBoardPlanLabel(it.checkLevel),
+    woNo: woNo,
+    autoUs: autoUs,
+    isUs: isUs,
+    isCompleted: false
+   };
+
+   if (isExcelOverdue) {
+    if (!xOverdueBuckets[origMk]) {
+     const mp = origMk.split('-');
+     const oYr = parseInt(mp[0], 10) || yNum;
+     const oMo = parseInt(mp[1], 10) || 1;
+     xOverdueBuckets[origMk] = {
+      monthKey: origMk,
+      monthEn: PM_BOARD_MONTHS_EN[oMo - 1] || '',
+      year: oYr,
+      month: oMo,
+      rows: []
+     };
+    }
+    xOverdueBuckets[origMk].rows.push(rowObj);
+    xTotalOverdue++;
+   } else {
+    xCurrentRows.push(rowObj);
+   }
+  }
+
+  const xOverdueSections = Object.keys(xOverdueBuckets).sort().map(function(mk) {
+   const b = xOverdueBuckets[mk];
+   b.rows.sort(function(a, c) { return a.eqCode.localeCompare(c.eqCode, 'en', { numeric: true }); });
+   return {
+    monthKey: b.monthKey,
+    monthEn: b.monthEn,
+    year: b.year,
+    month: b.month,
+    label: formatPmBoardOverdueMonthLabel(b.monthEn, b.year, b.month, refDate),
+    rows: b.rows
+   };
+  });
+  xCurrentRows.sort(function(a, b) { return a.eqCode.localeCompare(b.eqCode, 'en', { numeric: true }); });
+
+  return {
+   overdueSections: xOverdueSections,
+   currentRows: xCurrentRows,
+   totalOverdue: xTotalOverdue,
+   totalCurrent: xCurrentRows.length,
+   totalUs: xTotalUs,
+   hiddenCompletedCount: 0,
+   isBlankMode: false
+  };
+ }
 
  const overdueSections = [];
  let totalOverdue = 0;
@@ -13324,15 +13495,59 @@ function initPmBoardSelectors() {
  _pmBoardState._selectorsInited = true;
 }
 
+function updatePmBoardToolbarModeUI() {
+ const mode = _pmBoardState.sourceMode || 'live';
+ const isLive = mode === 'live';
+ const isExcel = mode === 'excel';
+ const isBlank = mode === 'blank';
+ const backLiveBtn = document.getElementById('btnPmBoardBackToLive');
+ const blankBtn = document.getElementById('btnPmBoardBlankForm');
+ const reloadBtn = document.getElementById('btnPmBoardReload');
+ const lookbackGrp = document.getElementById('pmBoardLookbackGroup');
+ const sourceGrp = document.getElementById('pmBoardOverdueSourceGroup');
+ const sheetWrap = document.getElementById('pmBoardExcelSheetWrap');
+
+ if (backLiveBtn) backLiveBtn.style.display = isLive ? 'none' : 'inline-flex';
+ if (reloadBtn) reloadBtn.style.display = isLive ? 'inline-flex' : 'none';
+ if (lookbackGrp) lookbackGrp.style.display = isLive ? 'inline-flex' : 'none';
+ if (sourceGrp) sourceGrp.style.display = isLive ? 'inline-flex' : 'none';
+ if (sheetWrap) sheetWrap.style.display = isExcel ? 'inline-flex' : 'none';
+ if (blankBtn) {
+  blankBtn.classList.toggle('btn-warning', isBlank);
+  blankBtn.classList.toggle('btn-outline-light', !isBlank);
+ }
+}
+
+function switchPmBoardToBlankFormMode() {
+ _pmBoardState.sourceMode = 'blank';
+ _pmBoardState.excelWorkbook = null;
+ _pmBoardState.excelFileName = '';
+ _pmBoardState.excelSheetName = '';
+ _pmBoardState.excelItems = [];
+ _pmBoardState.manualUsMap = {};
+ const fileInput = document.getElementById('pmBoardExcelFileInput');
+ if (fileInput) fileInput.value = '';
+ const sheetSel = document.getElementById('pmBoardExcelSheetSelect');
+ if (sheetSel) sheetSel.innerHTML = '';
+ updatePmBoardToolbarModeUI();
+ renderPmPlanBoardSheet();
+ showToast('เปิดโหมดฟอร์มเปล่าแล้ว — กด "อัปโหลด Excel แผน PM" หรือพิมพ์ฟอร์มเปล่าได้เลย', 'info');
+}
+
 function openPmPlanBoardPrintPage() {
  if (!canCurrentUserAccessPmSummary()) {
   showToast('ปฏิเสธสิทธิ์: เฉพาะ Admin, Supervisor และ Manager เท่านั้น', 'error');
   return;
  }
  initPmBoardSelectors();
+ updatePmBoardToolbarModeUI();
  showPage('pmPlanBoardPrintPage');
  window.scrollTo({ top: 0, behavior: 'instant' });
- loadPmPlanBoardData();
+ if (_pmBoardState.sourceMode === 'live') {
+  loadPmPlanBoardData();
+ } else {
+  renderPmPlanBoardSheet();
+ }
 }
 
 function closePmPlanBoardPrintPage() {
@@ -13346,7 +13561,11 @@ function onPmBoardPeriodOrLookbackChange() {
  if (mSel) _pmBoardState.month = parseInt(mSel.value, 10) || (new Date().getMonth() + 1);
  if (ySel) _pmBoardState.year = parseInt(ySel.value, 10) || new Date().getFullYear();
  if (lSel) _pmBoardState.lookbackMode = (lSel.value === 'all') ? 'all' : '3m';
- loadPmPlanBoardData();
+ if (_pmBoardState.sourceMode === 'blank' || _pmBoardState.sourceMode === 'excel') {
+  renderPmPlanBoardSheet();
+ } else {
+  loadPmPlanBoardData();
+ }
 }
 
 function onPmBoardOverdueSourceChange() {
@@ -13430,9 +13649,9 @@ function handlePmBoardExcelUpload(evt) {
     _pmBoardState.excelWorkbook = workbook;
     _pmBoardState.excelFileName = file.name || 'Excel';
     _pmBoardState.sourceMode = 'excel';
+    _pmBoardState.manualUsMap = {};
 
     const sheetSel = document.getElementById('pmBoardExcelSheetSelect');
-    const sheetWrap = document.getElementById('pmBoardExcelSheetWrap');
     if (sheetSel) {
      sheetSel.innerHTML = names.map(function(n) {
       return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>';
@@ -13442,11 +13661,25 @@ function handlePmBoardExcelUpload(evt) {
       return String(n).trim().toUpperCase().indexOf(curMonthEn) !== -1;
      });
      sheetSel.value = matched || names[0];
+     // ตรวจจับเดือน/ปีจากชื่อแท็บ Excel เช่น "2026-12 PM Plan" อัตโนมัติ
+     const snMatch = String(sheetSel.value || '').match(/(20\d{2})[-\/](\d{1,2})/);
+     if (snMatch) {
+      const detY = parseInt(snMatch[1], 10);
+      const detM = parseInt(snMatch[2], 10);
+      if (detM >= 1 && detM <= 12) {
+       _pmBoardState.year = detY;
+       _pmBoardState.month = detM;
+       const mSelEl = document.getElementById('pmBoardMonthSelect');
+       const ySelEl = document.getElementById('pmBoardYearSelect');
+       if (mSelEl) mSelEl.value = String(detM);
+       if (ySelEl) ySelEl.value = String(detY);
+      }
+     }
     }
-    if (sheetWrap) sheetWrap.style.display = 'inline-flex';
+    updatePmBoardToolbarModeUI();
     handlePmBoardExcelSheetChange();
     hideLoading();
-    showToast('นำเข้าไฟล์ Excel "' + (file.name || '') + '" เรียบร้อย', 'success');
+    showToast('นำเข้าไฟล์ Excel "' + (file.name || '') + '" เรียบร้อย (' + (_pmBoardState.excelItems ? _pmBoardState.excelItems.length : 0) + ' รายการ)', 'success');
    } catch (err) {
     hideLoading();
     showToast('อ่านไฟล์ Excel ไม่สำเร็จ: ' + (err && err.message ? err.message : 'รูปแบบไฟล์ไม่รองรับ'), 'error');
@@ -13482,13 +13715,17 @@ function resetPmBoardToLiveWoMode() {
  _pmBoardState.excelFileName = '';
  _pmBoardState.excelSheetName = '';
  _pmBoardState.excelItems = [];
- const sheetWrap = document.getElementById('pmBoardExcelSheetWrap');
- if (sheetWrap) sheetWrap.style.display = 'none';
+ _pmBoardState.manualUsMap = {};
  const sheetSel = document.getElementById('pmBoardExcelSheetSelect');
  if (sheetSel) sheetSel.innerHTML = '';
  const fileInput = document.getElementById('pmBoardExcelFileInput');
  if (fileInput) fileInput.value = '';
- renderPmPlanBoardSheet();
+ updatePmBoardToolbarModeUI();
+ if (_pmBoardState.liveData) {
+  renderPmPlanBoardSheet();
+ } else {
+  loadPmPlanBoardData();
+ }
  showToast('สลับกลับมาใช้ข้อมูลสดจากชีต W/O แล้ว', 'info');
 }
 
@@ -13558,6 +13795,7 @@ function renderPmPlanBoardSheet() {
  const monthEn = PM_BOARD_MONTHS_EN[mNum - 1] || '';
  const monthTh = PM_BOARD_MONTHS_TH[mNum - 1] || '';
  const isExcel = _pmBoardState.sourceMode === 'excel';
+ const isBlank = _pmBoardState.sourceMode === 'blank';
  const live = _pmBoardState.liveData;
  const todayDmy = (function() {
   const d = new Date();
@@ -13583,6 +13821,49 @@ function renderPmPlanBoardSheet() {
   '<th>TECHNICIAN</th>' +
   '<th>CHECK</th>' +
  '</tr></thead>';
+
+ // โหมดฟอร์มเปล่า (ไม่ดึงข้อมูลจากระบบ) — พร้อมกล่องกด Import Excel และตารางเปล่า 20 แถวสำหรับพิมพ์เขียนมือ
+ if (isBlank) {
+  let blankRowsHtml = '';
+  for (let br = 0; br < 20; br++) {
+   blankRowsHtml += '<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+  }
+  area.innerHTML =
+   '<div class="pm-board-info-banner no-print" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">' +
+    '<div><strong>📄 โหมดฟอร์มเปล่า (ไม่ดึงข้อมูลจากชีต W/O):</strong> กดอัปโหลดไฟล์ Excel แผน PM (.xls / .xlsx / .csv) เพื่อเติมข้อมูลเข้าฟอร์มนี้ หรือกด <strong>พิมพ์ A4</strong> เพื่อพิมพ์กระดาษเปล่าได้ทันที</div>' +
+    '<button type="button" class="btn btn-primary btn-sm" onclick="triggerPmBoardExcelUpload()"><i class="fas fa-file-excel"></i> อัปโหลด Excel เข้าฟอร์มนี้</button>' +
+   '</div>' +
+   '<div class="pm-board-page-block" data-page-key="BLANK">' +
+    '<div class="pm-board-header">' +
+     '<div>' +
+      '<div class="pm-board-title">PREVENTIVE MAINTENANCE PLAN — ' + escapeHtml(monthEn + ' ' + yNum) + '</div>' +
+      '<div class="pm-board-subtitle">THAI LION AIR — GSE MAINTENANCE (' + escapeHtml(monthTh + ' ' + yNum) + ')</div>' +
+     '</div>' +
+     '<div class="pm-board-meta">' +
+      '<div><strong>โหมด:</strong> ฟอร์มเปล่า (พร้อมนำเข้า Excel)</div>' +
+      '<div><strong>วันที่พิมพ์:</strong> ' + escapeHtml(todayDmy) + '</div>' +
+     '</div>' +
+    '</div>' +
+    '<div class="pm-board-section-hdr is-current">' +
+     '<span>📋 แผน PM ประจำเดือน ' + escapeHtml(monthEn + ' ' + yNum) + '</span>' +
+     '<span>จำนวน ______ คัน</span>' +
+    '</div>' +
+    '<table class="pm-board-table">' + colgroupHtml + theadHtml + '<tbody>' + blankRowsHtml + '</tbody></table>' +
+    '<div class="pm-board-signatures">' +
+     '<div class="pm-board-sig-box">' +
+      '<div class="pm-board-sig-line"></div>' +
+      '<div><strong>Checked By</strong> (Supervisor)</div>' +
+      '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
+     '</div>' +
+     '<div class="pm-board-sig-box">' +
+      '<div class="pm-board-sig-line"></div>' +
+      '<div><strong>Approved By</strong> (Manager)</div>' +
+      '<div style="font-size:8pt; color:#475569;">Date: _____ / _____ / ________</div>' +
+     '</div>' +
+    '</div>' +
+   '</div>';
+  return;
+ }
 
  const buildUsCellHtml = function(row) {
   const autoAttr = row.autoUs ? '1' : '0';

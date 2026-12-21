@@ -15,20 +15,20 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v208',
+  version: 'v209',
   ackVersion: 'v202',
   releaseDate: '21/12/2026',
-  targetRoles: ['admin'],
+  targetRoles: ['admin', 'supervisor', 'manager'],
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v208 (Admin แก้ไขใบงาน PM ที่ปิดแล้วได้โดยคงสถานะเดิม)',
-  summary: 'เพิ่มโหมดเฉพาะ Admin สำหรับแก้ไขใบงาน PM ที่สถานะ COMPLETE หรือ เสร็จสิ้น แล้ว (แก้ได้ทั้งวันที่ทำเสร็จ, วันที่ Sup/Manager อนุมัติ, HR METER, ช่าง, Checklist และอะไหล่) โดยคงสถานะเดิมและลายเซ็น Sup/Manager ไว้ครบ พร้อมซิงค์วันที่ปิดงานไปยังชีต W/O อัตโนมัติ',
+  title: 'อัปเดตระบบเป็น v209 (แก้ Import Excel บอร์ด PM + เพิ่มโหมดฟอร์มเปล่า)',
+  summary: 'แก้บั๊กอัปโหลด Excel ในหน้าพิมพ์แผน PM แปะบอร์ด (A4) ให้จับคู่หัวคอลัมน์จริง (GSE No., PM Schedule, W/O No., Original Plan Month) ไม่ซ้อนทับและไม่ปน Overdue จาก W/O พร้อมเพิ่มปุ่ม "ฟอร์มเปล่า (Import Excel)"',
   highlights: [
-    'เฉพาะ Admin สามารถแก้ไขใบงาน PM สถานะ COMPLETE และ เสร็จสิ้น ได้จากหน้าเว็บโดยไม่รีเซ็ตสถานะกลับไปรอ Sup',
-    'ซิงค์วันที่ปิดงานและชื่อช่างไปยังชีต W/O และหน้าพิมพ์ A4 อัตโนมัติ พร้อมคงสถานะ CLOSED/COMPLETE และลายเซ็น Sup/Manager เดิมไว้ครบถ้วน'
+    'ตัวอ่านไฟล์ Excel แผน PM จับคู่ตามชื่อหัวคอลัมน์จริง (GSE No., PM Schedule, W/O No., Original Plan Month) พร้อมแยก Overdue อัตโนมัติไม่ซ้ำซ้อน',
+    'เพิ่มโหมด "ฟอร์มเปล่า (Import Excel)" สำหรับพิมพ์ฟอร์มเปล่าหรือนำเข้าไฟล์ Excel อย่างเดียวโดยไม่ต้องดึงข้อมูลจากระบบ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v208',
+  publicTitle: 'อัปเดตระบบเป็น v209',
   publicSummary: 'ปรับปรุงประสิทธิภาพและเสถียรภาพการทำงานของระบบ',
   publicHighlights: [
     'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ'

@@ -1452,17 +1452,20 @@
           </button>
         </div>
         <div class="pm-board-ctl-group">
-          <input type="file" id="pmBoardExcelFileInput" accept=".xlsx,.xls" style="display:none;" onchange="handlePmBoardExcelUpload(event)">
+          <input type="file" id="pmBoardExcelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handlePmBoardExcelUpload(event)">
+          <button type="button" class="btn btn-outline-light btn-sm" id="btnPmBoardBlankForm" onclick="switchPmBoardToBlankFormMode()" title="เปิดฟอร์มเปล่า (ไม่ดึงข้อมูลจากระบบ) สำหรับพิมพ์เปล่าหรืออัปโหลดไฟล์ Excel อย่างเดียว">
+            <i class="fas fa-file-alt"></i> ฟอร์มเปล่า (Import Excel)
+          </button>
           <button type="button" class="btn btn-outline-light btn-sm" id="btnPmBoardUploadExcel" onclick="triggerPmBoardExcelUpload()">
             <i class="fas fa-file-excel"></i> อัปโหลด Excel แผน PM
           </button>
           <div id="pmBoardExcelSheetWrap" class="pm-board-ctl-group" style="display:none;">
             <label for="pmBoardExcelSheetSelect" class="sr-only">เลือกแท็บ Excel</label>
             <select id="pmBoardExcelSheetSelect" class="pm-board-select" onchange="handlePmBoardExcelSheetChange()"></select>
-            <button type="button" class="btn btn-warning btn-sm" onclick="resetPmBoardToLiveWoMode()" title="สลับกลับไปใช้ข้อมูลสดจากชีต W/O">
-              <i class="fas fa-database"></i> ใช้ข้อมูลสด W/O
-            </button>
           </div>
+          <button type="button" class="btn btn-warning btn-sm" id="btnPmBoardBackToLive" style="display:none;" onclick="resetPmBoardToLiveWoMode()" title="สลับกลับไปใช้ข้อมูลสดจากชีต W/O">
+            <i class="fas fa-database"></i> ใช้ข้อมูลสด W/O
+          </button>
         </div>
         <div class="pm-board-ctl-group" style="margin-left:auto;">
           <button type="button" class="btn btn-success btn-sm" id="btnPmBoardExportExcel" onclick="exportPmPlanBoardExcel()">
@@ -1478,14 +1481,14 @@
           <input type="checkbox" id="pmBoardIncludeOverdue" checked onchange="renderPmPlanBoardSheet()">
           <span>รวมงาน Overdue ค้างจากเดือนก่อน (ไว้บนสุด)</span>
         </label>
-        <div class="pm-board-ctl-group">
+        <div class="pm-board-ctl-group" id="pmBoardLookbackGroup">
           <label for="pmBoardLookbackSelect" style="font-size:0.78rem; color:#CBD5E1; margin:0;">ย้อนดู Overdue:</label>
           <select id="pmBoardLookbackSelect" class="pm-board-select pm-board-select-sm" onchange="onPmBoardPeriodOrLookbackChange()">
             <option value="3m" selected>3 เดือน</option>
             <option value="all">ทั้งหมด (12 เดือน)</option>
           </select>
         </div>
-        <div class="pm-board-ctl-group">
+        <div class="pm-board-ctl-group" id="pmBoardOverdueSourceGroup">
           <label for="pmBoardOverdueSourceSelect" style="font-size:0.78rem; color:#CBD5E1; margin:0;">แหล่ง Overdue:</label>
           <select id="pmBoardOverdueSourceSelect" class="pm-board-select pm-board-select-sm" onchange="onPmBoardOverdueSourceChange()">
             <option value="merged" selected>รวม W/O + ใบงานในเว็บ</option>

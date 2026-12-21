@@ -21,7 +21,7 @@
 
 | Deployment ID | เวอร์ชันล่าสุด |
 |---|---|
-| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` — มีเวอร์ชันใหม่ `@235` [`v208`] รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
+| `AKfycbyx0OU7Q64FLoXLKOb83r-k-PjUMuVtfzMQt5Au4Uo3cVVfmVwLJzwq0V1ln9p1H5Uk` | @234 (ใช้งานจริง `v207` — มีเวอร์ชันใหม่ `@236` [`v209`, รวม `v208`+`v209`] รอเจ้าของกดเลือก Deploy ใน Apps Script UI) |
 | `AKfycbyrs6lrMjljIxtONLpFhVwZkp7CA3XO3trlridqrWTNj3BQ5x9S7OhZrQbpy3V9VshKHg` | @233 (ลิงก์สำรอง `v207` — ปรับเป็น `@234` ได้ถ้าต้องการให้ตรงเป๊ะ) |
 
 ### 1.2 ไฟล์สำคัญ
@@ -180,11 +180,26 @@ git push -u origin main
 29. **ซิงค์ Overdue กระดาษแปะบอร์ด A4 กับใบงานในเว็บ + ซ่อนป้าย OVERDUE เมื่อช่างทำเสร็จแล้ว (`v205` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `#pmBoardOverdueSourceSelect=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองเปิดหน้าพิมพ์แผน PM แปะบอร์ด (A4) ใช้งานจริง**
 30. **แก้จับคู่แม่แบบ PM `PLAN B`/`PLAN C` กับข้อความมีชื่อเดือน เช่น `PM DEC PLAN B` (`v206` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`normalizePmCheckLevel('PM DEC PLAN B') === 'B'`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองกด Preview นำเข้า `TLM-TB-050..056 PM DEC PLAN B` จริง**
 31. **แยกหน้ากระดาษพิมพ์แผน PM แปะบอร์ด (A4) & Excel Export ตามประเภทอุปกรณ์ (`v207` — Silent Rollout / Deploy จริง `@234`)**: ยิงเช็กสดบนลิงก์หลัก `...p1H5Uk` แล้ว (`version=v207`, `splitPmBoardModelIntoPages=true`, Drive `success: true`, 0 errors) — **รอผู้ใช้ลองติ๊ก "รวมอุปกรณ์พ่วง" + กดพิมพ์ A4 (`Ctrl+P`) และ Export Excel จริง**
-32. **โหมด Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) โดยคงสถานะและลายเซ็นเดิม (`v208` — Silent Rollout / Push `@235`)**: ผ่าน Syntax (`vm.Script`), Server & Client RBAC Unit Tests (5 Roles × 2 สถานะ) และ Push สร้างเวอร์ชัน `@235` แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `235` ใน Apps Script UI (แถว `...p1H5Uk`) แล้วทดสอบแก้ใบงาน PM จริงและยิงเช็กสด Drive**
+32. **โหมด Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) โดยคงสถานะและลายเซ็นเดิม (`v208` — Silent Rollout / รวมอยู่ใน `@236`)**: ผ่าน Syntax (`vm.Script`), Server & Client RBAC Unit Tests (5 Roles × 2 สถานะ) แล้ว — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `236` ใน Apps Script UI (แถว `...p1H5Uk`) แล้วทดสอบจริง**
+33. **แก้ Import Excel หน้าพิมพ์แผน PM แปะบอร์ด (A4) + โหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout / Push `@236`)**: ผ่าน Syntax (`vm.Script`), CSS Brace (`1029/1029`), และ Node VM Unit Tests ด้วยโครงสร้างไฟล์จริง `PM_PLAN_2026-12 (2).xls` (จับคู่หัวคอลัมน์จริง `GSE No.` / `PM Schedule` / `W/O No.` / `Original Plan Month` แยก Overdue ไม่ปน W/O + โหมดฟอร์มเปล่า + Fallback ฟอร์แมตเก่า 4 คอลัมน์) — **รอเจ้าของกดเลือก Deploy เวอร์ชัน `236` ใน Apps Script UI แล้วลองอัปโหลดไฟล์ Excel จริง**
 
 ---
 
 ## 6. Change Log (ใหม่สุดอยู่บน)
+
+### 2026-12-21 11:32 — แก้บั๊ก Import Excel บอร์ด PM ซ้อนทับ + เพิ่มโหมด "ฟอร์มเปล่า (Import Excel)" (`v209` — Silent Rollout) — Push Version @236 (รอเจ้าของกด Deploy UI)
+- **สาเหตุที่พบ:**
+  - `parsePmBoardExcelMatrix()` เดิมอ่านคอลัมน์แบบฟิกซ์ตำแหน่ง (`colIdx+1/+2/+3`) ทำให้ไฟล์ `PM_PLAN_2026-12 (2).xls` ดึงชื่ออุปกรณ์ (`BAGGAGE TOWING TRACTOR`) มาใส่ช่อง `PLAN` ล้นทับคอลัมน์ และดึง `DMK` มาใส่ช่อง `W/O NO.`
+  - `buildPmBoardRenderModel()` เดิมยังดึง Overdue จากชีต W/O + เว็บมาปนกับไฟล์ Excel ทำให้รถค้างเดือน 10–11 ขึ้นซ้ำ 2 รอบ
+- **รายละเอียดการแก้ไข:**
+  1. **[`JavaScript.html`](file:///d:/Project%20report/CorrectiveRequestApp/JavaScript.html):** อัปเกรด `parsePmBoardExcelMatrix()` เป็นระบบจับคู่ตามชื่อหัวคอลัมน์จริง (`GSE No.`, `PM Schedule`, `W/O No.`, `Original Plan Month`, `HR / KM`, `Status`) พร้อม Fallback 4 คอลัมน์เก่า, เพิ่ม `normalizePmBoardOrigMonthKey()`, แยกโหมด `blank` และ `excel` ใน `buildPmBoardRenderModel()` ไม่ดึง W/O มาปนและแยก Overdue ตาม `Original Plan Month` อัตโนมัติ, เพิ่ม `switchPmBoardToBlankFormMode()` + `updatePmBoardToolbarModeUI()` และแสดงฟอร์ม A4 เปล่า 20 แถวพร้อมปุ่ม Import Excel
+  2. **[`index.html`](file:///d:/Project%20report/CorrectiveRequestApp/index.html):** เพิ่มปุ่ม `#btnPmBoardBlankForm` (`ฟอร์มเปล่า (Import Excel)`), แยกปุ่ม `#btnPmBoardBackToLive` (`ใช้ข้อมูลสด W/O`), รองรับ `.csv` และหุ้มตัวเลือก Overdue ของ W/O (`#pmBoardLookbackGroup`, `#pmBoardOverdueSourceGroup`) เพื่อซ่อนอัตโนมัติในโหมดฟอร์มเปล่า/Excel
+  3. **[`Stylesheet.html`](file:///d:/Project%20report/CorrectiveRequestApp/Stylesheet.html):** เพิ่ม `overflow: hidden; text-overflow: ellipsis;` ให้ `.pm-board-plan-cell` ป้องกันข้อความล้นทับคอลัมน์
+  4. **[`ServerFunctions.gs`](file:///d:/Project%20report/CorrectiveRequestApp/ServerFunctions.gs) & [`PROJECT_LOG.md`](file:///d:/Project%20report/CorrectiveRequestApp/PROJECT_LOG.md):** อัปเดต `APP_VERSION_INFO` เป็น `v209` (Silent Rollout) และบันทึกเวอร์ชัน `@236`
+- **ผลการตรวจสอบ:**
+  - `vm.Script` (`ServerFunctions.gs`, `JavaScript.html`) 0 errors, CSS Brace Balanced (`1029/1029`)
+  - Node VM Unit Tests: ทดสอบด้วยโครงสร้างไฟล์ `PM_PLAN_2026-12 (2).xls` จริง ผ่านครบ (อ่าน `A`/`C`/`Dealer`/`W/O` ตรงช่อง, แยก Overdue `2026-10`/`2026-11` ออกจาก `2026-12` โดยไม่ปน W/O, โหมดฟอร์มเปล่าไม่ดึงข้อมูลสด, Fallback 4 คอลัมน์เก่ายังใช้งานได้)
+  - `npx.cmd @google/clasp push --force` + `npx.cmd @google/clasp version` → สร้างเวอร์ชัน **`236`** (รวมทั้ง `v208` และ `v209` — รอเจ้าของกดเลือกเวอร์ชัน `236` ใน Apps Script UI)
 
 ### 2026-12-21 08:07 — โหมดเฉพาะ Admin แก้ไขใบงาน PM ที่ปิดแล้ว (`COMPLETE` / `เสร็จสิ้น`) คงสถานะเดิม + ซิงค์ชีต W/O (`v208` — Silent Rollout) — Push Version @235 (รอเจ้าของกด Deploy UI)
 - **คำขอผู้ใช้:**
