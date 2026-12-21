@@ -15,21 +15,21 @@ const ADMIN_IDS = Object.keys(ADMIN_PROFILES);
 // เวลาปล่อยเวอร์ชันใหม่ ให้แก้เลข version + highlights ที่นี่จุดเดียว
 // ============================================================
 const APP_VERSION_INFO = {
-  version: 'v210',
+  version: 'v211',
   ackVersion: 'v202',
   releaseDate: '21/12/2026',
   targetRoles: ['technician', 'senior_technician', 'lead_technician', 'supervisor', 'manager', 'admin'],
   requireAckRoles: [],
   silentWhatsNew: true,
   silentBannerForNonTargets: true,
-  title: 'อัปเดตระบบเป็น v210 (เพิ่มตำแหน่ง Senior/Lead + ระบบ Assign งานให้ช่าง)',
+  title: 'อัปเดตระบบเป็น v211 (แก้ล้างแคชหลัง Assign งาน)',
   summary: 'เพิ่มตำแหน่ง Senior Technician และ Lead Technician พร้อมระบบมอบหมายงาน (Assign) แบบเลือกช่างได้หลายคนทั้ง CM และ PM ล็อกสิทธิ์ให้ช่างที่ได้รับมอบหมายเป็นผู้ปิดงาน พร้อมแถบแจ้งเตือนงานของฉันบนหน้าเว็บ',
   highlights: [
     'เพิ่มตำแหน่งใหม่ 2 ตำแหน่ง: Senior Technician และ Lead Technician (Admin ปรับตำแหน่งได้ในหน้าจัดการผู้ใช้)',
     'ตำแหน่งตั้งแต่ Senior ขึ้นไปกด Assign ช่างแบบ Multi-choice ได้ทั้งหน้า CM และหน้า PM',
     'ใบงานที่ Assign แล้วจะขึ้นชื่อช่างบนตาราง ล็อกสิทธิ์ให้เฉพาะช่างที่ถูก Assign ปิดงาน และขึ้นแถบแจ้งเตือนเจ้าตัวตอนเข้าระบบ'
   ],
-  publicTitle: 'อัปเดตระบบเป็น v210',
+  publicTitle: 'อัปเดตระบบเป็น v211',
   publicSummary: 'ปรับปรุงประสิทธิภาพและเสถียรภาพการทำงานของระบบ',
   publicHighlights: [
     'ปรับปรุงประสิทธิภาพและความเสถียรของระบบ'
@@ -10289,7 +10289,7 @@ function assignJobTechnicians(uuid, techIdsArray, actorEmpId) {
     sheet.getRange(rowIndex, 20).setValue(lastModStr); // LastModified
 
     SpreadsheetApp.flush();
-    invalidateRequestsCache();
+    clearDashboardCache();
 
     return {
       success: true,
